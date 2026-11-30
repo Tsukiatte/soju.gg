@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=be217958">
+<link rel="stylesheet" href="style.css?v=0e8ced3f">
 </head>
 <body>
 <div class="halo" aria-hidden="true"></div>
@@ -106,6 +106,13 @@
         </div>
       </div>
       <div class="row">
+        <span class="lab">Ending</span>
+        <div class="seg" id="segLoop" role="group" aria-label="Ending">
+          <button class="btn small" data-loop="1" type="button">Loop to the start</button>
+          <button class="btn small" data-loop="0" type="button">Fade out</button>
+        </div>
+      </div>
+      <div class="row">
         <span class="lab">Ball path <b id="outSeed"></b></span>
         <div class="seg"><button class="btn small" id="btnShuffle" type="button">Shuffle</button></div>
       </div>
@@ -148,7 +155,7 @@
     <div class="legend">
       <span><i class="k k-bar"></i>bar line</span><span><i class="k k-beat"></i>beat</span>
       <span><i class="k k-sec"></i>ball out, rings breaking</span><span><i class="k k-fin"></i>final run</span>
-      <span><i class="k k-hit"></i>wall bounce (from the preview)</span>
+      <span><i class="k k-hit"></i>wall bounce (from the preview)</span><span><i class="k k-loop"></i>loop back to the start</span>
     </div>
   </section>
 
@@ -171,7 +178,7 @@
 
 <footer class="foot">The preview runs the real ringfall engine in your browser. Your song never leaves this computer.</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script>window.RINGS_VER = "be217958";</script>
-<script src="app.js?v=be217958"></script>
+<script>window.RINGS_VER = "0e8ced3f";</script>
+<script src="app.js?v=0e8ced3f"></script>
 </body>
 </html>

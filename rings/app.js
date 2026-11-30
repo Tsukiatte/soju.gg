@@ -25,6 +25,7 @@
     start: 0, length: 60,       // the part of the song the reel uses
     sections: [],               // { b: start beat counted from the reel start, n: beats, rate: rings per frame }
     feel: { gap: 6.4, spin: 26, div: 2, seed: 1 },
+    loop: true,                 // after the count reaches 0 the reel runs back into its start
     saved: null,                // { energy, strength } per beat from the file, used while no audio is loaded
   };
   let A = null;                 // the decoded song and its analysis
@@ -38,7 +39,11 @@
   const startIdx = () => Math.round((S.start - S.anchor) / T());
   const barOf = (i) => (((startIdx() + i) % 4) + 4) % 4;
   const finishBeat = () => (S.sections.length ? S.sections[S.sections.length - 1].b + S.sections[S.sections.length - 1].n : 0);
-  const reelLength = () => (S.sections.length ? finishBeat() * T() + TAIL : 0);
+  // A looping reel must end on the bar position it starts on, so its tail is 6 to 9 beats: a short hold, then 5 beats of return.
+  const loopTail = () => { const fb = finishBeat(); let n = 6; while ((fb + n) % 4) n++; return n; };
+  const tailSeconds = () => (S.loop ? loopTail() * T() : TAIL);
+  const reelLength = () => (S.sections.length ? finishBeat() * T() + tailSeconds() : 0);
+  const sstep = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const ringsIn = (s) => Math.round(s.rate * 60 * T() * s.n);
 
   function snapStart() {
@@ -127,7 +132,8 @@
     simBusy = true;
     setChip('busy', 'Calculating');
     const song = songDict();
-    const snap = { T: T(), i0: (4 - barOf(0)) % 4, energy: song.energy, bar0: barOf(0) };
+    const snap = { T: T(), i0: (4 - barOf(0)) % 4, energy: song.energy, bar0: barOf(0), w: S.feel.spin * DEG,
+      loop: S.loop ? { hold: loopTail() - 5, beats: loopTail() } : null };
     try {
       const res = await call('run', { song: JSON.stringify(song), params: JSON.stringify(engineParams(true)) });
       R = prepare(res.result, snap);
@@ -164,7 +170,17 @@
     }
     r.camx = camx; r.camy = camy;
     // colours: the centre's colour changes on every bar and travels outward
-    const m = n + 8, t = r.T, col = new Uint8Array(m * 3), kick = new Float32Array(m), loud = new Float32Array(m);
+    const finS = r.finish_f == null ? null : r.finish_f / FPS;
+    r.total = finS == null ? n : Math.round((finS + (r.loop ? r.loop.beats * r.T : TAIL)) * FPS);
+    r.f_rw = r.loop && finS != null ? Math.round((finS + r.loop.hold * r.T) * FPS) : Infinity;
+    r.duration = r.total / FPS;
+    r.pre = r.loop && finS != null ? preroll(r.shot) : null;
+    r.preTicks = [];
+    if (r.pre) {                                             // the ball's wall bounces on its way back to the opening shot
+      const tIn = r.f_rw / FPS + 0.22 * (r.duration - r.f_rw / FPS);
+      for (let tb = r.pre.tau0; r.duration + tb > tIn; tb -= r.pre.leg) if (tb < -0.02) r.preTicks.unshift(r.duration + tb);
+    }
+    const m = Math.max(n, r.total) + 8, t = r.T, col = new Uint8Array(m * 3), kick = new Float32Array(m), loud = new Float32Array(m);
     for (let f = 0; f < m; f++) loud[f] = r.energy[clamp(Math.floor(f / FPS / t), 0, r.energy.length - 1)];
     const sm = new Float32Array(m);
     let acc = 0;
@@ -192,8 +208,23 @@
     }
     r.col = col; r.kick = kick;
     r.partCount = r.parts.length / 8;
-    r.duration = (r.finish_f == null ? n / FPS : r.finish_f / FPS + TAIL);
     return r;
+  }
+
+  /* Where the ball is in the seconds before the reel starts over (same rule as engine/render.py): mirror bounces
+     round the disc that end exactly on the opening shot. */
+  function preroll(shot) {
+    const P0 = [shot[0], shot[1]], Q0 = [shot[2], shot[3]], pos0 = [shot[4], shot[5]], v0 = shot[6], v = shot[7];
+    const rw = Math.hypot(P0[0], P0[1]), a0 = Math.atan2(P0[1], P0[0]);
+    const step = (((Math.atan2(Q0[1], Q0[0]) - a0 + Math.PI) % TAU) + TAU) % TAU - Math.PI;
+    const L = Math.hypot(Q0[0] - P0[0], Q0[1] - P0[1]), dir = [(Q0[0] - P0[0]) / L, (Q0[1] - P0[1]) / L];
+    const tau0 = -Math.hypot(pos0[0] - P0[0], pos0[1] - P0[1]) / v0, leg = L / v;
+    const wall = (m) => [rw * Math.cos(a0 + m * step), rw * Math.sin(a0 + m * step)];
+    return { tau0, leg, at(tau) {
+      if (tau >= tau0) return [pos0[0] + dir[0] * v0 * tau, pos0[1] + dir[1] * v0 * tau];
+      const b = (tau0 - tau) / leg, j = Math.floor(b), fr = b - j, A_ = wall(-j), B_ = wall(-j - 1);
+      return [A_[0] * (1 - fr) + B_[0] * fr, A_[1] * (1 - fr) + B_[1] * fr];
+    } };
   }
 
   /* ------------------------------------------------------------------ the preview picture */
@@ -206,27 +237,43 @@
     vc.fillRect(0, 0, view.width, view.height);
     vc.setTransform(view.width / 1080, 0, 0, view.width / 1080, 0, 0);
     if (!R) { drawIdle(); return; }
-    const f = clamp(Math.floor(t * FPS), 0, R.frames - 1);
-    const g = R.geom, N = R.N, k = R.k[f] | 0, phi = R.phi[f];
-    const cx = g.cx - R.camx[f], cy = g.cy - R.camy[f];
+    const fa = Math.max(0, Math.floor(t * FPS)), f = clamp(fa, 0, R.frames - 1);
+    const g = R.geom, N = R.N;
+    let k = R.k[f] | 0, phi = R.phi[f], left = N - k, camK = 1, ur = 0, back = 0;
+    const rw = !!R.loop && fa >= R.f_rw;
+    if (rw) {                                                // the loop: the rings come back and run into frame 0
+      ur = clamp((fa - R.f_rw) / (R.total - R.f_rw), 0, 1); back = sstep(ur / 0.6);
+      k = 0; left = Math.round(N * sstep(ur / 0.92)); camK = 1 - sstep(ur);
+      phi = R.phi[0] + R.w * (fa - R.total) / FPS - 1.25 * TAU * Math.pow(1 - ur, 3);
+    }
+    const cx = g.cx - R.camx[f] * camK, cy = g.cy - R.camy[f] * camK;
     const done = R.finish_f != null && f >= R.finish_f;
     // rings
     const nvis = Math.min(N - k, Math.ceil((1300 - g.R0) / g.pitch));
     vc.lineWidth = 3.1;
+    const front = rw ? g.R0 + 1500 * (1 - Math.pow(1 - Math.min(1, ur / 0.72), 3)) : Infinity;
     for (let m = 0; m < nvis; m++) {
       const j = k + m, out = m * g.pitch;
+      if (g.R0 + out > front) break;
+      if (rw) {                                              // they grow back white-hot behind a front and cool to the opening colour
+        const wm = 0.8 * (1 - back), bri = 0.62 + 0.25 * (1 - back);
+        vc.globalAlpha = clamp((front - g.R0 - out) / 46, 0, 1);
+        vc.strokeStyle = 'rgb(' + ((R.col[0] * bri * (1 - wm) + 255 * wm) | 0) + ',' + ((R.col[1] * bri * (1 - wm) + 255 * wm) | 0) + ',' + ((R.col[2] * bri * (1 - wm) + 255 * wm) | 0) + ')';
+      } else {
       const fc = Math.max(0, f - Math.round(out * FPS / 520)), fp = Math.max(0, f - Math.round(out * FPS / 1500));
       const bri = 0.5 + 0.5 * R.kick[fp];
       vc.strokeStyle = 'rgb(' + (R.col[fc * 3] * bri | 0) + ',' + (R.col[fc * 3 + 1] * bri | 0) + ',' + (R.col[fc * 3 + 2] * bri | 0) + ')';
+      }
       const c0 = phi + R.centre[j];
       vc.beginPath();
       vc.arc(cx, cy, g.R0 + out, c0 + R.hR[j], c0 - R.hL[j] + TAU);
       vc.stroke();
     }
+    vc.globalAlpha = 1;
     // the disc, and the glow of its edge while rings break
     vc.fillStyle = '#0a0813';
     vc.beginPath(); vc.arc(cx, cy, g.R0 - 4, 0, TAU); vc.fill();
-    const glow = R.glow[f];
+    const glow = rw ? 0 : R.glow[f];
     if (glow > 0.02 && !done) {
       vc.save();
       vc.shadowColor = 'rgba(255,255,255,' + glow + ')'; vc.shadowBlur = 34;
@@ -235,8 +282,9 @@
       vc.restore();
     }
     if (done) {                                              // the ending: a wave of light, then an eclipse
-      const te = (f - R.finish_f) / FPS;
+      const te = (fa - R.finish_f) / FPS;
       vc.save();
+      vc.globalAlpha = rw ? 1 - sstep(ur / 0.5) : 1;          // the ending fades as the rings come back
       vc.strokeStyle = 'rgba(255,255,255,' + clamp(1 - te / 1.1, 0, 1) + ')'; vc.lineWidth = 26;
       vc.beginPath(); vc.arc(cx, cy, g.R0 + te * 1500, 0, TAU); vc.stroke();
       vc.shadowColor = 'rgba(200,170,255,.9)'; vc.shadowBlur = 50;
@@ -247,9 +295,9 @@
     // sparks
     const P = R.parts;
     let hi = R.partCount, lo = 0;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (P[mid * 8] <= f) lo = mid + 1; else hi = mid; }
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (P[mid * 8] <= fa) lo = mid + 1; else hi = mid; }
     for (let i = lo - 1; i >= 0; i--) {
-      const o = i * 8, age = f - P[o];
+      const o = i * 8, age = fa - P[o];
       if (age > 170) break;
       const life = P[o + 5];
       if (age >= life) continue;
@@ -262,7 +310,7 @@
     vc.globalAlpha = 1;
     // impacts
     for (let i = R.impacts.length - 4; i >= 0; i -= 4) {
-      const age = f - R.impacts[i];
+      const age = fa - R.impacts[i];
       if (age < 0) continue;
       if (age > 16) break;
       const kind = R.impacts[i + 3];
@@ -276,12 +324,14 @@
     vc.fillStyle = '#fff';
     vc.font = '800 124px Montserrat, system-ui, sans-serif';
     vc.textAlign = 'center'; vc.textBaseline = 'middle';
-    vc.fillText(String(N - k), cx, cy + 6);
+    vc.fillText(String(left), cx, cy + 6);
     // the ball, with a short trail
-    const hue = (210 + 47 * ballBounces(f)) % 360;
+    const hue = (((120 + 120 * (fa / FPS - 1)) % 360) + 360) % 360;   // as in the render: round the colour wheel every 3 s
+    vc.globalAlpha = rw ? sstep(ur / 0.22) : 1;
     for (let b = 5; b >= 0; b--) {
-      const ff = Math.max(0, f - b);
-      const bx = g.cx - R.camx[f] + R.x[ff], by = g.cy - R.camy[f] + R.y[ff];
+      let bx, by;
+      if (rw) { const q = R.pre.at((fa + 1 - R.total - b) / FPS); bx = cx + q[0]; by = cy + q[1]; }
+      else { const ff = Math.max(0, f - b); bx = cx + R.x[ff]; by = cy + R.y[ff]; }
       if (b) {
         vc.fillStyle = 'hsla(' + hue + ',90%,65%,' + (0.16 - b * 0.025) + ')';
         vc.beginPath(); vc.arc(bx, by, g.ball_r * (1.5 - b * 0.12), 0, TAU); vc.fill();
@@ -292,19 +342,11 @@
         vc.fillStyle = '#fff'; vc.beginPath(); vc.arc(bx, by, g.ball_r, 0, TAU); vc.fill();
       }
     }
-    if (R.finish_f != null) {                                // fade out over the last 0.6 s
+    vc.globalAlpha = 1;
+    if (R.finish_f != null && !R.loop) {                     // fade out over the last 0.6 s
       const te = t - (R.finish_f / FPS + TAIL - 0.6);
       if (te > 0) { vc.fillStyle = 'rgba(6,5,11,' + clamp(te / 0.6, 0, 1) + ')'; vc.fillRect(0, 0, 1080, 1920); }
     }
-  }
-
-  let bbF = -1, bbN = 0;
-  function ballBounces(f) {                                  // wall bounces so far (the ball changes colour on each)
-    const t = f / FPS, bt = R.bounce_t;
-    if (f < bbF) bbN = 0;
-    while (bbN < bt.length && bt[bbN] <= t) bbN++;
-    bbF = f;
-    return bbN;
   }
 
   function drawIdle() {
@@ -323,7 +365,7 @@
   }
 
   /* ------------------------------------------------------------------ playback */
-  let actx = null, songGain = null, src = null;
+  let actx = null, songGain = null, src = null, src2 = null, nextPre = 0;
   let playing = false, playT = 0, ctxT0 = 0, wallT0 = 0, sched = 0;
   let nextBeat = 0, nextHit = 0, nextEsc = 0, nextCatch = 0;
 
@@ -344,15 +386,30 @@
     if (playT >= endT() - 0.05) playT = 0;
     ctxT0 = c.currentTime + 0.06; wallT0 = performance.now() + 60;
     if (A) {
-      src = c.createBufferSource(); src.buffer = A.buffer; src.connect(songGain);
       songGain.gain.value = $('togSong').checked ? 0.9 : 0;
+      const gOut = c.createGain(); gOut.connect(songGain);
+      src = c.createBufferSource(); src.buffer = A.buffer; src.connect(gOut);
       const off = S.start + playT;
       if (off < A.buffer.duration) src.start(ctxT0, Math.max(0, off));
+      if (R && R.loop && R.finish_f != null) {               // the loop: the song crossfades into the bars before the reel's start
+        const fin = R.finish_f / FPS, lead = R.duration - fin, c0 = fin + 0.1 * lead, c1 = fin + 0.7 * lead;
+        const mixAt = (tt) => clamp((tt - c0) / (c1 - c0), 0, 1), at = (tt) => ctxT0 + Math.max(0, tt - playT);
+        gOut.gain.setValueAtTime(1 - mixAt(playT), ctxT0);
+        if (playT < c1) { const a = Math.max(playT, c0); gOut.gain.setValueAtTime(1 - mixAt(a), at(a)); gOut.gain.linearRampToValueAtTime(0, at(c1)); }
+        const from = Math.max(playT, fin), inOff = S.start - lead + (from - fin);
+        if (inOff >= 0 && from < R.duration) {
+          const gIn = c.createGain(); gIn.connect(songGain);
+          gIn.gain.setValueAtTime(mixAt(from), ctxT0);
+          if (from < c1) { const a = Math.max(from, c0); gIn.gain.setValueAtTime(mixAt(a), at(a)); gIn.gain.linearRampToValueAtTime(1, at(c1)); }
+          src2 = c.createBufferSource(); src2.buffer = A.buffer; src2.connect(gIn); src2.start(at(from), inOff);
+        }
+      }
     }
     const t = T();
     nextBeat = Math.ceil(playT / t - 1e-6);
-    nextHit = 0; nextEsc = 0; nextCatch = 0;
+    nextHit = 0; nextEsc = 0; nextCatch = 0; nextPre = 0;
     if (R) {
+      while (nextPre < R.preTicks.length && R.preTicks[nextPre] < playT) nextPre++;
       while (nextHit < R.bounce_t.length && R.bounce_t[nextHit] < playT) nextHit++;
       while (nextEsc < R.escape_frames.length && R.escape_frames[nextEsc] / FPS < playT) nextEsc++;
       while (nextCatch < R.catch_frames.length && R.catch_frames[nextCatch] / FPS < playT) nextCatch++;
@@ -368,7 +425,8 @@
     playT = clamp(now(), 0, endT());
     playing = false;
     clearInterval(sched);
-    if (src) { try { src.stop(); } catch (e) { /* not started */ } src.disconnect(); src = null; }
+    for (const node of [src, src2]) if (node) { try { node.stop(); } catch (e) { /* not started */ } node.disconnect(); }
+    src = null; src2 = null;
     $('playIcon').setAttribute('d', 'M7 4.5v15l13-7.5z');
   }
 
@@ -398,10 +456,15 @@
     if (R) {
       const fx = $('togFx').checked;
       while (nextHit < R.bounce_t.length && R.bounce_t[nextHit] < horizon) { if (fx) blip(when(R.bounce_t[nextHit]), 2300, 0.03, 0.12, 'triangle'); nextHit++; }
+      while (nextPre < R.preTicks.length && R.preTicks[nextPre] < horizon) { if (fx) blip(when(R.preTicks[nextPre]), 2300, 0.03, 0.12, 'triangle'); nextPre++; }
       while (nextEsc < R.escape_frames.length && R.escape_frames[nextEsc] / FPS < horizon) { if (fx) blip(when(R.escape_frames[nextEsc] / FPS), 660, 0.16, 0.3, 'sine'); nextEsc++; }
       while (nextCatch < R.catch_frames.length && R.catch_frames[nextCatch] / FPS < horizon) { if (fx) blip(when(R.catch_frames[nextCatch] / FPS), 150, 0.2, 0.5, 'thump'); nextCatch++; }
     }
-    if (c.currentTime - ctxT0 + playT >= endT()) { pause(); playT = endT(); }
+    if (c.currentTime - ctxT0 + playT >= endT()) {
+      const again = !!(R && R.loop);                         // a looping reel plays round and round, as it will on Instagram
+      pause();
+      if (again) { playT = 0; play(); } else playT = endT();
+    }
   }
 
   /* ------------------------------------------------------------------ the song: decoding and beat detection */
@@ -666,6 +729,14 @@
       for (let i = 0; i < R.bounce_t.length; i++) c.fillRect(Math.round(xOfBeat(R.bounce_t[i] / t)), SIM_Y + 26, 1.5, 11);
       if (R.finish_f != null) {
         const xe = xOfBeat(R.duration / t);
+        if (R.loop) {                                          // the loop back to the start
+          const x0 = xOfBeat(R.finish_f / FPS / t);
+          c.save(); c.beginPath(); c.rect(x0, LANE_Y + 12, xe - x0, LANE_H - 18); c.clip();
+          c.strokeStyle = 'rgba(255,255,255,.4)';
+          for (let xx = x0 - LANE_H; xx < xe; xx += 6) { c.beginPath(); c.moveTo(xx, LANE_Y + LANE_H); c.lineTo(xx + LANE_H, LANE_Y); c.stroke(); }
+          c.restore();
+          c.strokeStyle = 'rgba(255,255,255,.45)'; roundRect(c, x0 + 0.5, LANE_Y + 12, Math.max(3, xe - x0 - 1), LANE_H - 18, 7); c.stroke();
+        }
         c.strokeStyle = 'rgba(255,255,255,.7)'; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(xe, RULER); c.lineTo(xe, 232); c.stroke(); c.setLineDash([]);
         c.fillStyle = 'rgba(255,255,255,.75)'; c.textAlign = 'right'; c.font = '600 10.5px ui-monospace, Consolas, monospace';
         c.fillText('reel ends ' + R.duration.toFixed(1) + ' s', xe - 5, RULER + 8);
@@ -836,6 +907,11 @@
       const len = reelLength(), rings = fresh ? R.N : sec.reduce((a, s, i) => a + ringsIn(s) + (i < sec.length - 1 ? 11 : 0), 0);
       add(len >= 45 && len <= 63 ? 'ok' : 'warn', 'Reel length: <b>' + len.toFixed(1) + ' s</b>, counting down from ' + (fresh ? '' : 'about ') + '<b>' + rings.toLocaleString('en-US') + '</b> rings');
       if (A && S.start + len > A.duration) add('bad', 'The reel runs past the end of the song');
+      if (S.loop) {
+        const lead = loopTail() * t;
+        add(S.start >= lead ? 'ok' : 'warn', S.start >= lead ? 'Loops: after 0 the rings come back over <b>' + loopTail() + ' beats</b> and the song runs back into the reel\'s start'
+          : 'Loops, but the song has nothing to run back in from: the reel starts less than ' + lead.toFixed(1) + ' s into the song, so the ending only fades it. Start the reel a bar or two later.');
+      }
     }
     if (simError) add('bad', 'The engine stopped: ' + simError.replace(/[<>&]/g, ''));
     else if (R && sec.length) {
@@ -865,6 +941,7 @@
     const e = T() / S.feel.div, speed = clamp(1800 * e, 340, 508) / e;
     const bestDiv = [1, 2, 4].sort((a, b) => Math.abs(Math.log(clamp(1800 * T() / a, 340, 508) / (T() / a) / 1800)) - Math.abs(Math.log(clamp(1800 * T() / b, 340, 508) / (T() / b) / 1800)))[0];
     document.querySelectorAll('#segDiv .btn').forEach((b) => b.classList.toggle('on', +b.dataset.div === S.feel.div));
+    document.querySelectorAll('#segLoop .btn').forEach((b) => b.classList.toggle('on', (b.dataset.loop === '1') === S.loop));
     $('feelNote').innerHTML = 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + Math.round(speed / 10) * 10 + ' px/s</b>. The account we studied is about 1,800.' + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
     const d = $('drop');
     d.classList.toggle('has', !!A); d.classList.toggle('want', !A && !!S.song);
@@ -891,7 +968,7 @@
   /* ------------------------------------------------------------------ saving, opening, exporting */
   function projectState() {
     return { v: 1, id: S.id, title: S.title, artist: S.artist, song: S.song, bpm: S.bpm, anchor: S.anchor, start: S.start,
-      length: S.length, sections: S.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate })), feel: S.feel };
+      length: S.length, sections: S.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate })), feel: S.feel, loop: S.loop };
   }
   function save() {
     let saved = S.saved;
@@ -902,7 +979,7 @@
     Object.assign(S, { id: p.id || 'ep002', title: p.title || '', artist: p.artist || '', song: p.song || null, bpm: +p.bpm || 128,
       anchor: +p.anchor || 0, start: +p.start || 0, length: +p.length || 60,
       sections: (p.sections || []).map((s) => ({ b: s.b | 0, n: Math.max(1, s.n | 0), rate: clamp(s.rate | 0, 1, 3) })).sort((a, b) => a.b - b.b),
-      feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1 }, p.feel || {}) });
+      feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1 }, p.feel || {}), loop: p.loop !== false });
     S.saved = grid ? { energy: grid.energy, strength: grid.strength } : (p.saved || null);
     if (A && !(S.song && (S.song.name === A.name || Math.abs(S.song.duration - A.duration) < 0.3))) A = null;
     sel = -1; R = null; pause(); playT = 0;
@@ -924,7 +1001,7 @@
         status: 'Timed by hand in the ring studio (soju.gg/rings). Baked into the video: a commercial song without our own licence may be muted by Instagram.',
         grid: song },
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n🎵 ' + (S.artist || 'Artist') + ' – ' + (S.title || 'Title') + '\n\nWhich song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
-      look: { follow: 0.5, cam_speed: 2.5 },
+      look: Object.assign({ follow: 0.5, cam_speed: 2.5 }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
       studio: projectState(),
     };
   }
@@ -998,6 +1075,7 @@
   $('inGap').oninput = (e) => { S.feel.gap = +e.target.value; syncInputs(); requestSim(700); };
   $('inSpin').oninput = (e) => { S.feel.spin = +e.target.value; syncInputs(); requestSim(700); };
   document.querySelectorAll('#segDiv .btn').forEach((b) => (b.onclick = () => { S.feel.div = +b.dataset.div; syncInputs(); requestSim(0); }));
+  document.querySelectorAll('#segLoop .btn').forEach((b) => (b.onclick = () => { S.loop = b.dataset.loop === '1'; syncInputs(); requestSim(0); }));
   $('btnShuffle').onclick = () => { S.feel.seed = S.feel.seed % 999 + 1; syncInputs(); requestSim(0); };
   document.querySelectorAll('#segRate .btn').forEach((b) => (b.onclick = () => { if (S.sections[sel]) { S.sections[sel].rate = +b.dataset.rate; updateSel(); drawTL(); requestSim(); } }));
   const deleteSel = () => { if (S.sections[sel]) { S.sections.splice(sel, 1); sel = -1; updateSel(); drawTL(); requestSim(); } };

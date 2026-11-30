@@ -28,7 +28,7 @@ self.onmessage = async (ev) => {
       const res = bridge.run(song, params);
       const out = { info: JSON.parse(res.get('info')) };
       const moved = [];
-      for (const key of ['x', 'y', 'k', 'phi', 'glow', 'out', 'centre', 'hL', 'hR', 'parts', 'impacts', 'bounce_t']) {
+      for (const key of ['x', 'y', 'k', 'phi', 'glow', 'out', 'centre', 'hL', 'hR', 'parts', 'impacts', 'bounce_t', 'shot']) {
         const proxy = res.get(key);
         const arr = proxy.toJs();
         proxy.destroy();

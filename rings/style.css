@@ -215,6 +215,7 @@ input[type="range"] { width: 100%; accent-color: var(--lav); height: 22px; margi
 .k-sec { background: linear-gradient(135deg, var(--lav), var(--cyan)); }
 .k-fin { background: linear-gradient(135deg, var(--mag), var(--vio)); }
 .k-hit { width: 2px; background: var(--warn); }
+.k-loop { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .5) 0 2px, transparent 2px 5px); border: 1px solid rgba(255, 255, 255, .4); }
 
 /* export */
 .steps { margin: 12px 0 0; padding-left: 20px; color: var(--muted); display: grid; gap: 8px; font-size: 13px; }

@@ -303,6 +303,7 @@ def simulate(p, song):
     run0 = min(0.97 * L0, p.speed * tg0)
     pos = Q0 * (1 - 1e-4) - vel * run0
     leg_speed = run0 / tg0
+    shot = [float(P0[0]), float(P0[1]), float(Q0[0]), float(Q0[1]), float(pos[0]), float(pos[1]), float(leg_speed), float(L0 / e_len)]
     queue = []
     n_run = 0
     delta = 0.0
@@ -544,7 +545,7 @@ def simulate(p, song):
     res = {key: (np.array(v) if key != 'sub' else v) for key, v in rec.items()}
     res['parts'] = np.array(parts, np.float64).reshape(-1, 8)
     res['impacts'] = np.array(impacts, np.float64).reshape(-1, 4)
-    res.update(bounce_t=np.array(bounce_t), grid_step=e_len, N=N, centre=centre, hL=hL, hR=hR, rate_of=rate_of, finish_f=finish_f, plan=plan, times=L['times'],
+    res.update(shot=np.array(shot), bounce_t=np.array(bounce_t), grid_step=e_len, N=N, centre=centre, hL=hL, hR=hR, rate_of=rate_of, finish_f=finish_f, plan=plan, times=L['times'],
                phi0=phi0, off_plan=off_plan, grid=grid)
     return res
 def overlaps(p, s):

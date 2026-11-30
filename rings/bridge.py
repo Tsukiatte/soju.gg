@@ -40,4 +40,4 @@ def run(song_json, params_json):
     info['grid_step'] = float(s['grid_step'])
     return dict(info=json.dumps(info), x=_f32(s['x']), y=_f32(s['y']), k=_f32(s['k']), phi=_f32(s['phi']),
                 glow=_f32(s['glow']), out=_f32(s['out']), centre=_f32(s['centre']), hL=_f32(s['hL']), hR=_f32(s['hR']),
-                parts=_f32(s['parts']), impacts=_f32(s['impacts']), bounce_t=_f32(s['bounce_t']))
+                parts=_f32(s['parts']), impacts=_f32(s['impacts']), bounce_t=_f32(s['bounce_t']), shot=_f32(s['shot']))
