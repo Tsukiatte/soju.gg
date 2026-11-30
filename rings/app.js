@@ -458,7 +458,14 @@
     if (playT >= endT() - 0.05) playT = 0;
     ctxT0 = c.currentTime + 0.06; wallT0 = performance.now() + 60;
     if (A) {
-      songGain.gain.value = $('togSong').checked ? 0.9 : 0;
+      const vol = $('togSong').checked ? 0.9 : 0, fd = (S.feel.loopFade == null ? 1000 : S.feel.loopFade) / 1000;
+      songGain.gain.cancelScheduledValues(0);
+      songGain.gain.setValueAtTime(vol, ctxT0);
+      if (R && R.loop && fd > 0 && vol > 0) {                // the loop: dip into the reset, fade back in from 0
+        if (playT < fd) { songGain.gain.setValueAtTime(vol * (0.12 + 0.88 * playT / fd), ctxT0); songGain.gain.linearRampToValueAtTime(vol, ctxT0 + (fd - playT)); }
+        const endAt = R.duration - fd;
+        if (endAt > playT) { songGain.gain.setValueAtTime(vol, ctxT0 + (endAt - playT)); songGain.gain.linearRampToValueAtTime(vol * 0.12, ctxT0 + (R.duration - playT)); }
+      }
       const gOut = c.createGain(); gOut.connect(songGain);
       src = c.createBufferSource(); src.buffer = A.buffer; src.connect(gOut);
       const off = S.start + playT;
@@ -1311,6 +1318,10 @@
     if (document.activeElement !== $('inFlash')) $('inFlash').value = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
     $('outFlash').textContent = (S.feel.flashStrength == null ? 1 : S.feel.flashStrength).toFixed(2) + '×';
     if (document.activeElement !== $('inFlashDelay')) $('inFlashDelay').value = S.feel.flashDelay || 0;
+    const lf = S.feel.loopFade == null ? 1000 : S.feel.loopFade;
+    if (document.activeElement !== $('inLoopFade')) $('inLoopFade').value = lf;
+    $('outLoopFade').textContent = lf ? (lf / 1000).toFixed(2) + ' s' : 'none';
+    $('loopFadeRow').hidden = !S.loop;
     $('outFlashDelay').textContent = (S.feel.flashDelay || 0) === 0 ? 'none' : ((S.feel.flashDelay > 0 ? '+' : '') + S.feel.flashDelay + ' ms' + (S.feel.flashDelay > 0 ? ' (later)' : ' (earlier)'));
     const pxs = (v) => Math.round(v / 10) * 10;
     $('feelNote').innerHTML = (S.feel.sync === 'drums' ? 'Bouncing on the drums: each wall bounce lands on a drum hit when one is in reach, otherwise on the grid below. ' : '') + 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + pxs(speed).toLocaleString('en-US') + ' px/s</b>' + (Math.abs(speed - 1800) < 150 ? ', about the speed of the reels we studied.' : ' (the reels we studied: about 1,800).') + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
@@ -1393,7 +1404,7 @@
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
       look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? 1 : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0,
         latch: S.feel.flashLatch || 'bass_level',
-        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
+        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail(), fade_ms: S.feel.loopFade == null ? 1000 : S.feel.loopFade } } : {}),
       studio: projectState(),
     };
   }
@@ -1485,6 +1496,7 @@
   }
   document.querySelectorAll('#segFlash .btn').forEach((b) => (b.onclick = () => { S.feel.flash = +b.dataset.every; S.feel.flashLatch = 'grid'; syncInputs(); reflash(); save(); recordHistory(); }));
   document.querySelectorAll('#segFlashLatch .btn').forEach((b) => (b.onclick = () => { S.feel.flashLatch = b.dataset.latch; if (S.feel.flashLatch === 'grid' && !S.feel.flash) S.feel.flash = 1; syncInputs(); reflash(); save(); recordHistory(); }));
+  $('inLoopFade').addEventListener('input', (e) => { S.feel.loopFade = +e.target.value; syncInputs(); save(); recordHistory(); });
   $('inFlashDelay').addEventListener('input', (e) => { S.feel.flashDelay = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
   document.querySelectorAll('#segZoneLatch .btn').forEach((b) => (b.onclick = () => {
     const z = S.zones[selZone]; if (!z) return;

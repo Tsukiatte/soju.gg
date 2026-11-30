@@ -9,6 +9,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'engine'))
+sys.path.insert(0, HERE)
 os.environ.setdefault('NUMBA_NUM_THREADS', '1')
 import render
 def seg(args):

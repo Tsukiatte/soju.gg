@@ -33,7 +33,7 @@
   {
    "path": "kit/ringfall/build.py",
    "exec": false,
-   "bytes": 5421
+   "bytes": 5446
   },
   {
    "path": "kit/ringfall/engine/audit.py",
@@ -43,7 +43,7 @@
   {
    "path": "kit/ringfall/engine/bed.py",
    "exec": false,
-   "bytes": 9201
+   "bytes": 9602
   },
   {
    "path": "kit/ringfall/engine/fastcore.py",
