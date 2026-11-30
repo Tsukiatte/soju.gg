@@ -50,10 +50,16 @@ class Params:
         self.hi_energy = 0.75
         self.rate_hi = 2
         self.plan = None
+        self.sections = None
         self.fps = 60
         self.sub = 6
         self.seed = 1
         self.__dict__.update(kw)
+TWIST_MAX = 2.0
+GAP_MIN = 5.4
+def twist_core(twist_deg):
+    pass
+    return abs(float(twist_deg)) * 2.3 + 0.9
 def wrap(a):
     return (a + math.pi) % TAU - math.pi
 def edge_noise(n, rng):
@@ -159,45 +165,87 @@ def layout(p, grid, rng):
     half = np.zeros(N)
     run_of = np.zeros(N, int)
     rate_of = np.ones(N, int)
+    core_of = np.full(N, p.core)
+    lean_of = np.zeros(N)
+    rough_of = np.ones(N)
+    twist_of = np.zeros(N)
     run_centre = []
+    run_core = []
+    secs = list(p.sections or [])
     c = rng.uniform(0, TAU)
     for j, (b, r, rate) in enumerate(plan):
+        o = (secs[j] if j < len(secs) and secs[j] else {})
         i, end = int(edges[j]), int(edges[j + 1])
         final = j == len(plan) - 1
-        c += rng.choice([-1, 1]) * rng.uniform(68, 125) * DEG
+        h_first = max(GAP_MIN, o['gap']) / 2 * DEG if o.get('gap') is not None else p.h_first
+        core = max(GAP_MIN, o['gap']) / 2 * DEG if o.get('gap') is not None else p.core
+        if o.get('twist'):
+            core = max(core, twist_core(max(-TWIST_MAX, min(TWIST_MAX, float(o['twist'])))) * DEG)
+            h_first = max(h_first, core)
+        tight = int(o['slot']) if o.get('slot') is not None else p.tight
+        t_slope = o['slot_grow'] / 2 * DEG if o.get('slot_grow') is not None else p.tight_slope
+        slope = o['fan'] / 2 * DEG if o.get('fan') is not None else p.slope
+        cap = o['max'] / 2 * DEG if o.get('max') is not None else (p.h_final if final else p.h_cap)
+        cap = max(cap, h_first)
+        jit = (o['jitter'] if o.get('jitter') is not None else 4.0) / 4.0
+        turn = rng.choice([-1, 1]) * rng.uniform(68, 125) * DEG
+        if o.get('jump') is not None:
+            turn = float(o['jump']) * DEG
+            if j > 0:
+                need = run_core[-1] + h_first + (p.ball_r + 4.0) / (p.R0 + p.orbit) + 2 * DEG
+                if abs(wrap(turn)) < need:
+                    turn = math.copysign(need, turn if turn != 0 else 1.0)
+        c += turn
         run_centre.append(c)
+        run_core.append(core)
         run_of[i:end] = j
         rate_of[i:end] = rate
+        core_of[i:end] = core
+        lean_of[i:end] = max(-1.0, min(1.0, float(o.get('lean') or 0.0)))
+        rough_of[i:end] = max(0.0, float(o['rough'])) if o.get('rough') is not None else 1.0
+        twist_of[i:end] = max(-TWIST_MAX, min(TWIST_MAX, float(o.get('twist') or 0.0))) * DEG
+        i0 = i
         cc, first = c, True
         while i < end:
             left = end - i
             n = left if left <= 115 else int(rng.uniform(55, 100))
             if not first:
-                cc = c + rng.uniform(-4, 4) * DEG
+                cc = c + rng.uniform(-4, 4) * DEG * jit
             m = np.arange(n)
             centre[i:i + n] = cc
             if first:
-                grow = p.tight_slope * np.minimum(m, p.tight) + p.slope * np.maximum(m - p.tight, 0)
-                h0 = p.h_first
+                grow = t_slope * np.minimum(m, tight) + slope * np.maximum(m - tight, 0)
+                h0 = h_first
             else:
-                grow = p.slope * m
-                h0 = p.h_chain + (8 * DEG if final else 0)
-            half[i:i + n] = np.minimum(h0 + grow, p.h_final if final else p.h_cap)
+                grow = slope * m
+                h0 = max(h_first, p.h_chain + (8 * DEG if final else 0))
+            half[i:i + n] = np.minimum(h0 + grow, cap)
             i, first = i + n, False
+        if twist_of[i0] != 0.0:
+            centre[i0:end] += twist_of[i0] * np.arange(end - i0)
     n_final = sizes[-1]
-    wide = p.h_first + (p.h_final - p.h_first) * np.clip((np.arange(N) - (N - n_final) - 12) / 150.0, 0, 1)
+    h_last = run_core[-1]
+    cap_last = (secs[-1].get('max') / 2 * DEG) if len(secs) >= len(plan) and secs[-1] and secs[-1].get('max') is not None else p.h_final
+    wide = h_last + (max(cap_last, h_last) - h_last) * np.clip((np.arange(N) - (N - n_final) - 12) / 150.0, 0, 1)
+    wide[:N - n_final] = 0.0
     half = np.maximum(half, wide)
-    rough = np.clip(half / (26 * DEG), 0.0, 1.0)
+    rough = np.clip(half / (26 * DEG), 0.0, 1.0) * rough_of
     nL, nR = edge_noise(N, rng) * rough, edge_noise(N, rng) * rough
+    fanL = half - core_of
+    halfL = core_of + np.maximum(fanL, 0) * (1 - lean_of) + np.minimum(fanL, 0)
+    halfR = core_of + np.maximum(fanL, 0) * (1 + lean_of) + np.minimum(fanL, 0)
     rc = np.array(run_centre)[run_of]
+    if np.any(twist_of != 0.0):
+        steps = np.arange(N) - np.asarray(edges[:-1])[run_of]
+        rc = rc + twist_of * steps
     off = np.array([wrap(x) for x in (centre - rc)])
-    nR = np.maximum(nR, p.core - off - half)
-    nL = np.maximum(nL, p.core + off - half)
+    nR = np.maximum(nR, core_of - off - halfR)
+    nL = np.maximum(nL, core_of + off - halfL)
     for i in edges[:-1]:
-        nL[i] = nR[i] = p.core - half[i]
+        nL[i], nR[i] = core_of[i] - halfL[i], core_of[i] - halfR[i]
     times = np.array([grid.beats[b] for b, _, _ in plan])
-    return dict(N=N, centre=centre, hL=half + nL, hR=half + nR, run_of=run_of, rate_of=rate_of,
-                run_centre=np.array(run_centre), run_start=edges[:-1], plan=plan, times=times, behind=behind)
+    return dict(N=N, centre=centre, hL=halfL + nL, hR=halfR + nR, run_of=run_of, rate_of=rate_of, twist_of=twist_of,
+                run_centre=np.array(run_centre), run_core=np.array(run_core), run_start=edges[:-1], plan=plan, times=times, behind=behind)
 def simulate(p, song):
     rng = np.random.RandomState(p.seed)
     grid = songmod.Grid(song)
@@ -275,7 +323,7 @@ def simulate(p, song):
     def solve_drums(P, mir, ts, T, ring, dev):
         pass
         tgt = phi_at(T) + L['run_centre'][L['run_of'][ring]]
-        room = max(0.0, p.core - 0.035 - 0.008)
+        room = max(0.0, L['run_core'][L['run_of'][ring]] - 0.035 - 0.008)
         pts = [np.array([rw * math.cos(tgt + a * room), rw * math.sin(tgt + a * room)]) for a in (0.0, -0.45, 0.45, -0.8, 0.8)]
         kw = np.array(p.drum_kind_w)
         best = [None, 1e9]
@@ -321,7 +369,7 @@ def simulate(p, song):
         pass
         T = tg + (n - 1) * e_len
         tgt = phi_at(T) + L['run_centre'][L['run_of'][ring]]
-        room = max(0.0, p.core - 0.035 - 0.008)
+        room = max(0.0, L['run_core'][L['run_of'][ring]] - 0.035 - 0.008)
         pts = [np.array([rw * math.cos(tgt + a * room), rw * math.sin(tgt + a * room)]) for a in (0.0, -0.45, 0.45, -0.8, 0.8)]
         best = [None, 1e9]
         def walk(first, P_, mir, betas, cost, t_, left):
@@ -360,6 +408,9 @@ def simulate(p, song):
         return best[0]
     k = 0
     mode = 'in'
+    out_run, out_start, tw_run = 0, 0, 0.0
+    th_last = 0.0
+    spiral_j = 0
     pending = 0
     entering = False
     tg0 = next_grid(0.0, 0.5)
@@ -564,6 +615,9 @@ def simulate(p, song):
                         n_run = int(L['run_of'][k]) + 1
                         tau, r_b, queue = 0.0, r, []
                         delta = wrap(th - phi_at(ts))
+                        out_run, out_start = int(L['run_of'][k]), k
+                        tw_run = float(L['twist_of'][k])
+                        th_last = th
                         impacts.append((f, pos[0], pos[1], 2))
                         burst(f, pos[0], pos[1], 14, 380, inward=th, kind=1)
                         subs.append((pos[0], pos[1]))
@@ -580,24 +634,31 @@ def simulate(p, song):
                 subs.append((pos[0], pos[1]))
         elif mode == 'out':
             tau += dt
-            th_b = phi + delta
+            def th_at(ring_f):
+                return phi + delta + tw_run * (ring_f - out_start)
+            th_b = th_at(k + max(0.0, r_b - p.R0) / p.pitch)
             marg = (p.ball_r + 2.0) / (p.R0 + p.orbit)
             if k < N and tau > 0.5 * dt:
                 for _i in range(int(rate_of[k])):
-                    if k < N and contains(k, th_b, t, marg):
+                    if k < N and contains(k, th_at(k) if L['run_of'][k] == out_run else th_b, t, marg):
                         break_ring(f, k, t)
                         k += 1
+                th_b = th_at(k + max(0.0, r_b - p.R0) / p.pitch)
                 if k >= N:
                     finish_f = f
             limit, j = 1e9, k
             while j < min(N, k + 26):
-                if not contains(j, th_b, t, marg):
+                if not contains(j, th_at(j) if L['run_of'][j] == out_run else th_b, t, marg):
                     limit = p.R0 + (j - k) * p.pitch - p.ball_r - 2.5
                     break
                 j += 1
             r_prev = r_b
             r_b = min(r_b + (p.R0 + p.orbit - r_b) * (1 - math.exp(-dt / 0.05)), limit)
             th_prev = th_b - p.w * dt
+            if tw_run != 0.0:
+                th_prev = th_last
+                th_b = th_at(k + max(0.0, r_b - p.R0) / p.pitch)
+            th_last = th_b
             for s_ in range(p.sub):
                 u = (s_ + 1) / p.sub
                 a = th_prev + (th_b - th_prev) * u
@@ -625,7 +686,31 @@ def simulate(p, song):
                 burst(f, hx, hy, 70, 620, inward=th_b + math.pi, kind=1, life=(0.25, 0.9))
                 burst(f, hx, hy, 30, 300, kind=0, life=(0.3, 1.0))
                 radial_in = math.atan2(-pos[1], -pos[0])
-                vel, leg_speed = knocked_back(pos.copy(), radial_in, t + dt, j)
+                if tw_run != 0.0:
+                    mode, spiral_j = 'spiral', j
+                else:
+                    vel, leg_speed = knocked_back(pos.copy(), radial_in, t + dt, j)
+        elif mode == 'spiral':
+            if pending > 0:
+                for _i in range(min(int(rate_of[k]), pending)):
+                    break_ring(f, k, t)
+                    k += 1
+                    pending -= 1
+            r_prev, th_prev = r_b, th_last
+            r_b = r_b - p.speed * 1.3 * dt
+            if r_b <= rw:
+                r_b = rw * (1 - 1e-4)
+            th_b = th_at(k + max(0.0, r_b - p.R0) / p.pitch)
+            th_last = th_b
+            for s_ in range(p.sub):
+                u = (s_ + 1) / p.sub
+                a = th_prev + (th_b - th_prev) * u
+                rr = r_prev + (r_b - r_prev) * u
+                subs.append((rr * math.cos(a), rr * math.sin(a)))
+            pos = np.array([r_b * math.cos(th_b), r_b * math.sin(th_b)])
+            if r_b < rw:
+                mode, entering = 'in', True
+                vel, leg_speed = knocked_back(pos.copy(), math.atan2(-pos[1], -pos[0]), t + dt, spiral_j)
         else:
             free_speed = min(2600.0, free_speed + 5200.0 * dt)
             for s_ in range(p.sub):

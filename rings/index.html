@@ -4,189 +4,474 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#07060d">
+<meta name="theme-color" content="#050812">
 <title>Ring studio · soju.gg</title>
 <meta name="description" content="Set a song's beat grid and choose when the rings break, with a live preview.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23050812'/%3E%3Ccircle cx='16' cy='16' r='9.5' fill='none' stroke='%2300d5fd' stroke-width='3' stroke-dasharray='45 15' stroke-linecap='round' transform='rotate(-30 16 16)'/%3E%3Ccircle cx='16' cy='16' r='3.6' fill='%238c5cff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4a178916">
+<link rel="stylesheet" href="style.css?v=3152e2c4">
 </head>
 <body>
-<div class="halo" aria-hidden="true"></div>
+<div class="sky" aria-hidden="true"></div>
 
-<header class="top">
-  <a class="brand" href="/">soju.gg <span>/ rings</span></a>
-  <div class="top-right">
-    <span class="chip" id="engineChip" data-state="load">Engine loading</span>
-    <button class="btn ghost small" id="btnOpen" type="button">Open project</button>
-    <button class="btn primary small" id="btnExport" type="button">Download episode file</button>
-    <input id="fileProject" type="file" accept=".json,application/json" hidden>
-  </div>
-</header>
+<!-- icons, drawn once and reused with <use> -->
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18v-8a1.5 1.5 0 0 0-1.5-1.5h-7L10.5 6h-6A1.5 1.5 0 0 0 3 7.5z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8"/><path d="M12 17.2h.01"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-beat" viewBox="0 0 24 24"><path d="M9.5 3h5l4 18h-13z"/><path d="m12 15 5-9"/><path d="M8 17h8"/></symbol>
+  <symbol id="i-rings" viewBox="0 0 24 24"><path d="M19.4 8.2A8.5 8.5 0 1 1 15.8 4.3"/><path d="M15.9 9.6a4.5 4.5 0 1 1-2.4-2"/><circle cx="12" cy="12" r="1.2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16.2 9.5"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11.5v6"/><path d="m9.5 15 2.5 2.5 2.5-2.5"/></symbol>
+  <symbol id="i-start" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M18 5.5v13L9 12z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M11.5 6 5.5 12l6 6"/><path d="M18.5 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m12.5 6 6 6-6 6"/><path d="m5.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-click" viewBox="0 0 24 24"><path d="M12 3v3"/><path d="M5.6 5.6l2.1 2.1"/><path d="M3 12h3"/><path d="M18.4 5.6l-2.1 2.1"/><path d="M21 12h-3"/><circle cx="12" cy="14" r="5"/><path d="M12 14v-2"/></symbol>
+  <symbol id="i-hits" viewBox="0 0 24 24"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><path d="m6.3 6.3 2 2"/><path d="m15.7 15.7 2 2"/><path d="m6.3 17.7 2-2"/><path d="m15.7 8.3 2-2"/></symbol>
+  <symbol id="i-clear" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></symbol>
+  <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M6 3.5v8a6 6 0 0 0 12 0v-8"/><path d="M10 3.5v8a2 2 0 0 0 4 0v-8"/><path d="M6 7.5h4"/><path d="M14 7.5h4"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/><path d="M10.5 7.5v6"/><path d="M7.5 10.5h6"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M3.5 12h17"/><path d="m7 8.5-3.5 3.5L7 15.5"/><path d="m17 8.5 3.5 3.5-3.5 3.5"/><path d="M3.5 4v3"/><path d="M20.5 4v3"/><path d="M3.5 17v3"/><path d="M20.5 17v3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 4v5h5"/><path d="M4.6 15a8 8 0 1 0 1.8-8.2L4 9"/></symbol>
+  <symbol id="i-all" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+  <symbol id="i-dup" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/><path d="M14.5 11.5v6"/><path d="M11.5 14.5h6"/></symbol>
+  <symbol id="i-split" viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.5"/><circle cx="6" cy="17.5" r="2.5"/><path d="M8 8.2 20 18"/><path d="M8 15.8 20 6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M16.5 3.5h4v4"/><path d="M4 20 20.5 3.5"/><path d="M20.5 16.5v4h-4"/><path d="m14.5 14.5 6 6"/><path d="M4 4l5 5"/></symbol>
+  <symbol id="i-detect" viewBox="0 0 24 24"><path d="M3 12h2"/><path d="M7 8v8"/><path d="M11 4v16"/><path d="M15 7v10"/><path d="M19 10v4"/><path d="M21 12h0"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h1.5"/><path d="M6.5 9v6"/><path d="M9.5 6v12"/><path d="M12.5 8.5v7"/><path d="M15.5 4.5v15"/><path d="M18.5 9.5v5"/><path d="M21 12h0"/></symbol>
+  <symbol id="i-select" viewBox="0 0 24 24"><path d="M5 3.5 18.5 12l-6 1.5-3 6z"/></symbol>
+</svg>
 
-<main class="layout">
+<div class="app" id="app">
 
-  <!-- preview -->
-  <section class="stage" aria-label="Preview">
-    <div class="phone" id="phone">
-      <canvas id="view" width="540" height="960"></canvas>
-      <div class="veil" id="veil"><div class="spin"></div><p id="veilText">Loading the engine</p></div>
-      <div class="stale" id="stale" hidden><span class="spin small"></span>Updating</div>
+  <!-- ============================================================ top bar -->
+  <header class="top">
+    <a class="brand" href="/">soju.gg <span>/ rings</span></a>
+    <label class="project" data-tip="Episode name. It names the file you download.">
+      <span class="project-k">Episode</span>
+      <input id="inId" type="text" value="ep002" autocomplete="off" spellcheck="false" aria-label="Episode name">
+    </label>
+    <div class="top-group" role="group" aria-label="History">
+      <button class="ibtn" id="btnUndo" type="button" aria-label="Undo" data-tip="Undo" data-kbd="Ctrl Z"><svg><use href="#i-undo"/></svg></button>
+      <button class="ibtn" id="btnRedo" type="button" aria-label="Redo" data-tip="Redo" data-kbd="Ctrl Shift Z"><svg><use href="#i-redo"/></svg></button>
     </div>
-    <div class="transport">
-      <button class="play" id="btnPlay" type="button" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M7 4.5v15l13-7.5z"/></svg></button>
-      <div class="clock"><b id="clockNow">0:00.0</b><span id="clockEnd">/ 0:00</span></div>
-      <div class="toggles">
-        <label class="tog"><input type="checkbox" id="togSong" checked><span>Song</span></label>
-        <label class="tog"><input type="checkbox" id="togClick"><span>Click</span></label>
-        <label class="tog"><input type="checkbox" id="togFx" checked><span>Hits</span></label>
-      </div>
+    <div class="top-right">
+      <span class="chip" id="engineChip" data-state="load">Engine loading</span>
+      <button class="btn" id="btnOpen" type="button" data-tip="Open an episode file you downloaded before"><svg><use href="#i-open"/></svg><span class="hide-sm">Open project</span><span class="show-sm">Open</span></button>
+      <button class="btn primary" id="btnExport" type="button" data-tip="Saves the beat grid, the sections and the settings. It is also your project file."><svg><use href="#i-download"/></svg><span class="hide-sm">Download episode file</span><span class="show-sm">Download</span></button>
+      <button class="ibtn" id="btnHelp" type="button" aria-label="Help and keyboard shortcuts" data-tip="Help and shortcuts" data-kbd="?"><svg><use href="#i-help"/></svg></button>
+      <input id="fileProject" type="file" accept=".json,application/json" hidden>
     </div>
-    <p class="hint">Space plays and pauses. <b>Click</b> is a metronome on your beat grid. <b>Hits</b> ticks on every wall bounce and thumps when the ball gets out.</p>
-  </section>
+  </header>
 
-  <!-- the steps -->
-  <section class="panels">
+  <div class="work" id="work">
 
-    <article class="card" id="cardSong">
-      <header><span class="num">1</span><h2>Song</h2></header>
-      <label class="drop" id="drop">
-        <input type="file" id="fileSong" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
-        <span id="dropText"><b>Drop a song here</b> or click to choose one</span>
-        <small id="dropSub">It stays on this computer. Nothing is uploaded.</small>
-      </label>
-      <div class="row two">
-        <label class="field"><span>Song title</span><input id="inTitle" type="text" placeholder="Clarity" autocomplete="off"></label>
-        <label class="field"><span>Artist</span><input id="inArtist" type="text" placeholder="Zedd" autocomplete="off"></label>
-      </div>
-    </article>
+    <!-- ============================================================ left: project panels -->
+    <aside class="panel left" id="panelLeft" aria-label="Project">
+      <nav class="rail" role="tablist" aria-label="Project panels" aria-orientation="vertical">
+        <button class="rail-tab" role="tab" type="button" id="tabSong" aria-controls="paneSong" aria-selected="true" data-pane="paneSong"><svg><use href="#i-music"/></svg><span>Song</span></button>
+        <button class="rail-tab" role="tab" type="button" id="tabBeat" aria-controls="paneBeat" aria-selected="false" tabindex="-1" data-pane="paneBeat"><svg><use href="#i-beat"/></svg><span>Beat</span></button>
+        <button class="rail-tab" role="tab" type="button" id="tabReel" aria-controls="paneReel" aria-selected="false" tabindex="-1" data-pane="paneReel"><svg><use href="#i-rings"/></svg><span>Reel</span></button>
+        <button class="rail-tab tab-checks" role="tab" type="button" id="tabChecks" aria-controls="paneChecks" aria-selected="false" tabindex="-1" data-pane="paneChecks"><svg><use href="#i-check"/></svg><span>Checks</span><i class="badge" aria-hidden="true"></i></button>
+        <button class="rail-tab" role="tab" type="button" id="tabExport" aria-controls="paneExport" aria-selected="false" tabindex="-1" data-pane="paneExport"><svg><use href="#i-export"/></svg><span>Export</span></button>
+      </nav>
 
-    <article class="card" id="cardBeat">
-      <header><span class="num">2</span><h2>Beat sync</h2><button class="btn ghost small right" id="btnDetect" type="button">Detect again</button></header>
-      <div class="row beat">
-        <label class="field bpm"><span>Tempo (BPM)</span><input id="inBpm" type="number" step="0.01" min="40" max="240" value="128"></label>
-        <div class="seg" role="group" aria-label="Tempo">
-          <button class="btn small" id="btnHalf" type="button">&divide;2</button>
-          <button class="btn small" id="btnDouble" type="button">&times;2</button>
-          <button class="btn small" id="btnTap" type="button">Tap</button>
-        </div>
-      </div>
-      <div class="row">
-        <span class="lab">Move the grid</span>
-        <div class="seg" role="group" aria-label="Move the grid">
-          <button class="btn small" data-nudge="-10" type="button">&minus;10 ms</button>
-          <button class="btn small" data-nudge="-1" type="button">&minus;1</button>
-          <button class="btn small" data-nudge="1" type="button">+1</button>
-          <button class="btn small" data-nudge="10" type="button">+10 ms</button>
-        </div>
-      </div>
-      <div class="row">
-        <span class="lab">Where bar 1 starts</span>
-        <div class="seg" role="group" aria-label="Bar start">
-          <button class="btn small" id="btnBarPrev" type="button">&larr; a beat</button>
-          <button class="btn small" id="btnBarNext" type="button">a beat &rarr;</button>
-          <button class="btn small" id="btnBarHere" type="button">At the playhead</button>
-        </div>
-      </div>
-      <p class="note" id="beatNote">Turn on <b>Click</b> and play: the clicks should land on the song's kick drum. The high click is beat 1 of a bar.</p>
-    </article>
-
-    <article class="card" id="cardFeel">
-      <header><span class="num">4</span><h2>Feel</h2></header>
-      <label class="slider"><span>Gap width <b id="outGap"></b></span><input id="inGap" type="range" min="5.4" max="24" step="0.2" value="6.4"></label>
-      <label class="slider"><span>Ring spin <b id="outSpin"></b></span><input id="inSpin" type="range" min="8" max="60" step="1" value="26"></label>
-      <div class="row">
-        <span class="lab">Wall bounces</span>
-        <div class="seg" id="segDiv" role="group" aria-label="Wall bounces per beat">
-          <button class="btn small" data-div="1" type="button">1 a beat</button>
-          <button class="btn small" data-div="2" type="button">2 a beat</button>
-          <button class="btn small" data-div="4" type="button">4 a beat</button>
-        </div>
-      </div>
-      <div class="row">
-        <span class="lab">Bounce on</span>
-        <div class="seg" id="segSync" role="group" aria-label="What the wall bounces follow">
-          <button class="btn small" data-sync="grid" type="button">The beat grid</button>
-          <button class="btn small" data-sync="drums" type="button">The drums</button>
-        </div>
-      </div>
-      <div class="row">
-        <span class="lab">Ending</span>
-        <div class="seg" id="segLoop" role="group" aria-label="Ending">
-          <button class="btn small" data-loop="1" type="button">Loop to the start</button>
-          <button class="btn small" data-loop="0" type="button">Fade out</button>
-        </div>
-      </div>
-      <div class="row">
-        <span class="lab">Ball path <b id="outSeed"></b></span>
-        <div class="seg"><button class="btn small" id="btnShuffle" type="button">Shuffle</button></div>
-      </div>
-      <p class="note" id="feelNote"></p>
-    </article>
-
-    <article class="card" id="cardChecks">
-      <header><span class="num tick">&#10003;</span><h2>Checks</h2></header>
-      <ul class="checks" id="checks"></ul>
-    </article>
-  </section>
-
-  <!-- the timeline -->
-  <section class="card timeline" id="cardTime">
-    <header>
-      <span class="num">3</span><h2>Ring smashes</h2>
-      <div class="tl-tools">
-        <div class="selbox" id="selBox" hidden>
-          <span id="selInfo"></span>
-          <div class="seg" id="segRate" role="group" aria-label="Speed">
-            <button class="btn small" data-rate="1" type="button">1&times;</button>
-            <button class="btn small" data-rate="2" type="button">2&times;</button>
-            <button class="btn small" data-rate="3" type="button">3&times;</button>
+      <div class="panes">
+        <!-- song -->
+        <section class="pane" id="paneSong" role="tabpanel" aria-labelledby="tabSong">
+          <header class="pane-head"><h2 class="label" style="--dot: var(--cyan)">Song</h2></header>
+          <div class="pane-body">
+            <label class="drop" id="drop">
+              <input type="file" id="fileSong" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+              <svg><use href="#i-music"/></svg>
+              <span id="dropText"><b>Drop a song here</b> or click to choose one</span>
+              <small id="dropSub">It stays on this computer. Nothing is uploaded.</small>
+            </label>
+            <label class="field"><span class="field-k">Song title</span><input id="inTitle" type="text" placeholder="Clarity" autocomplete="off"></label>
+            <label class="field"><span class="field-k">Artist</span><input id="inArtist" type="text" placeholder="Zedd" autocomplete="off"></label>
+            <p class="note">A project file (.json) dropped anywhere on the page opens it.</p>
           </div>
-          <button class="btn small danger" id="btnDelete" type="button">Delete</button>
+        </section>
+
+        <!-- beat sync -->
+        <section class="pane" id="paneBeat" role="tabpanel" aria-labelledby="tabBeat" hidden>
+          <header class="pane-head"><h2 class="label" style="--dot: var(--amber)">Beat sync</h2>
+            <button class="btn small ghost" id="btnDetect" type="button" data-tip="Find the tempo and bar 1 from the song again"><svg><use href="#i-detect"/></svg>Detect</button></header>
+          <div class="pane-body">
+            <div class="ctl">
+              <span class="ctl-k">Tempo</span>
+              <div class="bpm-row">
+                <label class="bpm"><input id="inBpm" type="number" step="0.01" min="40" max="240" value="128" aria-label="Tempo in BPM"><span>BPM</span></label>
+                <div class="btn-group fill" role="group" aria-label="Tempo">
+                  <button class="btn small" id="btnHalf" type="button" data-tip="Half the tempo">&divide;2</button>
+                  <button class="btn small" id="btnDouble" type="button" data-tip="Double the tempo">&times;2</button>
+                  <button class="btn small" id="btnTap" type="button" data-tip="Tap along on the beat, 4 times or more">Tap</button>
+                </div>
+              </div>
+            </div>
+            <div class="ctl">
+              <span class="ctl-k">Move the grid</span>
+              <div class="btn-group fill" role="group" aria-label="Move the grid">
+                <button class="btn small" data-nudge="-10" type="button" data-tip="Grid 10 ms earlier">&minus;10 ms</button>
+                <button class="btn small" data-nudge="-1" type="button" data-tip="Grid 1 ms earlier">&minus;1</button>
+                <button class="btn small" data-nudge="1" type="button" data-tip="Grid 1 ms later">+1</button>
+                <button class="btn small" data-nudge="10" type="button" data-tip="Grid 10 ms later">+10 ms</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <span class="ctl-k">Where bar 1 starts</span>
+              <div class="btn-group fill" role="group" aria-label="Bar start">
+                <button class="btn small" id="btnBarPrev" type="button" data-tip="Bar 1 one beat earlier">&larr; Beat</button>
+                <button class="btn small" id="btnBarNext" type="button" data-tip="Bar 1 one beat later">Beat &rarr;</button>
+                <button class="btn small" id="btnBarHere" type="button" data-tip="Bar 1 on the beat at the playhead">At playhead</button>
+              </div>
+            </div>
+            <p class="note" id="beatNote">Turn on <b>Click</b> and play: the clicks should land on the song's kick drum. The high click is beat 1 of a bar.</p>
+          </div>
+        </section>
+
+        <!-- reel feel -->
+        <section class="pane" id="paneReel" role="tabpanel" aria-labelledby="tabReel" hidden>
+          <header class="pane-head"><h2 class="label" style="--dot: var(--pink)">Reel</h2><span class="pane-meta">all sections</span></header>
+          <div class="pane-body">
+            <div class="prop">
+              <div class="prop-top"><label for="inGap">Gap width</label><output id="outGap" for="inGap"></output></div>
+              <input id="inGap" type="range" min="5.4" max="24" step="0.2" value="6.4">
+              <p class="prop-hint">The opening the ball slips through, in every ring.</p>
+            </div>
+            <div class="prop">
+              <div class="prop-top"><label for="inSpin">Ring spin</label><output id="outSpin" for="inSpin"></output></div>
+              <input id="inSpin" type="range" min="8" max="60" step="1" value="26">
+              <p class="prop-hint">How fast the rings turn.</p>
+            </div>
+            <div class="ctl">
+              <span class="ctl-k">Wall bounces</span>
+              <div class="seg" id="segDiv" role="group" aria-label="Wall bounces per beat">
+                <button class="btn small" data-div="1" type="button">1 a beat</button>
+                <button class="btn small" data-div="2" type="button">2 a beat</button>
+                <button class="btn small" data-div="4" type="button">4 a beat</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <span class="ctl-k">Bounce on</span>
+              <div class="seg" id="segSync" role="group" aria-label="What the wall bounces follow">
+                <button class="btn small" data-sync="grid" type="button">Beat grid</button>
+                <button class="btn small" data-sync="drums" type="button">Drums</button>
+              </div>
+            </div>
+            <div class="ctl">
+              <span class="ctl-k">Ending</span>
+              <div class="seg" id="segLoop" role="group" aria-label="Ending">
+                <button class="btn small" data-loop="1" type="button">Loop to start</button>
+                <button class="btn small" data-loop="0" type="button">Fade out</button>
+              </div>
+            </div>
+            <div class="ctl ctl-inline">
+              <span class="ctl-k">Ball path <output id="outSeed"></output></span>
+              <button class="btn small" id="btnShuffle" type="button" data-tip="Try another ball path"><svg><use href="#i-shuffle"/></svg>Shuffle</button>
+            </div>
+            <p class="note" id="feelNote"></p>
+          </div>
+        </section>
+
+        <!-- checks -->
+        <section class="pane" id="paneChecks" role="tabpanel" aria-labelledby="tabChecks" hidden>
+          <header class="pane-head"><h2 class="label" style="--dot: var(--green)">Checks</h2></header>
+          <div class="pane-body">
+            <ul class="checks" id="checks"></ul>
+          </div>
+        </section>
+
+        <!-- export -->
+        <section class="pane" id="paneExport" role="tabpanel" aria-labelledby="tabExport" hidden>
+          <header class="pane-head"><h2 class="label" style="--dot: var(--red)">Make the reel</h2></header>
+          <div class="pane-body">
+            <ol class="steps">
+              <li><span><b>Download the episode file</b> with the <b>Download episode file</b> button in the top bar. It holds the beat grid, the sections and the settings, and it is also your project: <b>Open project</b> loads it back.</span></li>
+              <li><span>Put it in the same folder as the song file, then hand both to Claude, or run this in the <code>ringfall</code> folder:</span>
+                <pre id="cmd">python import_studio.py path\to\ep002.json path\to\song.mp3</pre>
+                <button class="btn small" id="btnCopy" type="button"><svg><use href="#i-copy"/></svg>Copy command</button></li>
+              <li><span>The full-quality render takes about 30 minutes on your PC. The ball's path is the same as in this preview; the render adds the film look, the sparks and the sound.</span></li>
+            </ol>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <div class="splitter" data-side="left" role="separator" aria-orientation="vertical" aria-label="Resize the project panel" tabindex="0"></div>
+
+    <!-- ============================================================ centre: viewer + transport -->
+    <section class="panel center" id="panelCenter" aria-label="Preview">
+      <div class="stage">
+        <div class="screen">
+          <div class="phone" id="phone">
+            <canvas id="view" width="540" height="960"></canvas>
+            <div class="veil" id="veil"><div class="spin"></div><p id="veilText">Loading the engine</p></div>
+            <div class="stale" id="stale" hidden><span class="spin small"></span>Updating</div>
+          </div>
         </div>
-        <button class="btn small" id="btnAuto" type="button">Auto-fill</button>
-        <button class="btn small ghost" id="btnClear" type="button">Clear</button>
-        <label class="zoom"><span>Zoom</span><input id="inZoom" type="range" min="1" max="8" step="0.1" value="1"></label>
       </div>
-    </header>
-    <p class="note tl-note">Top strip: the whole song. Drag the bright window to choose which part the reel uses. Below it, drag in the <b>smashes</b> lane to add a section where the ball is out and rings break. Drag a section to move it, drag its ends to resize it. The last section runs the count to 0.</p>
-    <canvas id="over" height="64"></canvas>
-    <div class="tl-scroll" id="tlScroll">
-      <div class="tl-inner" id="tlInner">
-        <canvas id="tl" height="232"></canvas>
-        <div class="playhead" id="playhead"></div>
+      <div class="transport">
+        <div class="clock" aria-label="Playhead time"><b id="clockNow">0:00.0</b><span id="clockEnd">/ 0:00</span></div>
+        <div class="deck" role="group" aria-label="Transport">
+          <button class="ibtn" id="btnToStart" type="button" aria-label="Go to the start" data-tip="Go to the start" data-kbd="Home"><svg><use href="#i-start"/></svg></button>
+          <button class="ibtn" id="btnPrevSection" type="button" aria-label="Previous section" data-tip="Previous section"><svg><use href="#i-prev"/></svg></button>
+          <button class="play" id="btnPlay" type="button" aria-label="Play or pause" data-tip="Play / pause" data-kbd="Space"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M7 4.5v15l13-7.5z"/></svg></button>
+          <button class="ibtn" id="btnNextSection" type="button" aria-label="Next section" data-tip="Next section"><svg><use href="#i-next"/></svg></button>
+          <label class="tog icon-only" data-tip="Loop playback"><input type="checkbox" id="togLoopPlay"><span><svg><use href="#i-loop"/></svg><em class="sr">Loop playback</em></span></label>
+        </div>
+        <div class="toggles" role="group" aria-label="Sound">
+          <label class="tog" data-tip="Hear the song"><input type="checkbox" id="togSong" checked><span><svg><use href="#i-speaker"/></svg>Song</span></label>
+          <label class="tog" data-tip="A metronome on your beat grid. The high click is beat 1."><input type="checkbox" id="togClick"><span><svg><use href="#i-click"/></svg>Click</span></label>
+          <label class="tog" data-tip="Ticks on every wall bounce, a thump when the ball gets out"><input type="checkbox" id="togFx" checked><span><svg><use href="#i-hits"/></svg>Hits</span></label>
+        </div>
+      </div>
+    </section>
+
+    <div class="splitter" data-side="right" role="separator" aria-orientation="vertical" aria-label="Resize the inspector" tabindex="0"></div>
+
+    <!-- ============================================================ right: inspector -->
+    <aside class="panel right" id="inspector" aria-label="Inspector">
+      <header class="pane-head"><h2 class="label" style="--dot: var(--pink)">Inspector</h2></header>
+
+      <div class="insp-empty" id="inspEmpty">
+        <div class="empty-card">
+          <svg class="empty-ic"><use href="#i-select"/></svg>
+          <p class="empty-title">No section selected</p>
+          <p class="empty-text">Click a block in the <b>Smashes</b> lane to edit it. Drag in an empty part of that lane to add one, or press <b>Auto-fill</b>.</p>
+        </div>
+        <div class="summary">
+          <span class="ctl-k">This reel</span>
+          <output id="outReel">no sections yet</output>
+        </div>
+        <ul class="mini-keys">
+          <li><kbd>Space</kbd><span>Play / pause</span></li>
+          <li><kbd>&larr;</kbd><kbd>&rarr;</kbd><span>Move the selected section a beat</span></li>
+          <li><kbd>Shift</kbd><kbd>&larr;</kbd><kbd>&rarr;</kbd><span>Shorten / lengthen it</span></li>
+          <li><kbd>Del</kbd><span>Delete it</span></li>
+        </ul>
+      </div>
+
+      <div class="insp-section" id="inspSection" hidden>
+        <div class="sec-head">
+          <div class="sec-title-row">
+            <span class="swatch" id="secSwatch"></span>
+            <h3 class="sec-title" id="secTitle">Section</h3>
+          </div>
+          <div class="sec-tools" role="toolbar" aria-label="Section actions">
+            <button class="ibtn" id="btnSecDup" type="button" aria-label="Duplicate" data-tip="Duplicate: copy this section right after itself"><svg><use href="#i-dup"/></svg></button>
+            <button class="ibtn" id="btnSecSplit" type="button" aria-label="Split at playhead" data-tip="Split this section in two at the playhead"><svg><use href="#i-split"/></svg></button>
+            <span class="vsep" aria-hidden="true"></span>
+            <button class="ibtn" id="btnSecReset" type="button" aria-label="Reset to default" data-tip="Reset this section's shape to the defaults"><svg><use href="#i-reset"/></svg></button>
+            <button class="ibtn" id="btnSecApplyAll" type="button" aria-label="Apply to all sections" data-tip="Apply this shape to all sections"><svg><use href="#i-all"/></svg></button>
+            <button class="ibtn danger" id="btnDelete" type="button" aria-label="Delete section" data-tip="Delete this section" data-kbd="Del"><svg><use href="#i-trash"/></svg></button>
+          </div>
+        </div>
+
+        <div class="insp-scroll">
+          <div class="shape-box"><canvas id="secShape" width="260" height="150" aria-label="The shape of the opening across the rings"></canvas></div>
+
+          <div class="presets" id="secPresets" role="group" aria-label="Presets">
+            <button class="preset" type="button" data-preset="needle" data-tip="A hair-thin opening"><svg viewBox="0 0 40 24"><path d="M20 22.5 19.2 2h1.6z"/></svg><span>Needle</span></button>
+            <button class="preset" type="button" data-preset="tight" data-tip="A narrow slot"><svg viewBox="0 0 40 24"><path d="M20 22.5 16.5 2h7z"/></svg><span>Tight</span></button>
+            <button class="preset" type="button" data-preset="default" data-tip="The usual opening"><svg viewBox="0 0 40 24"><path d="M20 22.5 18.6 14 11 2h18l-7.6 12z"/></svg><span>Default</span></button>
+            <button class="preset" type="button" data-preset="wide" data-tip="A broad fan"><svg viewBox="0 0 40 24"><path d="M20 22.5 3 5.5Q20-2 37 5.5z"/></svg><span>Wide</span></button>
+            <button class="preset" type="button" data-preset="chaos" data-tip="Ragged, wobbly edges"><svg viewBox="0 0 40 24"><path d="M20 22.5 15.5 16 17 13 11 9.5 13.5 7 8 2.5 17 4.5 21 1 25 5 32 3 27.5 8.5 30 11 24.5 13.5 25.5 17z"/></svg><span>Chaos</span></button>
+            <button class="preset" type="button" data-preset="spiral" data-tip="The opening turns ring by ring"><svg viewBox="0 0 40 24"><path d="M20 22.5C14 19 8 15 7.5 6.5L13 4.5C13.5 11.5 17.5 16 22 20.5z"/></svg><span>Spiral</span></button>
+          </div>
+
+          <details class="group" data-group="timing" open>
+            <summary><span>Timing</span><svg><use href="#i-chev"/></svg></summary>
+            <div class="group-body">
+              <div class="pair">
+                <label class="field"><span class="field-k">Start <i>beat</i></span><input id="inSecStart" type="number" min="0" step="1" value="0"></label>
+                <label class="field"><span class="field-k">Length <i>beats</i></span><input id="inSecLen" type="number" min="1" step="1" value="4"></label>
+              </div>
+              <div class="ctl">
+                <span class="ctl-k">Speed <i>rings a frame</i></span>
+                <div class="seg" id="segRate" role="group" aria-label="Speed">
+                  <button class="btn small" data-rate="1" type="button">1&times;</button>
+                  <button class="btn small" data-rate="2" type="button">2&times;</button>
+                  <button class="btn small" data-rate="3" type="button">3&times;</button>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="group" data-group="opening" open>
+            <summary><span>Opening</span><svg><use href="#i-chev"/></svg></summary>
+            <div class="group-body">
+              <div class="prop">
+                <div class="prop-top"><label for="secGap">Gap width</label><output id="outSecGap" for="secGap">8.0°</output></div>
+                <input id="secGap" type="range" min="5.4" max="40" step="0.2" value="6.4">
+                <p class="prop-hint">The opening in the first ring of the section.</p>
+              </div>
+              <div class="prop">
+                <div class="prop-top"><label for="secSlot">Tight slot</label><output id="outSecSlot" for="secSlot">12 rings</output></div>
+                <input id="secSlot" type="range" min="0" max="80" step="1" value="12">
+                <p class="prop-hint">How many rings keep a narrow slot before it fans out.</p>
+              </div>
+              <div class="prop">
+                <div class="prop-top"><label for="secSlotGrow">Slot widening</label><output id="outSecSlotGrow" for="secSlotGrow">0.10° / ring</output></div>
+                <input id="secSlotGrow" type="range" min="0" max="0.5" step="0.01" value="0.1">
+                <p class="prop-hint">How fast the slot opens up, ring by ring.</p>
+              </div>
+              <div class="prop">
+                <div class="prop-top"><label for="secFan">Fan growth</label><output id="outSecFan" for="secFan">0.40° / ring</output></div>
+                <input id="secFan" type="range" min="0" max="1.5" step="0.02" value="0.4">
+                <p class="prop-hint">How fast the opening widens after the slot.</p>
+              </div>
+              <div class="prop">
+                <div class="prop-top"><label for="secMax">Widest opening</label><output id="outSecMax" for="secMax">90°</output></div>
+                <input id="secMax" type="range" min="10" max="210" step="1" value="68">
+                <p class="prop-hint">The fan stops growing at this width.</p>
+              </div>
+            </div>
+          </details>
+
+          <details class="group" data-group="edges" open>
+            <summary><span>Edges</span><svg><use href="#i-chev"/></svg></summary>
+            <div class="group-body">
+              <div class="prop">
+                <div class="prop-top"><label for="secRough">Edge roughness</label><output id="outSecRough" for="secRough">1.00×</output></div>
+                <input id="secRough" type="range" min="0" max="3" step="0.05" value="1">
+                <p class="prop-hint">How ragged the broken edges look. 0 is a clean cut.</p>
+              </div>
+              <div class="prop">
+                <div class="prop-top"><label for="secJitter">Block wobble</label><output id="outSecJitter" for="secJitter">4.0°</output></div>
+                <input id="secJitter" type="range" min="0" max="20" step="0.5" value="4">
+                <p class="prop-hint">Random shift of each broken block's edge.</p>
+              </div>
+            </div>
+          </details>
+
+          <details class="group" data-group="position" open>
+            <summary><span>Position</span><svg><use href="#i-chev"/></svg></summary>
+            <div class="group-body">
+              <div class="prop">
+                <div class="prop-top"><label for="secLean">Lean</label><output id="outSecLean" for="secLean">0.00</output></div>
+                <input id="secLean" type="range" min="-1" max="1" step="0.05" value="0">
+                <div class="prop-scale"><span>Left</span><span>Centre</span><span>Right</span></div>
+              </div>
+              <div class="prop">
+                <div class="prop-top"><label for="secTwist">Twist</label><output id="outSecTwist" for="secTwist">0.00° / ring</output></div>
+                <input id="secTwist" type="range" min="-2" max="2" step="0.05" value="0">
+                <p class="prop-hint">Turns the opening a little more on each ring.</p>
+              </div>
+              <div class="ctl">
+                <span class="ctl-k">Where it opens</span>
+                <div class="seg" id="segJump" role="group" aria-label="Where the opening sits">
+                  <button class="btn small on" data-jump="random" type="button">Random</button>
+                  <button class="btn small" data-jump="fixed" type="button">Turn from last</button>
+                </div>
+              </div>
+              <div class="prop">
+                <div class="prop-top"><label for="secJump">Turn from last section</label><output id="outSecJump" for="secJump">0°</output></div>
+                <input id="secJump" type="range" min="-180" max="180" step="1" value="0" disabled>
+                <p class="prop-hint">Where this opening sits, measured from the last one.</p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============================================================ timeline -->
+  <section class="panel timeline" id="cardTime" aria-label="Timeline">
+    <div class="tl-bar">
+      <h2 class="label" style="--dot: var(--amber)">Timeline</h2>
+      <div class="tl-tools">
+        <button class="btn small toggle" id="uiOverview" type="button" aria-pressed="true" aria-controls="overWrap" data-tip="Show or hide the whole-song strip, where you choose the part the reel uses"><svg><use href="#i-wave"/></svg>Song strip</button>
+        <span class="vsep" aria-hidden="true"></span>
+        <button class="btn small" id="btnAuto" type="button" data-tip="Let the engine place sections on the song"><svg><use href="#i-auto"/></svg>Auto-fill</button>
+        <button class="btn small ghost" id="btnClear" type="button" data-tip="Remove every section"><svg><use href="#i-clear"/></svg>Clear</button>
+        <span class="vsep" aria-hidden="true"></span>
+        <label class="tog" data-tip="Snap section edges to beats and bars"><input type="checkbox" id="togSnap" checked><span><svg><use href="#i-magnet"/></svg>Snap</span></label>
+        <span class="vsep" aria-hidden="true"></span>
+        <label class="zoom" data-tip="Zoom the timeline"><svg><use href="#i-zoom"/></svg><input id="inZoom" type="range" min="1" max="8" step="0.1" value="1" aria-label="Zoom"></label>
+        <button class="ibtn" id="btnZoomFit" type="button" aria-label="Zoom to fit" data-tip="Fit the whole reel"><svg><use href="#i-fit"/></svg></button>
+      </div>
+      <div class="legend" aria-label="Legend">
+        <span data-tip="A bar line, with its number"><i class="k k-bar"></i>Bar</span>
+        <span data-tip="A beat"><i class="k k-beat"></i>Beat</span>
+        <span data-tip="A section: the ball is out and rings break"><i class="k k-sec"></i>Smash</span>
+        <span data-tip="The final run, counting down to 0"><i class="k k-fin"></i>Final run</span>
+        <span data-tip="A wall bounce, from the preview"><i class="k k-hit"></i>Bounce</span>
+        <span data-tip="A drum hit: kick, snare, hat"><i class="k k-drum"></i>Drums</span>
+        <span data-tip="Where the reel loops back to the start"><i class="k k-loop"></i>Loop</span>
       </div>
     </div>
-    <div class="legend">
-      <span><i class="k k-bar"></i>bar line</span><span><i class="k k-beat"></i>beat</span>
-      <span><i class="k k-sec"></i>ball out, rings breaking</span><span><i class="k k-fin"></i>final run</span>
-      <span><i class="k k-hit"></i>wall bounce (from the preview)</span><span><i class="k k-drum"></i>drum hit (kick, snare, hat)</span><span><i class="k k-loop"></i>loop back to the start</span>
+    <div class="tl-body">
+      <div class="over-wrap" id="overWrap"><canvas id="over" height="64" aria-label="The whole song. Drag the bright window to choose the part the reel uses."></canvas></div>
+      <div class="tl-scroll" id="tlScroll">
+        <div class="tl-inner" id="tlInner">
+          <canvas id="tl" height="232" aria-label="Timeline. Drag in the smashes lane to add a section."></canvas>
+          <div class="playhead" id="playhead"></div>
+        </div>
+      </div>
     </div>
   </section>
+</div>
 
-  <!-- export -->
-  <section class="card export" id="cardExport">
-    <header><span class="num">5</span><h2>Make the reel</h2></header>
-    <div class="row two">
-      <label class="field"><span>Episode name</span><input id="inId" type="text" value="ep002" autocomplete="off" spellcheck="false"></label>
-      <div class="field"><span>Reel</span><output id="outReel">no sections yet</output></div>
-    </div>
-    <ol class="steps">
-      <li><b>Download the episode file</b> (button at the top right). It holds the beat grid, the sections and the settings, and it's also your project: <b>Open project</b> loads it back.</li>
-      <li>Put it in the same folder as the song file, then either hand both to Claude, or run this in the <code>ringfall</code> folder:
-        <pre id="cmd">python import_studio.py path\to\ep002.json path\to\song.mp3</pre>
-        <button class="btn small ghost" id="btnCopy" type="button">Copy command</button></li>
-      <li>The full-quality render takes about 30 minutes on your PC. The ball's path is the same as in this preview; the render adds the film look, the sparks and the sound.</li>
-    </ol>
-  </section>
-</main>
+<!-- ============================================================ help -->
+<dialog class="modal" id="helpModal" aria-labelledby="helpTitle">
+  <header class="modal-head">
+    <h2 id="helpTitle">Ring studio help</h2>
+    <button class="ibtn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
+  </header>
+  <div class="modal-body">
+    <section>
+      <h3 class="label" style="--dot: var(--cyan)">Keyboard</h3>
+      <dl class="keys">
+        <div><dt><kbd>Space</kbd></dt><dd>Play / pause</dd></div>
+        <div><dt><kbd>Home</kbd></dt><dd>Go to the start</dd></div>
+        <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Move the selected section one beat</dd></div>
+        <div><dt><kbd>Shift</kbd> <kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Shorten or lengthen the selected section</dd></div>
+        <div><dt><kbd>Del</kbd></dt><dd>Delete the selected section</dd></div>
+        <div><dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd></div>
+        <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Redo</dd></div>
+        <div><dt><kbd>Ctrl</kbd> <kbd>Y</kbd></dt><dd>Redo</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd>This help</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Deselect the section. When this help is open, close it</dd></div>
+      </dl>
+    </section>
+    <section>
+      <h3 class="label" style="--dot: var(--amber)">Timeline</h3>
+      <ul class="help-list">
+        <li><b>Song strip:</b> the whole song in one thin bar above the timeline. Drag the bright window to choose which part the reel uses. The <b>Song strip</b> button in the timeline bar hides or shows it.</li>
+        <li><b>Smashes lane:</b> drag in an empty part to add a section, where the ball is out and rings break. Drag a section to move it, drag its ends to resize it. The last section runs the count to 0.</li>
+        <li><b>Preview lane:</b> the wall bounces from the live preview.</li>
+      </ul>
+    </section>
+    <section>
+      <h3 class="label" style="--dot: var(--pink)">Sound</h3>
+      <ul class="help-list">
+        <li><b>Click</b> is a metronome on your beat grid; the high click is beat 1 of a bar.</li>
+        <li><b>Hits</b> ticks on every wall bounce and thumps when the ball gets out.</li>
+      </ul>
+    </section>
+    <p class="note">The preview runs the real ringfall engine in your browser. Your song never leaves this computer.</p>
+  </div>
+</dialog>
 
-<footer class="foot">The preview runs the real ringfall engine in your browser. Your song never leaves this computer.</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script>window.RINGS_VER = "4a178916";</script>
-<script src="drums.js?v=4a178916"></script>
-<script src="app.js?v=4a178916"></script>
+<div class="tip" id="uiTip" role="tooltip" hidden></div>
+<script>window.RINGS_VER = "3152e2c4";</script>
+<script src="drums.js?v=3152e2c4"></script>
+<script src="editor-ui.js?v=3152e2c4"></script>
+<script src="app.js?v=3152e2c4"></script>
 </body>
 </html>

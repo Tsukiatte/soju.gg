@@ -15,7 +15,7 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
   const QC = QUIET.map(hex), LC = LOUD.map(hex);
-  const fmt = (t) => { const m = Math.floor(t / 60); return m + ':' + (t - m * 60).toFixed(1).padStart(4, '0'); };
+  const fmt = (t) => { const d = Math.round(Math.max(0, t) * 10) / 10, m = Math.floor(d / 60); return m + ':' + (d - m * 60).toFixed(1).padStart(4, '0'); };
 
   /* ------------------------------------------------------------------ project state */
   const S = {
@@ -116,10 +116,11 @@
     return { energy, strength };
   }
 
+  const cleanOpts = (o) => { const out = {}; for (const k in (o || {})) if (o[k] != null) out[k] = o[k]; return out; };
   function engineParams(withPlan) {
     const half = S.feel.gap / 2 * DEG;
     const p = { seed: S.feel.seed, h_first: half, core: half, bounce_div: S.feel.div, w: S.feel.spin * DEG, sync: S.feel.sync };
-    if (withPlan) p.plan = S.sections.map((s) => [s.b, s.n, s.rate]);
+    if (withPlan) { p.plan = S.sections.map((s) => [s.b, s.n, s.rate]); p.sections = S.sections.map((s) => cleanOpts(s.o)); }
     else p.finish = S.length - TAIL - 0.1;
     return p;
   }
@@ -130,6 +131,7 @@
     simTimer = setTimeout(runSim, delay == null ? 450 : delay);
     save();
     renderChecks();
+    recordHistory();
   }
 
   async function runSim() {
@@ -468,7 +470,7 @@
       while (nextCatch < R.catch_frames.length && R.catch_frames[nextCatch] / FPS < horizon) { if (fx) blip(when(R.catch_frames[nextCatch] / FPS), 150, 0.2, 0.5, 'thump'); nextCatch++; }
     }
     if (c.currentTime - ctxT0 + playT >= endT()) {
-      const again = !!(R && R.loop);                         // a looping reel plays round and round, as it will on Instagram
+      const again = $('togLoopPlay').checked;                // loop playback, as Instagram plays a reel
       pause();
       if (again) { playT = 0; play(); } else playT = endT();
     }
@@ -494,7 +496,8 @@
       A = an;
       if (!same) {
         const d = detect(an);
-        S.bpm = d.bpm; S.anchor = d.anchor; S.start = d.anchor; S.sections = []; S.saved = null; sel = -1;
+        S.bpm = d.bpm; S.anchor = d.anchor; S.sections = []; S.saved = null; sel = -1;
+        S.start = d.anchor + Math.ceil(Math.max(0, 9 * 60 / d.bpm - d.anchor) / (4 * 60 / d.bpm)) * (4 * 60 / d.bpm);   // first bar line 9+ beats in
         S.title = ''; S.artist = ''; playT = 0;
         if (S.id === 'ep001') S.id = 'ep002';
         const base = file.name.replace(/\.[a-z0-9]+$/i, '');
@@ -504,6 +507,7 @@
         R = null;
       }
       S.song = { name: file.name, duration: +buffer.duration.toFixed(2) };
+      setTimeout(resetHistory, 50);
       S.length = Math.min(S.length, Math.max(20, buffer.duration - S.start));
       syncInputs();
       hideVeil();
@@ -653,6 +657,8 @@
     $('tlInner').style.width = tlW + 'px';
     const ow = over.clientWidth || box;
     over.width = Math.round(ow * dpr); over.height = Math.round(64 * dpr);
+    const vw = Math.round(Math.min(1080, (view.clientWidth || 270) * dpr));
+    if (view.width !== vw) { view.width = vw; view.height = Math.round(vw * 16 / 9); }
   }
   const xOfBeat = (b) => PAD + b * ppb;
   const beatAtX = (x) => (x - PAD) / ppb;
@@ -684,7 +690,7 @@
         c.fillStyle = 'hsla(' + (262 - 70 * e[i]) + ',80%,66%,.35)';
         c.fillRect(xOfBeat(i) + 1, mid - h / 2, Math.max(1, ppb - 2), h);
       }
-      const msg = S.song ? 'Drop "' + S.song.name + '" in step 1 to see and hear the song. These bars are its saved loudness.' : 'No song yet. Drop one in step 1.';
+      const msg = S.song ? 'Drop "' + S.song.name + '" in the Song tab to see and hear the song. These bars are its saved loudness.' : 'No song yet. Drop one in the Song tab.';
       c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
       const sx = $('tlScroll').scrollLeft + PAD + 2, mw = c.measureText(msg).width;
       c.fillStyle = 'rgba(7,6,13,.82)'; roundRect(c, sx, WAVE_Y + 8, mw + 20, 24, 8); c.fill();
@@ -715,11 +721,17 @@
     // seconds
     c.fillStyle = 'rgba(163,159,189,.9)'; c.textAlign = 'center';
     const every = ppb / t > 60 ? 1 : ppb / t > 22 ? 2 : 5;
-    for (let s = 0; s <= nb * t; s += every) c.fillText(s + 's', xOfBeat(s / t), 1);
+    for (let s = every; s <= nb * t; s += every) c.fillText(s + 's', xOfBeat(s / t), 1);
     // lane labels
     c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 9.5px ui-monospace, Consolas, monospace';
     c.fillStyle = 'rgba(255,255,255,.34)';
-    c.fillText('SMASHES', 3, LANE_Y + 7); c.fillText('PREVIEW', 3, SIM_Y + 7);
+    const lx = $('tlScroll').scrollLeft + 4;                 // lane names stay in view when zoomed, on a backing
+    for (const [txt, yy] of [['SMASHES', LANE_Y + 7], ['PREVIEW', SIM_Y + 7]]) {
+      c.font = '700 10px ui-monospace, Consolas, monospace';
+      const tw = c.measureText(txt).width + 10;
+      c.fillStyle = 'rgba(7,6,13,.85)'; roundRect(c, lx, yy - 7, tw, 14, 4); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.62)'; c.fillText(txt, lx + 5, yy);
+    }
     // sections
     const last = S.sections.length - 1;
     S.sections.forEach((s, i) => {
@@ -732,7 +744,8 @@
       if (i === sel) { c.strokeStyle = '#fff'; c.lineWidth = 2; roundRect(c, x0 + 0.5, y, Math.max(3, w - 1), h, 7); c.stroke(); c.lineWidth = 1; }
       if (w > 24) {
         c.fillStyle = '#0b0816'; c.font = '800 11px Montserrat, system-ui, sans-serif'; c.textAlign = 'center';
-        c.fillText(w > 74 ? (i === last ? 'final ' : '') + s.rate + '×  ' + s.n + ' beats' : s.rate + '×', x0 + w / 2, y + h / 2 + 1);
+        const label = [(i === last ? 'final ' : '') + s.rate + '×  ' + s.n + ' beats', s.rate + '×  ' + s.n, s.rate + '×'].find((txt) => c.measureText(txt).width < w - 10);
+        if (label) c.fillText(label, x0 + w / 2, y + h / 2 + 1);
       }
     });
     // what the preview did: when the ball was really out, every wall bounce, and the end of the reel
@@ -758,7 +771,7 @@
         }
         c.strokeStyle = 'rgba(255,255,255,.7)'; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(xe, RULER); c.lineTo(xe, 232); c.stroke(); c.setLineDash([]);
         c.fillStyle = 'rgba(255,255,255,.75)'; c.textAlign = 'right'; c.font = '600 10.5px ui-monospace, Consolas, monospace';
-        c.fillText('reel ends ' + R.duration.toFixed(1) + ' s', xe - 5, RULER + 8);
+        c.fillText('reel ends ' + R.duration.toFixed(1) + ' s', xe - 5, SIM_Y + 7);
       }
     }
     drawOver();
@@ -786,7 +799,9 @@
       }
     } else {
       c.fillStyle = 'rgba(255,255,255,.4)'; c.font = '600 12px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText('The whole song appears here once you drop it in step 1', w / 2, h / 2);
+      const msg = 'The whole song appears here once you drop it in the Song tab', mw = c.measureText(msg).width + 20;
+      c.fillStyle = 'rgba(7,6,13,.9)'; roundRect(c, w / 2 - mw / 2, h / 2 - 11, mw, 22, 6); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.55)'; c.fillText(msg, w / 2, h / 2);
     }
     const x0 = S.start / total * w, x1 = Math.min(w, (S.start + nBeats() * T()) / total * w);
     c.fillStyle = 'rgba(7,6,13,.62)'; c.fillRect(0, 0, x0, h); c.fillRect(x1, 0, w - x1, h);
@@ -810,9 +825,10 @@
     }
     return null;
   }
+  const GAPB = 2;                                           // beats the ball needs inside between two sections, to line up on the beat
   const bounds = (i) => ({                                   // the free beats around section i
-    lo: i > 0 ? S.sections[i - 1].b + S.sections[i - 1].n : 0,
-    hi: i < S.sections.length - 1 ? S.sections[i + 1].b : nBeats(),
+    lo: i > 0 ? S.sections[i - 1].b + S.sections[i - 1].n + GAPB : GAPB,
+    hi: i < S.sections.length - 1 ? S.sections[i + 1].b - GAPB : nBeats(),
   });
 
   tl.addEventListener('pointerdown', (ev) => {
@@ -829,15 +845,20 @@
       const s = S.sections[hit.i];
       drag = { kind: hit.part, i: hit.i, b0: s.b, n0: s.n, grab: beatAtX(p.x), moved: false };
     } else {
-      const b = clamp(Math.floor(beatAtX(p.x)), 0, nBeats() - 1);
-      let lo = 0, hi = nBeats();
-      S.sections.forEach((s) => { if (s.b + s.n <= b) lo = Math.max(lo, s.b + s.n); if (s.b > b) hi = Math.min(hi, s.b); });
+      const b = clamp(snapF(beatAtX(p.x), true), 0, nBeats() - 1);
+      let lo = GAPB, hi = nBeats();
+      S.sections.forEach((s) => { if (s.b + s.n <= b) lo = Math.max(lo, s.b + s.n + GAPB); if (s.b > b) hi = Math.min(hi, s.b - GAPB); });
+      if (b < lo || b >= hi) {                               // too close to a neighbour: just deselect
+        sel = -1; drag = { kind: 'none' }; updateSel(); drawTL();
+        toast('Leave at least ' + GAPB + ' beats between sections, so the ball can line up on the beat');
+        return;
+      }
       const inLoud = beatEnergy(nBeats()).energy[b] >= 0.75;
-      S.sections.push({ b, n: 1, rate: inLoud ? 2 : 1, fresh: true });
+      S.sections.push({ b, n: 1, rate: inLoud ? 2 : 1, o: {}, fresh: true });
       S.sections.sort((x, y) => x.b - y.b);
       sel = S.sections.findIndex((s) => s.fresh);
       delete S.sections[sel].fresh;
-      drag = { kind: 'new', i: sel, origin: b, lo, hi, moved: true };
+      drag = { kind: 'new', i: sel, origin: b, lo, hi, x0: p.x, moved: false };
     }
     updateSel(); drawTL();
   });
@@ -846,28 +867,42 @@
     const p = local(ev, tl);
     if (!drag) {
       const inLane = p.y >= LANE_Y && p.y <= LANE_Y + LANE_H, hit = inLane ? hitSection(p.x) : null;
-      tl.style.cursor = hit ? (hit.part === 'm' ? 'grab' : 'ew-resize') : inLane ? 'crosshair' : 'text';
+      tl.style.cursor = hit ? (hit.part === 'm' ? 'grab' : 'ew-resize') : inLane ? 'crosshair' : 'pointer';
       return;
     }
     if (drag.kind === 'seek') { seek(clamp(beatAtX(p.x), 0, nBeats()) * T()); return; }
+    if (drag.kind === 'none') return;
     const s = S.sections[drag.i], bx = beatAtX(p.x);
     if (drag.kind === 'new') {
-      const b = clamp(Math.round(bx), drag.lo, drag.hi);
+      if (Math.abs(p.x - drag.x0) > 4) drag.moved = true;
+      const b = clamp(snapF(bx), drag.lo, drag.hi);
       if (b > drag.origin) { s.b = drag.origin; s.n = b - drag.origin; } else { s.b = Math.min(b, drag.origin); s.n = Math.max(1, drag.origin + 1 - s.b); }
     } else {
-      const d = Math.round(bx - drag.grab), lim = bounds(drag.i);
-      if (d !== 0) drag.moved = true;
-      if (drag.kind === 'm') s.b = clamp(drag.b0 + d, lim.lo, lim.hi - s.n);
-      if (drag.kind === 'l') { const nbv = clamp(drag.b0 + d, lim.lo, drag.b0 + drag.n0 - 1); s.n = drag.b0 + drag.n0 - nbv; s.b = nbv; }
-      if (drag.kind === 'r') s.n = clamp(drag.n0 + d, 1, lim.hi - s.b);
+      const df = bx - drag.grab, lim = bounds(drag.i);
+      if (Math.round(df) !== 0) drag.moved = true;
+      if (drag.kind === 'm') s.b = clamp(snapF(drag.b0 + df), lim.lo, lim.hi - s.n);
+      if (drag.kind === 'l') { const nbv = clamp(snapF(drag.b0 + df), lim.lo, drag.b0 + drag.n0 - 1); s.n = drag.b0 + drag.n0 - nbv; s.b = nbv; }
+      if (drag.kind === 'r') s.n = clamp(snapF(drag.b0 + drag.n0 + df) - s.b, 1, lim.hi - s.b);
     }
     updateSel(); drawTL();
   });
 
+  function snapF(f, floor) {                                // a beat from a fractional beat; near a bar line (Snap on), onto it
+    const r = floor ? Math.floor(f) : Math.round(f);
+    if (!$('togSnap').checked) return r;
+    const bar = Math.round(f) + [0, 1, 2, 3].map((d) => d).find((d) => barOf(Math.round(f) + d) === 0);
+    const near = [bar - 4, bar].reduce((a, x) => (Math.abs(x - f) < Math.abs(a - f) ? x : a));
+    return Math.abs(near - f) < 0.45 ? near : r;
+  }
   const endDrag = () => {
     if (!drag) return;
     const d = drag;
     drag = null;
+    if (d.kind === 'none') return;
+    if (d.kind === 'new' && !d.moved) {                      // a plain click in the lane: no 1-beat section, just deselect
+      S.sections.splice(d.i, 1); sel = -1; updateSel(); drawTL();
+      return;
+    }
     if (d.kind !== 'seek' && d.moved) requestSim();
     updateSel(); drawTL();
   };
@@ -899,14 +934,154 @@
   over.addEventListener('pointercancel', endOver);
 
   /* ------------------------------------------------------------------ panels */
+  /* ------------------------------------------------------------------ the inspector: one section's settings */
+  // Engine defaults (engine/sim.py Params), as full opening widths in degrees. A section only stores what it changes.
+  const SEC_KEYS = ['gap', 'slot', 'slot_grow', 'fan', 'max', 'rough', 'jitter', 'lean', 'twist', 'jump'];
+  const secDefault = (key, i) => ({
+    gap: S.feel.gap, slot: 18, slot_grow: 0.12, fan: 0.44, max: i === S.sections.length - 1 ? 208 : 68,
+    rough: 1, jitter: 4, lean: 0, twist: 0, jump: null,
+  })[key];
+  const secVal = (i, key) => { const o = (S.sections[i] && S.sections[i].o) || {}; return o[key] != null ? o[key] : secDefault(key, i); };
+  const PRESETS = {
+    needle: { gap: 5.6, slot: 40, slot_grow: 0, fan: 0.16, max: 26, rough: 0.3, jitter: 1, lean: 0, twist: 0 },
+    tight: { gap: 6.4, slot: 24, slot_grow: 0.06, fan: 0.3, max: 44, rough: 0.6, jitter: 3, lean: 0, twist: 0 },
+    default: {},
+    wide: { gap: 16, slot: 6, slot_grow: 0.3, fan: 1.0, max: 140, rough: 1.2, jitter: 6, lean: 0, twist: 0 },
+    chaos: { gap: 8, slot: 10, slot_grow: 0.2, fan: 0.8, max: 120, rough: 3, jitter: 18, lean: 0.5, twist: 0 },
+    spiral: { gap: 7, slot: 10, slot_grow: 0.1, fan: 0.35, max: 60, rough: 0.6, jitter: 2, lean: 0, twist: 1.6 },
+  };
+  const TWIST_MAX = 2.0, GAP_MIN = 5.4;
+  const twistGap = (tw) => 2 * (Math.min(TWIST_MAX, Math.abs(tw)) * 2.3 + 0.9);   // engine/sim.py twist_core, as a full width
+  const effGap = (i) => { const g = Math.max(GAP_MIN, secVal(i, 'gap')), tw = secVal(i, 'twist'); return tw ? Math.max(g, twistGap(tw)) : g; };
+  const SLIDERS = [
+    ['secGap', 'gap', (v, i) => v.toFixed(1) + '°' + (effGap(i) > Math.max(GAP_MIN, v) + 0.05 ? ' → ' + effGap(i).toFixed(1) + '° with the twist' : '')],
+    ['secSlot', 'slot', (v) => Math.round(v) + ' rings'],
+    ['secSlotGrow', 'slot_grow', (v) => v.toFixed(2) + '° / ring'],
+    ['secFan', 'fan', (v) => v.toFixed(2) + '° / ring'],
+    ['secMax', 'max', (v) => Math.round(v) + '°'],
+    ['secRough', 'rough', (v) => v.toFixed(2) + '×'],
+    ['secJitter', 'jitter', (v) => v.toFixed(1) + '°'],
+    ['secLean', 'lean', (v) => (v === 0 ? 'centred' : (v < 0 ? 'left ' : 'right ') + Math.abs(v).toFixed(2))],
+    ['secTwist', 'twist', (v) => (v === 0 ? 'none' : (v > 0 ? '+' : '') + v.toFixed(2) + '° / ring')],
+  ];
+  const secColour = (i) => (i === S.sections.length - 1 ? '#ff3dbb' : '#b9a7ff');
+
   function updateSel() {
-    const box = $('selBox'), s = S.sections[sel];
-    box.hidden = !s;
+    const s = S.sections[sel];
+    $('inspEmpty').hidden = !!s;
+    $('inspSection').hidden = !s;
     if (!s) return;
-    const t = T();
-    $('selInfo').textContent = (s.b * t).toFixed(1) + ' s → ' + ((s.b + s.n) * t).toFixed(1) + ' s · ' + s.n + ' beat' + (s.n > 1 ? 's' : '') + ' · ' + ringsIn(s) + ' rings';
+    const t = T(), last = sel === S.sections.length - 1;
+    $('secTitle').textContent = (last ? 'Final run' : 'Section ' + (sel + 1)) + ' · ' + (s.b * t).toFixed(1) + ' s → ' + ((s.b + s.n) * t).toFixed(1) + ' s · ' +
+      s.n + ' beat' + (s.n > 1 ? 's' : '') + ' · ' + ringsIn(s) + ' rings';
+    $('secSwatch').style.background = secColour(sel);
     document.querySelectorAll('#segRate .btn').forEach((b) => b.classList.toggle('on', +b.dataset.rate === s.rate));
+    if (document.activeElement !== $('inSecStart')) $('inSecStart').value = s.b;
+    if (document.activeElement !== $('inSecLen')) $('inSecLen').value = s.n;
+    for (const [id, key, fmtV] of SLIDERS) {
+      const v = secVal(sel, key);
+      if (document.activeElement !== $(id)) $(id).value = v;
+      $('out' + id.slice(0, 1).toUpperCase() + id.slice(1)).textContent = fmtV(+v, sel);
+    }
+    const jump = secVal(sel, 'jump'), fixed = jump != null;
+    document.querySelectorAll('#segJump .btn').forEach((b) => b.classList.toggle('on', (b.dataset.jump === 'fixed') === fixed));
+    $('secJump').disabled = !fixed || sel === 0;
+    if (fixed && document.activeElement !== $('secJump')) $('secJump').value = jump;
+    let jt = fixed ? (jump > 0 ? '+' : '') + Math.round(jump) + '°' : 'random';
+    if (fixed && sel > 0) {                                  // the engine keeps a fixed turn far enough that a ring blocks the ball
+      const need = (Math.max(GAP_MIN, effGap(sel - 1)) + effGap(sel)) / 2 + 3.6;
+      if (Math.abs(((jump + 540) % 360) - 180) < need) jt += ' → ' + (jump < 0 ? '−' : '') + need.toFixed(0) + '° (closest that still blocks the ball)';
+    }
+    if (sel === 0) jt = 'first section: placed at random';
+    $('outSecJump').textContent = jt;
+    const o = s.o || {}, keys = Object.keys(o).filter((k) => o[k] != null);
+    const match = Object.keys(PRESETS).find((name) => {
+      const pr = PRESETS[name], pk = Object.keys(pr);
+      return name === 'default' ? !keys.filter((k) => k !== 'jump').length : pk.every((k) => o[k] === pr[k]) && keys.filter((k) => k !== 'jump').every((k) => k in pr);
+    });
+    document.querySelectorAll('#secPresets [data-preset]').forEach((b) => b.classList.toggle('on', b.dataset.preset === match));
+    drawShape();
   }
+
+  /* A diagram of the section's opening: ring number upward, angle across. Rings are drawn as lines, the gap as the
+     dark wedge, with the same widths, lean and twist the engine uses; the edges get an illustrative roughness. */
+  function drawShape() {
+    const cv = $('secShape'), s = S.sections[sel];
+    if (!s || !cv.clientWidth) return;
+    const dprS = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dprS)) { cv.width = Math.round(w * dprS); cv.height = Math.round(h * dprS); }
+    const c = cv.getContext('2d');
+    c.setTransform(dprS, 0, 0, dprS, 0, 0);
+    c.clearRect(0, 0, w, h);
+    const n = Math.min(ringsIn(s), 150), last = sel === S.sections.length - 1;
+    const gap = effGap(sel) / 2, slot = secVal(sel, 'slot'), sg = secVal(sel, 'slot_grow') / 2, fan = secVal(sel, 'fan') / 2;
+    const cap = Math.max(gap, secVal(sel, 'max') / 2), rough = secVal(sel, 'rough'), jit = secVal(sel, 'jitter'), lean = secVal(sel, 'lean'), tw = secVal(sel, 'twist');
+    const span = Math.min(180, Math.max(40, cap * 1.25 + Math.abs(tw) * n * 0.5 + 8));   // degrees shown either side
+    const xOf = (deg) => w / 2 + deg / span * (w / 2 - 6);
+    const rows = Math.min(n, 60), pitchY = (h - 22) / rows;
+    let seed = 7 + sel * 13;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    let block = 0, blockLeft = 0, blockOff = 0;
+    for (let r = 0; r < rows; r++) {
+      const m = Math.round(r * n / rows);
+      const half = Math.min(cap, gap + sg * Math.min(m, slot) + fan * Math.max(0, m - slot));
+      if (blockLeft <= 0) { blockLeft = 55 + rnd() * 45; blockOff = block++ ? (rnd() * 2 - 1) * jit : 0; }
+      blockLeft -= n / rows;
+      const fanPart = Math.max(0, half - gap);
+      let hl = gap + fanPart * (1 - lean), hr = gap + fanPart * (1 + lean);
+      const k = Math.min(1, half / 13);
+      hl += Math.max(-hl + gap, (rnd() * 2 - 1) * 2.2 * rough * k); hr += Math.max(-hr + gap, (rnd() * 2 - 1) * 2.2 * rough * k);
+      const centre = blockOff + tw * m;
+      const y = h - 12 - r * pitchY;
+      c.strokeStyle = r === 0 ? 'rgba(255,255,255,.95)' : 'rgba(185,167,255,' + (0.85 - 0.45 * r / rows) + ')';
+      c.lineWidth = Math.max(1, Math.min(2.2, pitchY * 0.55));
+      c.beginPath();
+      const a0 = xOf(centre - hl), a1 = xOf(centre + hr);
+      c.moveTo(2, y); c.lineTo(Math.max(2, a0), y);
+      c.moveTo(Math.min(w - 2, a1), y); c.lineTo(w - 2, y);
+      c.stroke();
+    }
+    // the ball, to scale, at the first ring: does it fit?
+    const ballDeg = 18 / 267 * 180 / Math.PI;
+    c.fillStyle = '#fff';
+    c.shadowColor = 'rgba(53,200,255,.9)'; c.shadowBlur = 8;
+    c.beginPath(); c.arc(xOf(0), h - 5, Math.max(2.5, (xOf(ballDeg / 2) - xOf(0))), 0, Math.PI * 2); c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '600 10px ui-monospace, Consolas, monospace'; c.textAlign = 'left'; c.textBaseline = 'top';
+    c.fillText(n + ' rings' + (n < ringsIn(s) ? ' (first ' + n + ')' : ''), 6, 4);
+    c.textAlign = 'right'; c.fillText('±' + Math.round(span) + '°', w - 6, 4);
+    if (last) { c.textAlign = 'left'; c.fillStyle = 'rgba(255,61,187,.8)'; c.fillText('final run', 6, 16); }
+  }
+
+  /* ------------------------------------------------------------------ undo / redo */
+  const past = [], future = [];
+  let lastSnap = null, histTimer = 0, restoring = false;
+  const snapNow = () => JSON.stringify(projectState());
+  function recordHistory() {                                  // debounced: one step per pause in editing
+    if (restoring) return;
+    clearTimeout(histTimer);
+    histTimer = setTimeout(() => {
+      const cur = snapNow();
+      if (lastSnap === null) { lastSnap = cur; updateUndo(); return; }
+      if (cur === lastSnap) return;
+      past.push(lastSnap); if (past.length > 200) past.shift();
+      future.length = 0; lastSnap = cur; updateUndo();
+    }, 350);
+  }
+  function restore(snap) {
+    const p = JSON.parse(snap);
+    restoring = true;
+    Object.assign(S, { id: p.id, title: p.title, artist: p.artist, bpm: p.bpm, anchor: p.anchor, start: p.start, length: p.length,
+      sections: p.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate, o: Object.assign({}, s.o || {}) })), feel: Object.assign({}, p.feel), loop: p.loop });
+    if (sel >= S.sections.length) sel = S.sections.length - 1;
+    syncInputs(); layoutTL(); drawAll(); requestSim(0);
+    lastSnap = snap; restoring = false; updateUndo();
+  }
+  function undo() { clearTimeout(histTimer); const cur = snapNow(); if (cur !== lastSnap && lastSnap) { past.push(lastSnap); lastSnap = cur; } if (!past.length) return; future.push(snapNow()); restore(past.pop()); toast('Undone'); }
+  function redo() { if (!future.length) return; past.push(snapNow()); restore(future.pop()); toast('Redone'); }
+  function resetHistory() { past.length = 0; future.length = 0; clearTimeout(histTimer); lastSnap = null; recordHistory(); updateUndo(); }
+  function updateUndo() { $('btnUndo').disabled = !past.length; $('btnRedo').disabled = !future.length; }
+
 
   function renderChecks() {
     const out = [], t = T(), sec = S.sections;
@@ -932,7 +1107,7 @@
           : 'Loops, but the song has nothing to run back in from: the reel starts less than ' + lead.toFixed(1) + ' s into the song, so the ending only fades it. Start the reel a bar or two later.');
       }
     }
-    if (simError) add('bad', 'The engine stopped: ' + simError.replace(/[<>&]/g, ''));
+    if (simError) add('bad', 'The preview could not be calculated for this plan. Try moving or shortening the last sections, or Shuffle. <small>(' + simError.replace(/[<>&]/g, '').slice(0, 120) + ')</small>');
     else if (R && sec.length) {
       const late = R.escape_ms.filter((m) => m > 35).length;
       const okEsc = R.escapes === sec.length && !late && !R.off_plan;
@@ -942,10 +1117,10 @@
       if (R.finish_f == null) add('bad', 'The count never reaches 0. The last section may be blocked; press Shuffle.');
       const og = R.bounces_off_grid_ms;
       if (S.feel.sync === 'drums') {
-        if (!drumsAbs().length) add('warn', 'Bouncing on the drums, but no drum hits are known yet. Drop the song in step 1.');
+        if (!drumsAbs().length) add('warn', 'Bouncing on the drums, but no drum hits are known yet. Drop the song in the Song tab.');
         else if (R.bounces_on_drums) add('ok', '<b>' + R.bounces_on_drums.replace(' of ', '</b> of <b>') + '</b> wall bounces land on a drum hit. The ones before each escape that miss are kept on the beat grid so the escape stays on its beat.');
       } else if (og) add(og[2] ? 'warn' : 'ok', og[2] ? og[2] + ' wall bounces are off the beat grid' : 'All <b>' + R.bounces + '</b> wall bounces land on the beat grid');
-    } else if (sec.length) add('warn', engineReady ? 'Preview is updating' : 'The engine is still loading (about 10 MB, once)');
+    } else if (sec.length) add('wait', engineReady ? 'Preview is updating' : 'The engine is still loading (about 10 MB, once)');
     $('checks').innerHTML = out.join('');
     const len = reelLength();
     $('outReel').textContent = sec.length ? len.toFixed(1) + ' s · ' + sec.length + ' sections · ' + (R ? R.N.toLocaleString('en-US') + ' rings' : 'calculating') : 'no sections yet';
@@ -965,7 +1140,8 @@
     document.querySelectorAll('#segDiv .btn').forEach((b) => b.classList.toggle('on', +b.dataset.div === S.feel.div));
     document.querySelectorAll('#segLoop .btn').forEach((b) => b.classList.toggle('on', (b.dataset.loop === '1') === S.loop));
     document.querySelectorAll('#segSync .btn').forEach((b) => b.classList.toggle('on', b.dataset.sync === S.feel.sync));
-    $('feelNote').innerHTML = (S.feel.sync === 'drums' ? 'Bouncing on the drums: each wall bounce lands on a drum hit when one is in reach, otherwise on the grid below. ' : '') + 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + Math.round(speed / 10) * 10 + ' px/s</b>. The account we studied is about 1,800.' + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
+    const pxs = (v) => Math.round(v / 10) * 10;
+    $('feelNote').innerHTML = (S.feel.sync === 'drums' ? 'Bouncing on the drums: each wall bounce lands on a drum hit when one is in reach, otherwise on the grid below. ' : '') + 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + pxs(speed).toLocaleString('en-US') + ' px/s</b>' + (Math.abs(speed - 1800) < 150 ? ', about the speed of the reels we studied.' : ' (the reels we studied: about 1,800).') + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
     const d = $('drop');
     d.classList.toggle('has', !!A); d.classList.toggle('want', !A && !!S.song);
     $('dropText').innerHTML = A ? '<b>' + esc(A.name) + '</b>' : S.song ? '<b>Drop "' + esc(S.song.name) + '"</b> to see and hear it' : '<b>Drop a song here</b> or click to choose one';
@@ -991,7 +1167,7 @@
   /* ------------------------------------------------------------------ saving, opening, exporting */
   function projectState() {
     return { v: 1, id: S.id, title: S.title, artist: S.artist, song: S.song, bpm: S.bpm, anchor: S.anchor, start: S.start,
-      length: S.length, sections: S.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate })), feel: S.feel, loop: S.loop };
+      length: S.length, sections: S.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate, o: cleanOpts(s.o) })), feel: S.feel, loop: S.loop };
   }
   function save() {
     let saved = S.saved;
@@ -1001,12 +1177,14 @@
   function applyProject(p, grid) {
     Object.assign(S, { id: p.id || 'ep002', title: p.title || '', artist: p.artist || '', song: p.song || null, bpm: +p.bpm || 128,
       anchor: +p.anchor || 0, start: +p.start || 0, length: +p.length || 60,
-      sections: (p.sections || []).map((s) => ({ b: s.b | 0, n: Math.max(1, s.n | 0), rate: clamp(s.rate | 0, 1, 3) })).sort((a, b) => a.b - b.b),
+      sections: (p.sections || []).map((s) => ({ b: s.b | 0, n: Math.max(1, s.n | 0), rate: clamp(s.rate | 0, 1, 3), o: cleanOpts(s.o) })).sort((a, b) => a.b - b.b),
       feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid' }, p.feel || {}), loop: p.loop !== false });
+    if (S.feel.div === 1) S.feel.div = 2;
     S.saved = grid ? { energy: grid.energy, strength: grid.strength, drums_abs: grid.drums_abs || (grid.drums || []).map((h) => [h[0] + (+p.start || 0), h[1], h[2]]) } : (p.saved || null);
     if (A && !(S.song && (S.song.name === A.name || Math.abs(S.song.duration - A.duration) < 0.3))) A = null;
     sel = -1; R = null; pause(); playT = 0;
     syncInputs(); layoutTL(); drawAll(); requestSim(0);
+    if (typeof resetHistory === 'function' && lastSnap !== undefined) setTimeout(resetHistory, 50);
   }
 
   function episodeFile() {
@@ -1018,12 +1196,12 @@
     if (S.title && tag(S.title).length > 1) tags.push(tag(S.title.replace(/\(.*?\)/g, '')));
     return {
       id: S.id, title: S.title || S.id,
-      sim: { seed: S.feel.seed, plan: S.sections.map((s) => [s.b, s.n, s.rate]), h_first: half, core: half, bounce_div: S.feel.div, w: S.feel.spin * DEG, sync: S.feel.sync },
+      sim: { seed: S.feel.seed, plan: S.sections.map((s) => [s.b, s.n, s.rate]), sections: S.sections.map((s) => cleanOpts(s.o)), h_first: half, core: half, bounce_div: S.feel.div, w: S.feel.spin * DEG, sync: S.feel.sync },
       music: { pick: { artist: S.artist, title: S.title }, file: 'music/' + S.id + '/' + (S.song ? S.song.name : 'song.mp3'), start: +S.start.toFixed(4),
         duration: +Math.max(S.length, reelLength() + 0.5).toFixed(2), bpm: +S.bpm.toFixed(3), baked: true, backups: [],
         status: 'Timed by hand in the ring studio (soju.gg/rings). Baked into the video: a commercial song without our own licence may be muted by Instagram.',
         grid: Object.assign(song, { drums_abs: drumsAbs() }) },
-      caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n🎵 ' + (S.artist || 'Artist') + ' – ' + (S.title || 'Title') + '\n\nWhich song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
+      caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
       look: Object.assign({ follow: 0.5, cam_speed: 2.5 }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
       studio: projectState(),
     };
@@ -1043,11 +1221,20 @@
   function hideVeil() { $('veil').hidden = true; }
 
   function setBpm(v) {
-    v = clamp(+v || 0, 40, 240);
-    if (!v) return;
-    const j = startIdx();
-    S.bpm = v; S.anchor = S.start - j * T();
+    if (!(+v > 0)) { $('inBpm').value = +S.bpm.toFixed(3); return; }
+    v = clamp(+v, 40, 240);
+    const j = startIdx(), ratio = v / S.bpm;                 // sections stay at the same times in the song
+    S.bpm = v; S.anchor = S.start - Math.round(j * ratio) * T();
     S.length = Math.min(S.length, 60);
+    const nb = nBeats(), kept = [];
+    for (const s of S.sections) {
+      const b = Math.round(s.b * ratio), n = Math.max(1, Math.round(s.n * ratio));
+      const lo = kept.length ? kept[kept.length - 1].b + kept[kept.length - 1].n + GAPB : GAPB;
+      if (b >= lo && b + n <= nb) kept.push(Object.assign({}, s, { b, n }));
+    }
+    if (kept.length < S.sections.length) toast((S.sections.length - kept.length) + ' section' + (S.sections.length - kept.length > 1 ? 's' : '') + ' no longer fit and were removed');
+    S.sections = kept;
+    if (sel >= S.sections.length) sel = -1;
     syncInputs(); layoutTL(); drawAll(); requestSim();
     if (playing) { pause(); play(); }
   }
@@ -1066,6 +1253,7 @@
   });
   $('inTitle').oninput = (e) => { S.title = e.target.value; save(); };
   $('inArtist').oninput = (e) => { S.artist = e.target.value; save(); };
+  $('inId').addEventListener('change', (e) => { e.target.value = S.id; });
   $('inId').oninput = (e) => { S.id = e.target.value.replace(/[^A-Za-z0-9_-]/g, '') || 'ep002'; save(); $('cmd').textContent = 'python import_studio.py path\\to\\' + S.id + '.json path\\to\\' + (S.song ? S.song.name : 'song.mp3'); };
   $('inBpm').onchange = (e) => setBpm(e.target.value);
   $('btnHalf').onclick = () => setBpm(S.bpm / 2);
@@ -1075,7 +1263,7 @@
     const t = performance.now();
     if (taps.length && t - taps[taps.length - 1] > 2000) taps = [];
     taps.push(t);
-    if (taps.length >= 4) { const use = taps.slice(-9); setBpm(+(60000 / ((use[use.length - 1] - use[0]) / (use.length - 1))).toFixed(1)); }
+    if (taps.length >= 4) { const use = taps.slice(-9); setBpm(+(60000 / ((use[use.length - 1] - use[0]) / (use.length - 1))).toFixed(1)); toast('Tempo set to ' + S.bpm.toFixed(1) + ' BPM from ' + use.length + ' taps'); }
     else toast('Keep tapping on the beat (' + (4 - taps.length) + ' more)');
   };
   document.querySelectorAll('[data-nudge]').forEach((b) => (b.onclick = () => {
@@ -1128,8 +1316,75 @@
   }
   $('btnCopy').onclick = () => { navigator.clipboard.writeText($('cmd').textContent).then(() => toast('Command copied.'), () => toast('Select the command and copy it by hand.')); };
 
+
+  /* ------------------------------------------------------------------ inspector wiring */
+  const setOpt = (key, v) => { const s = S.sections[sel]; if (!s) return; s.o = Object.assign({}, s.o || {}); s.o[key] = v; updateSel(); drawTL(); requestSim(600); };
+  for (const [id, key] of SLIDERS) $(id).addEventListener('input', (e) => setOpt(key, +e.target.value));
+  document.querySelectorAll('#segJump .btn').forEach((b) => (b.onclick = () => {
+    if (!S.sections[sel]) return;
+    if (b.dataset.jump === 'random') setOpt('jump', null); else if (secVal(sel, 'jump') == null) { $('secJump').value = 90; setOpt('jump', 90); }
+  }));
+  $('secJump').addEventListener('input', (e) => setOpt('jump', +e.target.value));
+  document.querySelectorAll('#secPresets [data-preset]').forEach((b) => (b.onclick = () => {
+    const s = S.sections[sel]; if (!s) return;
+    const keep = s.o && s.o.jump != null ? { jump: s.o.jump } : {};
+    s.o = Object.assign(keep, PRESETS[b.dataset.preset]);
+    updateSel(); drawTL(); requestSim(0);
+    toast(b.textContent.trim() + ' applied to this section');
+  }));
+  $('btnSecReset').onclick = () => { const s = S.sections[sel]; if (!s) return; s.o = {}; updateSel(); drawTL(); requestSim(0); toast('Section reset to the defaults'); };
+  $('btnSecApplyAll').onclick = () => {
+    const s = S.sections[sel]; if (!s) return;
+    const shape = cleanOpts(s.o); delete shape.jump;
+    S.sections.forEach((x, i) => { if (i !== sel) x.o = Object.assign({}, x.o && x.o.jump != null ? { jump: x.o.jump } : {}, shape); });
+    updateSel(); drawTL(); requestSim(0); toast('Shape applied to all ' + S.sections.length + ' sections');
+  };
+  $('btnSecDup').onclick = () => {
+    const s = S.sections[sel]; if (!s) return;
+    const nb = S.sections[sel + 1] ? S.sections[sel + 1].b - GAPB : nBeats();
+    const start = s.b + s.n + GAPB;
+    if (start + s.n > nb) { toast('No room for a copy right after this section (sections need ' + GAPB + ' beats between them)'); return; }
+    S.sections.splice(sel + 1, 0, { b: start, n: s.n, rate: s.rate, o: Object.assign({}, s.o || {}) });
+    sel += 1; updateSel(); drawTL(); requestSim(0);
+  };
+  $('btnSecSplit').onclick = () => {
+    const s = S.sections[sel]; if (!s) return;
+    const at = Math.round(now() / T());
+    if (at - s.b < 1 || s.b + s.n - at < 3) { toast('Put the playhead inside the section, at least 1 beat from its start and 3 from its end'); return; }
+    const second = { b: at + 2, n: s.b + s.n - at - 2, rate: s.rate, o: Object.assign({}, s.o || {}) };
+    s.n = at - s.b;
+    S.sections.splice(sel + 1, 0, second);
+    updateSel(); drawTL(); requestSim(0); toast('Split, with the 2 beats the ball needs between them');
+  };
+  $('inSecStart').addEventListener('change', (e) => { const s = S.sections[sel]; if (!s) return; const lim = bounds(sel); s.b = clamp(Math.round(+e.target.value || 0), lim.lo, lim.hi - s.n); e.target.value = s.b; updateSel(); drawTL(); requestSim(); });
+  $('inSecLen').addEventListener('change', (e) => { const s = S.sections[sel]; if (!s) return; const lim = bounds(sel); s.n = clamp(Math.round(+e.target.value || 1), 1, lim.hi - s.b); e.target.value = s.n; updateSel(); drawTL(); requestSim(); });
+  $('btnUndo').onclick = undo;
+  $('btnRedo').onclick = redo;
+  $('btnToStart').onclick = () => seek(0);
+  const jumpTo = (d) => {
+    if (!S.sections.length) return;
+    let i;
+    if (sel >= 0) i = clamp(sel + d, 0, S.sections.length - 1);
+    else {
+      const b = now() / T();
+      i = d > 0 ? S.sections.findIndex((s) => s.b > b + 1.01) : -1;
+      if (d < 0) for (let j = S.sections.length - 1; j >= 0; j--) if (S.sections[j].b < b - 0.25) { i = j; break; }
+      if (i < 0) i = d > 0 ? 0 : S.sections.length - 1;
+    }
+    sel = i; seek(Math.max(0, (S.sections[i].b - 1) * T())); updateSel(); drawTL();
+  };
+  $('btnPrevSection').onclick = () => jumpTo(-1);
+  $('btnNextSection').onclick = () => jumpTo(1);
+  $('btnZoomFit').onclick = () => { zoom = 1; $('inZoom').value = 1; $('inZoom').dispatchEvent(new Event('input')); };
+
   document.addEventListener('keydown', (e) => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+    const onControl = e.target.closest && e.target.closest('input, button, select, textarea, summary, a, label, [role="tab"], [role="button"], [role="slider"], [contenteditable]');
+    if (onControl && !(e.ctrlKey || e.metaKey) && e.key !== 'Escape') return;    // Space, arrows, Home and Delete belong to the focused control
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
+    if (e.key === 'Home') { e.preventDefault(); seek(0); return; }
+    if (e.key === 'Escape' && sel >= 0 && !document.querySelector('dialog[open]')) { sel = -1; updateSel(); drawTL(); return; }
     if (e.code === 'Space') { e.preventDefault(); playing ? pause() : play(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sections[sel]) { e.preventDefault(); deleteSel(); }
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.sections[sel]) {
@@ -1141,7 +1396,7 @@
   });
 
   let resizeTimer = 0;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { layoutTL(); drawTL(); }, 120); });
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { layoutTL(); drawTL(); drawShape(); }, 120); });
 
   function tick() {
     const t = now();
@@ -1152,6 +1407,14 @@
     }
     requestAnimationFrame(tick);
   }
+
+  (() => {
+    const d = $('drop');
+    d.tabIndex = 0; d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Choose a song file');
+    d.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fileSong').click(); } });
+    const one = document.querySelector('#segDiv [data-div="1"]');     // 1 a beat is too slow for the planner (measured: misses escapes)
+    if (one) one.remove();
+  })();
 
   /* ------------------------------------------------------------------ start */
   async function start() {
@@ -1175,6 +1438,8 @@
         applyProject(d.studio, d.music.grid);
       } catch (e) { syncInputs(); layoutTL(); drawAll(); }
     }
+    $('togLoopPlay').checked = S.loop;
+    lastSnap = snapNow(); updateUndo();
     requestAnimationFrame(tick);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
     try {
