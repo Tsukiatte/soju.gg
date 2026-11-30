@@ -437,7 +437,7 @@
   }
 
   /* ------------------------------------------------------------------ playback */
-  let actx = null, songGain = null, src = null, src2 = null, nextPre = 0;
+  let actx = null, songGain = null, nextPre = 0, cycleNodes = [], nextNodes = null;
   let playing = false, playT = 0, ctxT0 = 0, wallT0 = 0, sched = 0;
   let nextBeat = 0, nextHit = 0, nextEsc = 0, nextCatch = 0;
 
@@ -451,6 +451,36 @@
   const endT = () => (R ? R.duration : Math.max(reelLength(), Math.min(S.length, 20)));
   const now = () => (playing ? playT + (actx ? actx.currentTime - ctxT0 : (performance.now() - wallT0) / 1000) : playT);
 
+  /* One pass through the reel's sound, starting at reel time fromT at audio-clock time `when`: the song, and on a
+     looping reel its own lead-in fading in over the last seconds so it is at full level exactly at the reset. Returns
+     the sources, so a pass can be stopped, or the next pass queued to start the instant this one ends (no gap). */
+  function startCycle(fromT, when) {
+    const c = actx, nodes = [];
+    if (!A) return nodes;
+    const gOut = c.createGain(); gOut.connect(songGain);
+    const s1 = c.createBufferSource(); s1.buffer = A.buffer; s1.connect(gOut);
+    const off = S.start + fromT;
+    if (off < A.buffer.duration) { s1.start(when, Math.max(0, off)); nodes.push(s1); }
+    if (R && R.loop && R.finish_f != null) {
+      const fin = R.finish_f / FPS, lead = R.duration - fin;
+      const fdS = Math.min(lead, Math.max(0.05, (S.feel.loopFade == null ? 1000 : S.feel.loopFade) / 1000));
+      const c0 = R.duration - fdS, c1 = R.duration;
+      const mixAt = (tt) => clamp((tt - c0) / (c1 - c0), 0, 1), at = (tt) => when + Math.max(0, tt - fromT);
+      gOut.gain.setValueAtTime(1 - mixAt(fromT), when);
+      if (fromT < c1) { const a = Math.max(fromT, c0); gOut.gain.setValueAtTime(1 - mixAt(a), at(a)); gOut.gain.linearRampToValueAtTime(0, at(c1)); }
+      const from = Math.max(fromT, c0 - 0.05), inOff = S.start - (R.duration - from);
+      if (inOff >= 0 && from < R.duration) {
+        const gIn = c.createGain(); gIn.connect(songGain);
+        gIn.gain.setValueAtTime(mixAt(from), at(from));
+        if (from < c1) { const a = Math.max(from, c0); gIn.gain.setValueAtTime(mixAt(a), at(a)); gIn.gain.linearRampToValueAtTime(1, at(c1)); }
+        const s2 = c.createBufferSource(); s2.buffer = A.buffer; s2.connect(gIn); s2.start(at(from), inOff); s2.stop(at(c1) + 0.01);
+        nodes.push(s2);
+      }
+    }
+    return nodes;
+  }
+  function stopNodes(list, at) { for (const n of list || []) { try { n.stop(at); } catch (e) { /* not started */ } } }
+
   function play() {
     if (playing) return;
     const c = ctx();
@@ -461,25 +491,9 @@
       const vol = $('togSong').checked ? 0.9 : 0;
       songGain.gain.cancelScheduledValues(0);
       songGain.gain.setValueAtTime(vol, ctxT0);
-      const gOut = c.createGain(); gOut.connect(songGain);
-      src = c.createBufferSource(); src.buffer = A.buffer; src.connect(gOut);
-      const off = S.start + playT;
-      if (off < A.buffer.duration) src.start(ctxT0, Math.max(0, off));
-      if (R && R.loop && R.finish_f != null) {               // the loop: the song crossfades into the bars before the reel's start
-        const fin = R.finish_f / FPS, lead = R.duration - fin, fdS = Math.min(lead, Math.max(0.05, (S.feel.loopFade == null ? 1000 : S.feel.loopFade) / 1000));
-        const c0 = R.duration - fdS, c1 = R.duration;              // the lead-in fades in over the last fdS seconds, full at the reset
-        const mixAt = (tt) => clamp((tt - c0) / (c1 - c0), 0, 1), at = (tt) => ctxT0 + Math.max(0, tt - playT);
-        gOut.gain.setValueAtTime(1 - mixAt(playT), ctxT0);
-        if (playT < c1) { const a = Math.max(playT, c0); gOut.gain.setValueAtTime(1 - mixAt(a), at(a)); gOut.gain.linearRampToValueAtTime(0, at(c1)); }
-        const from = Math.max(playT, fin), inOff = S.start - lead + (from - fin);
-        if (inOff >= 0 && from < R.duration) {
-          const gIn = c.createGain(); gIn.connect(songGain);
-          gIn.gain.setValueAtTime(mixAt(from), ctxT0);
-          if (from < c1) { const a = Math.max(from, c0); gIn.gain.setValueAtTime(mixAt(a), at(a)); gIn.gain.linearRampToValueAtTime(1, at(c1)); }
-          src2 = c.createBufferSource(); src2.buffer = A.buffer; src2.connect(gIn); src2.start(at(from), inOff);
-        }
-      }
     }
+    cycleNodes = startCycle(playT, ctxT0);
+    nextNodes = null;
     const t = T();
     nextBeat = Math.ceil(playT / t - 1e-6);
     nextHit = 0; nextEsc = 0; nextCatch = 0; nextPre = 0;
@@ -500,8 +514,8 @@
     playT = clamp(now(), 0, endT());
     playing = false;
     clearInterval(sched);
-    for (const node of [src, src2]) if (node) { try { node.stop(); } catch (e) { /* not started */ } node.disconnect(); }
-    src = null; src2 = null;
+    stopNodes(cycleNodes); stopNodes(nextNodes);
+    cycleNodes = []; nextNodes = null;
     $('playIcon').setAttribute('d', 'M7 4.5v15l13-7.5z');
   }
 
@@ -535,10 +549,17 @@
       while (nextEsc < R.escape_frames.length && R.escape_frames[nextEsc] / FPS < horizon) { if (fx) blip(when(R.escape_frames[nextEsc] / FPS), 660, 0.16, 0.3, 'sine'); nextEsc++; }
       while (nextCatch < R.catch_frames.length && R.catch_frames[nextCatch] / FPS < horizon) { if (fx) blip(when(R.catch_frames[nextCatch] / FPS), 150, 0.2, 0.5, 'thump'); nextCatch++; }
     }
-    if (c.currentTime - ctxT0 + playT >= endT()) {
-      const again = $('togLoopPlay').checked;                // loop playback, as Instagram plays a reel
-      pause();
-      if (again) { playT = 0; play(); } else playT = endT();
+    const ctxEnd = ctxT0 + (endT() - playT), again = $('togLoopPlay').checked;   // loop playback, as Instagram plays a reel
+    if (again && !nextNodes && ctxEnd - c.currentTime < 0.35) {     // queue the next pass to start the instant this one ends
+      nextNodes = startCycle(0, ctxEnd);
+      stopNodes(cycleNodes, ctxEnd);
+    }
+    if (c.currentTime >= ctxEnd) {
+      if (again) {
+        cycleNodes = nextNodes || startCycle(0, c.currentTime + 0.02); nextNodes = null;
+        playT = 0; ctxT0 = ctxEnd; wallT0 = performance.now();
+        nextBeat = 0; nextHit = 0; nextEsc = 0; nextCatch = 0; nextPre = 0;
+      } else { pause(); playT = endT(); }
     }
   }
 
