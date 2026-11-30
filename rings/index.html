@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#07060d">
+<title>Ring studio · soju.gg</title>
+<meta name="description" content="Set a song's beat grid and choose when the rings break, with a live preview.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=be217958">
+</head>
+<body>
+<div class="halo" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="/">soju.gg <span>/ rings</span></a>
+  <div class="top-right">
+    <span class="chip" id="engineChip" data-state="load">Engine loading</span>
+    <button class="btn ghost small" id="btnOpen" type="button">Open project</button>
+    <button class="btn primary small" id="btnExport" type="button">Download episode file</button>
+    <input id="fileProject" type="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- preview -->
+  <section class="stage" aria-label="Preview">
+    <div class="phone" id="phone">
+      <canvas id="view" width="540" height="960"></canvas>
+      <div class="veil" id="veil"><div class="spin"></div><p id="veilText">Loading the engine</p></div>
+      <div class="stale" id="stale" hidden><span class="spin small"></span>Updating</div>
+    </div>
+    <div class="transport">
+      <button class="play" id="btnPlay" type="button" aria-label="Play or pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M7 4.5v15l13-7.5z"/></svg></button>
+      <div class="clock"><b id="clockNow">0:00.0</b><span id="clockEnd">/ 0:00</span></div>
+      <div class="toggles">
+        <label class="tog"><input type="checkbox" id="togSong" checked><span>Song</span></label>
+        <label class="tog"><input type="checkbox" id="togClick"><span>Click</span></label>
+        <label class="tog"><input type="checkbox" id="togFx" checked><span>Hits</span></label>
+      </div>
+    </div>
+    <p class="hint">Space plays and pauses. <b>Click</b> is a metronome on your beat grid. <b>Hits</b> ticks on every wall bounce and thumps when the ball gets out.</p>
+  </section>
+
+  <!-- the steps -->
+  <section class="panels">
+
+    <article class="card" id="cardSong">
+      <header><span class="num">1</span><h2>Song</h2></header>
+      <label class="drop" id="drop">
+        <input type="file" id="fileSong" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
+        <span id="dropText"><b>Drop a song here</b> or click to choose one</span>
+        <small id="dropSub">It stays on this computer. Nothing is uploaded.</small>
+      </label>
+      <div class="row two">
+        <label class="field"><span>Song title</span><input id="inTitle" type="text" placeholder="Clarity" autocomplete="off"></label>
+        <label class="field"><span>Artist</span><input id="inArtist" type="text" placeholder="Zedd" autocomplete="off"></label>
+      </div>
+    </article>
+
+    <article class="card" id="cardBeat">
+      <header><span class="num">2</span><h2>Beat sync</h2><button class="btn ghost small right" id="btnDetect" type="button">Detect again</button></header>
+      <div class="row beat">
+        <label class="field bpm"><span>Tempo (BPM)</span><input id="inBpm" type="number" step="0.01" min="40" max="240" value="128"></label>
+        <div class="seg" role="group" aria-label="Tempo">
+          <button class="btn small" id="btnHalf" type="button">&divide;2</button>
+          <button class="btn small" id="btnDouble" type="button">&times;2</button>
+          <button class="btn small" id="btnTap" type="button">Tap</button>
+        </div>
+      </div>
+      <div class="row">
+        <span class="lab">Move the grid</span>
+        <div class="seg" role="group" aria-label="Move the grid">
+          <button class="btn small" data-nudge="-10" type="button">&minus;10 ms</button>
+          <button class="btn small" data-nudge="-1" type="button">&minus;1</button>
+          <button class="btn small" data-nudge="1" type="button">+1</button>
+          <button class="btn small" data-nudge="10" type="button">+10 ms</button>
+        </div>
+      </div>
+      <div class="row">
+        <span class="lab">Where bar 1 starts</span>
+        <div class="seg" role="group" aria-label="Bar start">
+          <button class="btn small" id="btnBarPrev" type="button">&larr; a beat</button>
+          <button class="btn small" id="btnBarNext" type="button">a beat &rarr;</button>
+          <button class="btn small" id="btnBarHere" type="button">At the playhead</button>
+        </div>
+      </div>
+      <p class="note" id="beatNote">Turn on <b>Click</b> and play: the clicks should land on the song's kick drum. The high click is beat 1 of a bar.</p>
+    </article>
+
+    <article class="card" id="cardFeel">
+      <header><span class="num">4</span><h2>Feel</h2></header>
+      <label class="slider"><span>Gap width <b id="outGap"></b></span><input id="inGap" type="range" min="5.4" max="24" step="0.2" value="6.4"></label>
+      <label class="slider"><span>Ring spin <b id="outSpin"></b></span><input id="inSpin" type="range" min="8" max="60" step="1" value="26"></label>
+      <div class="row">
+        <span class="lab">Wall bounces</span>
+        <div class="seg" id="segDiv" role="group" aria-label="Wall bounces per beat">
+          <button class="btn small" data-div="1" type="button">1 a beat</button>
+          <button class="btn small" data-div="2" type="button">2 a beat</button>
+          <button class="btn small" data-div="4" type="button">4 a beat</button>
+        </div>
+      </div>
+      <div class="row">
+        <span class="lab">Ball path <b id="outSeed"></b></span>
+        <div class="seg"><button class="btn small" id="btnShuffle" type="button">Shuffle</button></div>
+      </div>
+      <p class="note" id="feelNote"></p>
+    </article>
+
+    <article class="card" id="cardChecks">
+      <header><span class="num tick">&#10003;</span><h2>Checks</h2></header>
+      <ul class="checks" id="checks"></ul>
+    </article>
+  </section>
+
+  <!-- the timeline -->
+  <section class="card timeline" id="cardTime">
+    <header>
+      <span class="num">3</span><h2>Ring smashes</h2>
+      <div class="tl-tools">
+        <div class="selbox" id="selBox" hidden>
+          <span id="selInfo"></span>
+          <div class="seg" id="segRate" role="group" aria-label="Speed">
+            <button class="btn small" data-rate="1" type="button">1&times;</button>
+            <button class="btn small" data-rate="2" type="button">2&times;</button>
+            <button class="btn small" data-rate="3" type="button">3&times;</button>
+          </div>
+          <button class="btn small danger" id="btnDelete" type="button">Delete</button>
+        </div>
+        <button class="btn small" id="btnAuto" type="button">Auto-fill</button>
+        <button class="btn small ghost" id="btnClear" type="button">Clear</button>
+        <label class="zoom"><span>Zoom</span><input id="inZoom" type="range" min="1" max="8" step="0.1" value="1"></label>
+      </div>
+    </header>
+    <p class="note tl-note">Top strip: the whole song. Drag the bright window to choose which part the reel uses. Below it, drag in the <b>smashes</b> lane to add a section where the ball is out and rings break. Drag a section to move it, drag its ends to resize it. The last section runs the count to 0.</p>
+    <canvas id="over" height="64"></canvas>
+    <div class="tl-scroll" id="tlScroll">
+      <div class="tl-inner" id="tlInner">
+        <canvas id="tl" height="232"></canvas>
+        <div class="playhead" id="playhead"></div>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="k k-bar"></i>bar line</span><span><i class="k k-beat"></i>beat</span>
+      <span><i class="k k-sec"></i>ball out, rings breaking</span><span><i class="k k-fin"></i>final run</span>
+      <span><i class="k k-hit"></i>wall bounce (from the preview)</span>
+    </div>
+  </section>
+
+  <!-- export -->
+  <section class="card export" id="cardExport">
+    <header><span class="num">5</span><h2>Make the reel</h2></header>
+    <div class="row two">
+      <label class="field"><span>Episode name</span><input id="inId" type="text" value="ep002" autocomplete="off" spellcheck="false"></label>
+      <div class="field"><span>Reel</span><output id="outReel">no sections yet</output></div>
+    </div>
+    <ol class="steps">
+      <li><b>Download the episode file</b> (button at the top right). It holds the beat grid, the sections and the settings, and it's also your project: <b>Open project</b> loads it back.</li>
+      <li>Put it in the same folder as the song file, then either hand both to Claude, or run this in the <code>ringfall</code> folder:
+        <pre id="cmd">python import_studio.py path\to\ep002.json path\to\song.mp3</pre>
+        <button class="btn small ghost" id="btnCopy" type="button">Copy command</button></li>
+      <li>The full-quality render takes about 30 minutes on your PC. The ball's path is the same as in this preview; the render adds the film look, the sparks and the sound.</li>
+    </ol>
+  </section>
+</main>
+
+<footer class="foot">The preview runs the real ringfall engine in your browser. Your song never leaves this computer.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>window.RINGS_VER = "be217958";</script>
+<script src="app.js?v=be217958"></script>
+</body>
+</html>

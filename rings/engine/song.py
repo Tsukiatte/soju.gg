@@ -1,0 +1,175 @@
+# ringfall engine (soju.gg/rings)
+pass
+import json
+import os
+import numpy as np
+def standin(bpm, duration, kick_bar=4):
+    beat = 60.0 / bpm
+    n = int(duration / beat) + 2
+    beats = np.arange(n) * beat
+    bar = np.arange(n) % 4
+    bars = np.arange(n) // 4
+    energy = np.where(bars < kick_bar, 0.35, np.where((bars // 8) % 2 == 0, 0.7, 0.9))
+    strength = np.where(bar == 0, 1.0, np.where(bar == 2, 0.7, 0.5))
+    return dict(bpm=float(bpm), beats=beats.tolist(), bar=bar.tolist(), energy=energy.tolist(),
+                strength=strength.tolist(), source='stand-in grid at %g BPM (no song file yet)' % bpm)
+def analyse(path, start=0.0, duration=62.0, cache=True):
+    cpath = '%s.%.2f_%.0f.beats.json' % (path, start, duration)
+    if cache and os.path.exists(cpath) and os.path.getmtime(cpath) >= os.path.getmtime(path):
+        with open(cpath) as fh:
+            return json.load(fh)
+    import librosa
+    y, sr = librosa.load(path, sr=22050, mono=True, offset=start, duration=duration)
+    hop = 256
+    env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop)
+    tempo, frames = librosa.beat.beat_track(onset_envelope=env, sr=sr, hop_length=hop, start_bpm=120, tightness=120)
+    tempo = float(np.atleast_1d(tempo)[0])
+    beats = librosa.frames_to_time(frames, sr=sr, hop_length=hop)
+    fine_hop = 64
+    fenv = librosa.onset.onset_strength(y=y, sr=sr, hop_length=fine_hop)
+    ft = np.arange(len(fenv)) * fine_hop / sr
+    def comb(bpm, phases):
+        T = 60.0 / bpm
+        best = (-1.0, 0.0)
+        for ph in phases(T):
+            v = float(np.interp(np.arange(ph, ft[-1], T), ft, fenv).sum())
+            if v > best[0]:
+                best = (v, ph)
+        return best
+    coarse = [(comb(b_, lambda T: np.linspace(0, T, 48, endpoint=False)), b_) for b_ in np.arange(tempo - 3.0, tempo + 3.0, 0.02)]
+    bpm0 = max(coarse)[1]
+    fine = [(comb(b_, lambda T: np.linspace(0, T, 96, endpoint=False)), b_) for b_ in np.arange(bpm0 - 0.03, bpm0 + 0.0301, 0.002)]
+    (_, ph0), tempo = max(fine)
+    T = 60.0 / tempo
+    (_, ph0) = comb(tempo, lambda T_: np.arange(ph0 - 0.012, ph0 + 0.012, 0.001) % T_)
+    beats = np.arange(ph0 % T, duration, T)
+    st = np.array([env[min(len(env) - 1, int(round(b * sr / hop)))] for b in beats])
+    low = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop, fmax=160)
+    lo = np.array([low[max(0, int(round(b * sr / hop)) - 1):int(round(b * sr / hop)) + 2].max() for b in beats])
+    rms = librosa.feature.rms(y=y, frame_length=2048, hop_length=hop)[0]
+    bdb = np.array([20 * np.log10(np.sqrt(np.mean(rms[int(b * sr / hop):max(int(b * sr / hop) + 1, int((b + 60 / tempo) * sr / hop))] ** 2)) + 1e-6)
+                    for b in beats])
+    jump = np.array([bdb[i:i + 4].mean() - bdb[i - 4:i].mean() if 4 <= i <= len(bdb) - 4 else 0.0 for i in range(len(bdb))])
+    by_step = [np.sort(np.abs(jump[ph::4]))[-8:].sum() for ph in range(4)]
+    by_kick = [lo[ph::4].mean() + 0.5 * st[ph::4].mean() for ph in range(4)]
+    phase = int(np.argmax(by_step)) if max(by_step) > 1.15 * sorted(by_step)[-2] else int(np.argmax(by_kick))
+    bar = (np.arange(len(beats)) - phase) % 4
+    e = []
+    for i, b in enumerate(beats):
+        a = int(b * sr / hop)
+        z = int((beats[i + 1] if i + 1 < len(beats) else b + 60 / tempo) * sr / hop)
+        e.append(float(np.sqrt(np.mean(rms[a:max(a + 1, z)] ** 2))))
+    e = np.array(e)
+    db = 20 * np.log10(e + 1e-6)
+    energy = np.clip((db - np.percentile(db, 5)) / max(1e-6, np.percentile(db, 95) - np.percentile(db, 5)), 0, 1)
+    out = dict(bpm=round(tempo, 3), beats=[round(float(b), 4) for b in beats], bar=bar.tolist(),
+               energy=[round(float(x), 3) for x in energy], strength=[round(float(x), 3) for x in st / (st.max() + 1e-9)],
+               source='%s from %.2f s' % (os.path.basename(path), start))
+    if cache:
+        with open(cpath, 'w') as fh:
+            json.dump(out, fh)
+    return out
+def window(path, start, duration):
+    pass
+    import librosa
+    total = librosa.get_duration(path=path)
+    full = analyse(path, 0.0, total)
+    beats = np.array(full['beats'])
+    m = (beats >= start - 0.02) & (beats <= start + duration)
+    idx = np.flatnonzero(m)
+    y, sr = librosa.load(path, sr=22050, mono=True, offset=start, duration=duration + 1.0)
+    b = beats[idx] - start
+    db = []
+    for i, t in enumerate(b):
+        t1 = b[i + 1] if i + 1 < len(b) else t + 60.0 / full['bpm']
+        x = y[int(max(0, t) * sr):int(t1 * sr)]
+        db.append(20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9) if len(x) else -90.0)
+    db = np.array(db)
+    lo, hi = np.percentile(db, 5), np.percentile(db, 95)
+    energy = np.clip((db - lo) / max(1e-6, hi - lo), 0, 1)
+    st = np.array(full['strength'])[idx]
+    return dict(bpm=full['bpm'], beats=[round(float(x), 4) for x in np.maximum(b, 0.0)], bar=[int(x) for x in np.array(full['bar'])[idx]],
+                energy=[round(float(x), 3) for x in energy], strength=[round(float(x), 3) for x in st / (st.max() + 1e-9)],
+                loud_db=[round(float(x), 1) for x in db],
+                source='%s, %.2f s to %.2f s' % (os.path.basename(path), start, start + duration))
+def load(ep, root):
+    m = ep.get('music', {})
+    f = m.get('file')
+    if m.get('grid'):
+        return m['grid']
+    if f and os.path.exists(os.path.join(root, f)):
+        return window(os.path.join(root, f), float(m.get('start', 0.0)), float(m.get('duration', 62.0)))
+    return standin(float(m.get('bpm', 128)), 64.0)
+class Grid:
+    pass
+    def __init__(self, song):
+        self.song = song
+        self.beats = np.array(song['beats'])
+        self.bar = np.array(song['bar'])
+        self.energy = np.array(song['energy'])
+        self.strength = np.array(song['strength'])
+        self.beat_len = float(np.median(np.diff(self.beats)))
+        self.anchors = []
+        lines = np.flatnonzero(self.bar == 0)
+        for j in range(1, len(lines) - 2):
+            p_, b_, n1, n2 = lines[j - 1], lines[j], lines[j + 1], lines[j + 2]
+            step = self.energy[b_:n1].mean() - self.energy[p_:b_].mean()
+            held = self.energy[b_:n2].mean() - self.energy[p_:b_].mean()
+            if step >= 0.15 and held >= 0.15:
+                if not self.anchors or b_ - self.anchors[-1] >= 16:
+                    self.anchors.append(int(b_))
+    def energy_at(self, t):
+        return float(self.energy[self.phase(t)[0]])
+    def phase(self, t):
+        pass
+        i = int(np.clip(np.searchsorted(self.beats, t, side='right') - 1, 0, len(self.beats) - 2))
+        return i, float(np.clip((t - self.beats[i]) / (self.beats[i + 1] - self.beats[i]), 0, 1))
+    def bars_before(self, t):
+        pass
+        i, _ = self.phase(t)
+        if t < self.beats[0]:
+            return 0, 0.0
+        n = int(np.sum(self.bar[:i + 1] == 0))
+        last = np.flatnonzero(self.bar[:i + 1] == 0)
+        since = t - self.beats[last[-1]] if len(last) else t
+        return n, float(since)
+def envelope(ep, root, n, fps, grid):
+    pass
+    m = ep.get('music', {})
+    f = m.get('file')
+    t = np.arange(n) / fps
+    if f and os.path.exists(os.path.join(root, f)):
+        import librosa
+        from scipy.signal import butter, sosfilt
+        sr = 22050
+        y, _ = librosa.load(os.path.join(root, f), sr=sr, mono=True, offset=float(m.get('start', 0.0)), duration=n / fps + 0.5)
+        lo = sosfilt(butter(4, 150 / (sr / 2), output='sos'), y)
+        kick = np.zeros(n)
+        full = np.zeros(n)
+        for i in range(n):
+            a, b = int(i * sr / fps), int((i + 1) * sr / fps)
+            if a >= len(y):
+                break
+            kick[i] = np.sqrt(np.mean(lo[a:b] ** 2))
+            full[i] = np.sqrt(np.mean(y[a:b] ** 2))
+        kick = kick / (np.percentile(kick, 97) + 1e-9)
+        full = full / (np.percentile(full, 97) + 1e-9)
+    else:
+        kick = np.zeros(n)
+        for i, tt in enumerate(t):
+            j, frac = grid.phase(tt)
+            kick[i] = math_exp(-frac * grid.beat_len / 0.12) * (1.0 if grid.bar[j] == 0 else 0.6)
+        full = np.array([grid.energy_at(tt) for tt in t])
+    out_k = np.zeros(n)
+    acc = 0.0
+    for i in range(n):
+        acc = max(float(kick[i]), acc * np.exp(-1.0 / fps / 0.14))
+        out_k[i] = min(1.0, acc)
+    k = np.ones(13) / 13
+    full_s = np.clip(np.convolve(np.pad(full, 6, mode='edge'), k, mode='valid'), 0, 1)
+    loud = np.array([grid.energy_at(tt) for tt in t])
+    kk = np.ones(41) / 41
+    loud_s = np.convolve(np.pad(loud, 20, mode='edge'), kk, mode='valid')
+    return dict(kick=out_k, full=full_s, loud=np.clip(loud_s, 0, 1))
+def math_exp(x):
+    return float(np.exp(x))
