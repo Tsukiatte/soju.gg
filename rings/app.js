@@ -488,7 +488,20 @@
   }
 
   /* ------------------------------------------------------------------ the song: decoding and beat detection */
-  async function loadSong(file) {
+  /* The song, kept in this browser (IndexedDB) so it comes back after a reload and always goes in the render pack. */
+  const songStore = {
+    open() { return new Promise((res, rej) => { const r = indexedDB.open('rings', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+    async put(file) {
+      try { const db = await this.open(); db.transaction('songs', 'readwrite').objectStore('songs').put({ name: file.name, type: file.type, blob: file }, 'current'); } catch (e) { /* storage blocked: the song just isn't remembered */ }
+    },
+    async get() {
+      try { const db = await this.open(); return await new Promise((res) => { const q = db.transaction('songs').objectStore('songs').get('current'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; }
+    },
+  };
+  let pendingPack = false;
+
+  async function loadSong(file, opts) {
+    opts = opts || {};
     showVeil('Reading the song');
     try {
       const data = await file.arrayBuffer();
@@ -523,8 +536,11 @@
       syncInputs();
       hideVeil();
       if (!same) { toast('Tempo found: ' + S.bpm.toFixed(2) + ' BPM. Turn on Click and play to check it.'); await autoFill(); }
-      else { toast('Song loaded. The saved beat grid was kept.'); requestSim(0); }
+      else if (!opts.quiet) { toast('Song loaded. The saved beat grid was kept.'); requestSim(0); }
+      else requestSim(0);
       layoutTL(); drawAll();
+      songStore.put(file);                                     // kept in this browser, so the render pack always has it
+      if (pendingPack) { pendingPack = false; downloadPack(); }
     } catch (err) {
       hideVeil();
       toast('That file could not be read as audio.');
@@ -1358,7 +1374,13 @@
   }
   async function downloadPack() {
     if (!S.sections.length) { toast('Add at least one section first.'); return; }
-    const withSong = !!(A && A.file);                         // without the song loaded, the pack says which file to add
+    if (!(A && A.file)) {                                     // the pack must have the song: ask for it, then carry on
+      pendingPack = true;
+      toast('Pick the song' + (S.song ? ' (' + S.song.name + ')' : '') + ' to put in the pack');
+      $('fileSong').click();
+      return;
+    }
+    const withSong = true;
     const btn = $('btnPack'); btn.disabled = true;
     try {
       $('packNote').textContent = 'Putting the pack together…';
@@ -1534,6 +1556,10 @@
     }
     $('togLoopPlay').checked = S.loop;
     lastSnap = snapNow(); updateUndo();
+    if (S.song && !A) {                                       // the song from last time, if this browser kept it
+      const kept = await songStore.get();
+      if (kept && kept.name === S.song.name) loadSong(new File([kept.blob], kept.name, { type: kept.type }), { quiet: true });
+    }
     requestAnimationFrame(tick);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
     try {
