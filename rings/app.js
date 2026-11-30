@@ -451,28 +451,35 @@
   const endT = () => (R ? R.duration : Math.max(reelLength(), Math.min(S.length, 20)));
   const now = () => (playing ? playT + (actx ? actx.currentTime - ctxT0 : (performance.now() - wallT0) / 1000) : playT);
 
-  /* The loop transition, in seconds relative to the loop point (the reset). The ending fades out over `out` s and is
-     silent from `outEnd` s before the reset; the start fades in from silence over `fin` s, beginning `early` s before the
-     reset (that part is the song's own lead-in, the bars just before the reel's start) and carrying on past the reset.
-     The two may overlap (early > outEnd) or leave a gap (early < outEnd). Same as engine/bed.py. */
+  /* The loop transition, in seconds x relative to the loop point (the reset; x < 0 is the end of the reel, x > 0 the
+     start of the next pass). Two layers of the song, each with its own fade:
+       ending: the song as it carries on past the reel's end (song time S.start + D + x). It fades out over `out` s and is
+               silent from x = -outEnd. outEnd < 0 lets it ring on past the loop point, over the start of the next pass.
+       start:  the song from the reel's start point (song time S.start + x). It fades in from silence over `fin` s from
+               x = -early. early > 0 starts it before the loop point (the song's own lead-in; before the song begins
+               that is silence); early < 0 starts it after the loop point.
+     Both may sit anywhere and overlap by any amount. Same as engine/bed.py. */
   const FADE_DEF = { loopOut: 600, loopOutEnd: 300, loopIn: 1500, loopEarly: 300 };
+  const FADE_MIN = { loopOut: 0, loopOutEnd: -15000, loopIn: 0, loopEarly: -15000 };
   const FADE_MAX = { loopOut: 15000, loopOutEnd: 15000, loopIn: 15000, loopEarly: 15000 };
   const fadeMs = (k) => (S.feel[k] == null ? FADE_DEF[k] : S.feel[k]);
-  const leadRoom = () => (R ? R.duration / 2 : 1e9);       // the fade-in may start up to half the reel before the loop point
+  const halfReel = () => (R ? R.duration / 2 : 1e9);
   function fadeSpec() {
-    const out = fadeMs('loopOut') / 1000, outEnd = fadeMs('loopOutEnd') / 1000, fin = fadeMs('loopIn') / 1000;
-    const early = Math.min(fadeMs('loopEarly') / 1000, leadRoom());
-    const ending = (x) => (x >= -outEnd ? 0 : out > 0.01 && x > -outEnd - out ? ((-outEnd - x) / out) ** 2 : 1);   // x <= 0
-    const start = (x) => (x < -early ? 0 : fin > 0.01 ? Math.min(1, (x + early) / fin) ** 2 : 1);              // any x
+    const h = halfReel(), lim = (v) => clamp(v, -h, h);
+    const out = fadeMs('loopOut') / 1000, outEnd = lim(fadeMs('loopOutEnd') / 1000), fin = fadeMs('loopIn') / 1000;
+    const early = lim(fadeMs('loopEarly') / 1000);
+    const ending = (x) => (x >= -outEnd ? 0 : out > 0.01 && x > -outEnd - out ? ((-outEnd - x) / out) ** 2 : 1);
+    const start = (x) => (x < -early ? 0 : fin > 0.01 ? Math.min(1, (x + early) / fin) ** 2 : 1);
     return { out, outEnd, fin, early, ending, start };
   }
   function loopFade() {
     if (!(R && R.loop && R.finish_f != null)) return null;
     const f = fadeSpec(), D = R.duration;
-    // main = the reel's own song (the cut that starts at S.start): the start's fade-in near t = 0, the ending's fade-out near D
+    // main = the reel's own song (song time S.start + t): it is the start layer near t = 0 and the ending layer near t = D
     const main = (t) => Math.min(f.start(t), f.ending(t - D));
-    const lead = (t) => f.start(t - D);                                 // the song's lead-in, played over the reel's last seconds
-    return { D, E: D - f.early, early: f.early, main, lead };
+    const lead = (t) => f.start(t - D);           // the start layer before the loop point (song time S.start + t - D)
+    const tail = (t) => f.ending(t);              // the ending layer after the loop point (song time S.start + D + t)
+    return { D, f, main, lead, tail };
   }
 
   /* The loop transition drawn around the loop point: the song's real waveform scaled by each fade, the two gain curves,
@@ -480,9 +487,8 @@
   let fadeDrag = null, fadePeaks = null;
   function fadeView() {
     if (fadeDrag) return fadeDrag.view;
-    const f = fadeSpec();
-    const l = Math.max(1, f.out + f.outEnd, f.early), r = Math.max(1, f.fin - f.early);
-    return { a: -l * 1.25 - 0.5, b: r * 1.25 + 0.5 };
+    const xs = fadeHandles(fadeSpec()).map((h) => h.x);
+    return { a: Math.min(-1, ...xs) * 1.25 - 0.5, b: Math.max(1, ...xs) * 1.25 + 0.5 };
   }
   function drawFade() {
     const cv = $('fadeViz');
@@ -512,7 +518,7 @@
         const end = [], st = [];
         for (let px = 0; px < W; px++) {
           const x0 = Xi(px), x1 = Xi(px + 1);
-          end.push(x0 < 0 && D ? pk(S.start + D + x0, S.start + D + Math.min(0, x1)) : 0);   // the reel's own song, before the reset
+          end.push(D ? pk(S.start + D + x0, S.start + D + x1) : 0);                       // the song as it carries on past the reel's end
           st.push(pk(S.start + x0, S.start + x1));                                       // the song from the reel's start point
         }
         fadePeaks = { key, end, st };
@@ -523,7 +529,7 @@
         g.fill();
       };
       g.globalAlpha = 0.28;
-      wave(fadePeaks.end, (x) => (x < 0 ? f.ending(x) : 0), col('--pink'));
+      wave(fadePeaks.end, (x) => f.ending(x), col('--pink'));
       wave(fadePeaks.st, (x) => f.start(x), col('--cyan'));
       g.globalAlpha = 1;
     }
@@ -536,7 +542,7 @@
       for (let i = 0; i <= 120; i++) { const x = x0 + (x1 - x0) * i / 120, px = X(x), py = Y(fn(x)); if (i) g.lineTo(px, py); else g.moveTo(px, py); }
       g.stroke();
     };
-    curve(f.ending, v.a, 0, col('--pink'));
+    curve(f.ending, v.a, v.b, col('--pink'));
     curve(f.start, v.a, v.b, col('--cyan'));
     // the playhead, when it is near the loop point
     if (R && R.loop && playing) {
@@ -571,7 +577,7 @@
       if (best && (best.id === 1 || best.id === 2) && Math.abs(hs[1].x - hs[2].x) < 0.06) best = Object.assign({}, best, { pair: [hs[1], hs[2]] });
       return best;
     };
-    const q = (sec, k) => Math.round(clamp(sec * 1000, 0, FADE_MAX[k]) / 50) * 50;
+    const q = (sec, k) => Math.round(clamp(sec * 1000, FADE_MIN[k], FADE_MAX[k]) / 50) * 50;
     const apply = (p) => {
       const x = p.x, F = S.feel, f0 = fadeDrag.f0;
       if (fadeDrag.h.pair) {
@@ -580,8 +586,8 @@
       }
       if (fadeDrag.h.id === 0) F.loopOut = q(-x - fadeMs('loopOutEnd') / 1000, 'loopOut');
       if (fadeDrag.h.id === 1) { F.loopOutEnd = q(-x, 'loopOutEnd'); F.loopOut = q(-f0.outStart - F.loopOutEnd / 1000, 'loopOut'); }
-      if (fadeDrag.h.id === 2) { F.loopEarly = Math.min(q(-x, 'loopEarly'), Math.floor(leadRoom() * 20) * 50); F.loopIn = q(f0.inEnd + F.loopEarly / 1000, 'loopIn'); }
-      if (fadeDrag.h.id === 3) F.loopIn = q(x + Math.min(fadeMs('loopEarly') / 1000, leadRoom()), 'loopIn');
+      if (fadeDrag.h.id === 2) { F.loopEarly = q(-x, 'loopEarly'); F.loopIn = q(f0.inEnd + F.loopEarly / 1000, 'loopIn'); }
+      if (fadeDrag.h.id === 3) F.loopIn = q(x + fadeSpec().early, 'loopIn');
       syncInputs();
     };
     const EDGE = 16;
@@ -589,7 +595,7 @@
       if (!fadeDrag || !fadeDrag.last) return;
       const v = fadeDrag.view, span = v.b - v.a, px = fadeDrag.last.clientX - cv.getBoundingClientRect().left, W = cv.getBoundingClientRect().width;
       if (px < EDGE && v.a > -32) v.a -= span * 0.05;
-      else if (px > W - EDGE && v.b < 16) v.b += span * 0.05;
+      else if (px > W - EDGE && v.b < 32) v.b += span * 0.05;
       else return;
       apply(pos(fadeDrag.last));
     };
@@ -628,15 +634,19 @@
     if (off < A.buffer.duration) { s1.start(when, Math.max(0, off)); nodes.push(s1); }
     if (!lf) return nodes;
     if (fromT < lf.D) curve(gMain.gain, lf.main, fromT, lf.D);
-    const from = Math.max(fromT, lf.E);
-    if (lf.early > 0.01 && from < lf.D) {
-      const gLead = c.createGain(); gLead.connect(songGain);
-      curve(gLead.gain, lf.lead, from, lf.D);
-      const s2 = c.createBufferSource(); s2.buffer = A.buffer; s2.connect(gLead);
-      const off2 = S.start - (lf.D - from);             // before the song's own start there is nothing: that part is silence
-      s2.start(when + (from - fromT) + Math.max(0, -off2), Math.max(0, off2)); s2.stop(when + (lf.D - fromT) + 0.005);
-      nodes.push(s2);
-    }
+    const layer = (fn, t0, t1, songAt) => {      // one more copy of the song from reel time t0 to t1, song time songAt(t)
+      const from = Math.max(fromT, t0);
+      if (from >= t1 - 0.01) return;
+      const gg = c.createGain(); gg.connect(songGain);
+      curve(gg.gain, fn, from, t1);
+      const sx = c.createBufferSource(); sx.buffer = A.buffer; sx.connect(gg);
+      const so = songAt(from);                   // before the song begins (or after it ends) there is nothing: silence
+      if (so >= A.buffer.duration) return;
+      sx.start(when + (from - fromT) + Math.max(0, -so), Math.max(0, so)); sx.stop(when + (t1 - fromT) + 0.005);
+      nodes.push(sx);
+    };
+    if (lf.f.early > 0.01) layer(lf.lead, lf.D - lf.f.early, lf.D, (t) => S.start + t - lf.D);
+    if (lf.f.outEnd < -0.01) layer(lf.tail, 0, Math.min(lf.D, -lf.f.outEnd), (t) => S.start + lf.D + t);
     return nodes;
   }
   function stopNodes(list, at) { for (const n of list || []) { try { n.stop(at); } catch (e) { /* not started */ } } }
@@ -1501,9 +1511,10 @@
     const lo = fadeMs('loopOut'), loe = fadeMs('loopOutEnd'), li = fadeMs('loopIn'), le = fadeMs('loopEarly');
     for (const [id, v] of [['LoopOut', lo], ['LoopOutEnd', loe], ['LoopIn', li], ['LoopEarly', le]]) if (document.activeElement !== $('in' + id)) $('in' + id).value = v;
     $('outLoopOut').textContent = lo === 0 ? 'cut' : secs(lo);
-    $('outLoopOutEnd').textContent = loe === 0 ? 'at the reset' : secs(loe) + ' before the reset';
+    const side = (v) => (v === 0 ? 'at the loop point' : secs(Math.abs(v)) + (v > 0 ? ' before the loop point' : ' after the loop point'));
+    $('outLoopOutEnd').textContent = side(loe);
     $('outLoopIn').textContent = li === 0 ? 'none (full at once)' : secs(li);
-    $('outLoopEarly').textContent = (le === 0 ? 'at the reset' : secs(le) + ' before the reset') + (le / 1000 > S.start + 0.01 ? ' (silent until the song starts)' : '');
+    $('outLoopEarly').textContent = side(le) + (le / 1000 > S.start + 0.01 ? ' (silent until the song starts)' : '');
     requestAnimationFrame(drawFade);
     $('loopFadeRow').hidden = !S.loop;
     $('outFlashDelay').textContent = (S.feel.flashDelay || 0) === 0 ? 'none' : ((S.feel.flashDelay > 0 ? '+' : '') + S.feel.flashDelay + ' ms' + (S.feel.flashDelay > 0 ? ' (later)' : ' (earlier)'));

@@ -155,32 +155,41 @@ def build(path, reel, ep):
         loop = getattr(reel, 'loop', None)
         if loop:
             lp = loop if isinstance(loop, dict) else {}
-            out = float(lp.get('fade_out_ms', 600)) / 1000.0
-            out_end = float(lp.get('fade_out_end_ms', 300)) / 1000.0
-            fin = float(lp.get('fade_in_ms', 1500)) / 1000.0
             Dn = len(sg) / float(SR)
-            early = max(0.0, min(float(lp.get('fade_in_early_ms', 300)) / 1000.0, Dn / 2))
-            n_lead = int(round(early * SR))
-            inc = np.zeros((n_lead, 2))
-            have = min(early, st)
-            n_have = int(round(have * SR))
-            if n_have:
-                raw_in = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', '%.6f' % (st - have), '-t', '%.6f' % (have + 0.1),
-                                         '-i', song_file, '-f', 's16le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout
-                got = np.frombuffer(raw_in, np.int16).astype(np.float64).reshape(-1, 2) / 32768
-                k = min(n_have, len(got))
-                inc[n_lead - n_have:n_lead - n_have + k] = got[:k]
+            half = Dn / 2
+            out = float(lp.get('fade_out_ms', 600)) / 1000.0
+            out_end = float(np.clip(float(lp.get('fade_out_end_ms', 300)) / 1000.0, -half, half))
+            fin = float(lp.get('fade_in_ms', 1500)) / 1000.0
+            early = float(np.clip(float(lp.get('fade_in_early_ms', 300)) / 1000.0, -half, half))
             t = np.arange(len(sg)) / float(SR)
             def start_g(x):
                 if fin <= 0.01:
                     return (x >= -early).astype(float)
                 return np.where(x < -early, 0.0, np.minimum(1, (x + early) / fin) ** 2)
-            xe = t - Dn
-            ending_g = np.where(xe >= -out_end, 0.0, np.where((out > 0.01) & (xe > -out_end - out), (np.clip((-out_end - xe) / max(out, 1e-6), 0, 1)) ** 2, 1.0))
-            g = np.minimum(start_g(t), ending_g)
-            sg = sg * g[:, None]
-            if n_lead:
-                sg[len(sg) - n_lead:] += inc * start_g(t[len(sg) - n_lead:] - Dn)[:, None]
+            def ending_g(x):
+                if out <= 0.01:
+                    return (x < -out_end).astype(float)
+                return np.where(x >= -out_end, 0.0, np.where(x > -out_end - out, np.clip((-out_end - x) / out, 0, 1) ** 2, 1.0))
+            def song_at(t0, dur):
+                n = int(round(dur * SR))
+                buf = np.zeros((n, 2))
+                a0, a1 = max(0.0, t0), t0 + dur
+                if a1 <= a0 or n == 0:
+                    return buf
+                raw_x = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', '%.6f' % a0, '-t', '%.6f' % (a1 - a0 + 0.1),
+                                        '-i', song_file, '-f', 's16le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout
+                got = np.frombuffer(raw_x, np.int16).astype(np.float64).reshape(-1, 2) / 32768
+                i0_ = int(round((a0 - t0) * SR))
+                k = max(0, min(n - i0_, len(got)))
+                buf[i0_:i0_ + k] = got[:k]
+                return buf
+            sg = sg * np.minimum(start_g(t), ending_g(t - Dn))[:, None]
+            if early > 0.01:
+                n_lead = int(round(early * SR))
+                sg[len(sg) - n_lead:] += song_at(st - early, early)[:n_lead] * start_g(t[len(sg) - n_lead:] - Dn)[:, None]
+            if out_end < -0.01:
+                n_tl = min(len(sg), int(round(-out_end * SR)))
+                sg[:n_tl] += song_at(st + Dn, n_tl / float(SR))[:n_tl] * ending_g(t[:n_tl])[:, None]
         else:
             fin = int(0.03 * SR)
             sg[:fin] *= np.linspace(0, 1, fin)[:, None]
