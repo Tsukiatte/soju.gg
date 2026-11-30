@@ -9,6 +9,7 @@ from sfx import SR, hz, midi
 PROG = [(-3, 0, 4, 7), (-7, -3, 0, 4), (0, 4, 7, 11), (-5, -1, 2, 5)]
 ROOT = midi('C4')
 KICK_IN_BAR = 4
+COMBO_TOP = 12
 def lp(x, fc, order=2):
     b, a = butter(order, fc / (SR / 2))
     return lfilter(b, a, x)
@@ -17,6 +18,65 @@ def hp(x, fc, order=2):
     return lfilter(b, a, x)
 def t_(dur):
     return np.arange(int(dur * SR)) / SR
+MUFFLE_DEF = {'on': True, 'cutoff_hz': 600.0, 'rise_ms': 350.0, 'fall_ms': 400.0}
+MUFFLE_OPEN_HZ = 20000.0
+MUFFLE_Q = 10 ** (3 / 20.0)
+def muffle_spec(ep):
+    m = dict(MUFFLE_DEF)
+    m.update((ep.get('look') or {}).get('muffle') or {})
+    return m
+def muffle_open(t, runs, rise, fall):
+    pass
+    o = np.zeros_like(t)
+    for a, b in runs:
+        g = np.where((t >= a) & (t <= b), 1.0, 0.0)
+        if rise > 1e-3:
+            u = np.clip((t - (a - rise)) / rise, 0, 1)
+            g = np.maximum(g, np.where(t < a, u ** 3, 0.0))
+        if fall > 1e-3:
+            u = np.clip((t - b) / fall, 0, 1)
+            g = np.maximum(g, np.where(t > b, (1 - u) ** 2, 0.0))
+        o = np.maximum(o, g)
+    return o
+def muffle_hz(openness, cutoff):
+    return cutoff * (MUFFLE_OPEN_HZ / cutoff) ** openness
+try:
+    from numba import njit
+except ImportError:
+    def njit(*a, **k):
+        return (lambda f: f) if not (a and callable(a[0])) else a[0]
+@njit(cache=True)
+def _sweep_lp(x, fc, sr, q, block):
+    pass
+    n, ch = x.shape
+    y = np.empty_like(x)
+    z1 = np.zeros(ch)
+    z2 = np.zeros(ch)
+    b0 = b1 = b2 = a1 = a2 = 0.0
+    for i in range(n):
+        if i % block == 0:
+            f = min(fc[i], 0.45 * sr)
+            w0 = 2 * np.pi * f / sr
+            al = np.sin(w0) / (2 * q)
+            cw = np.cos(w0)
+            a0 = 1 + al
+            b0 = (1 - cw) / 2 / a0
+            b1 = (1 - cw) / a0
+            b2 = b0
+            a1 = -2 * cw / a0
+            a2 = (1 - al) / a0
+        for c in range(ch):
+            v = x[i, c]
+            o = b0 * v + z1[c]
+            z1[c] = b1 * v - a1 * o + z2[c]
+            z2[c] = b2 * v - a2 * o
+            y[i, c] = o
+    return y
+def muffle(sig, openness, cutoff):
+    pass
+    if len(sig) == 0 or np.min(openness) >= 0.999:
+        return sig
+    return _sweep_lp(np.ascontiguousarray(sig), muffle_hz(openness, cutoff).astype(np.float64), float(SR), MUFFLE_Q, 16)
 class Mix:
     def __init__(self, dur):
         self.n = int(round(dur * SR))
@@ -114,6 +174,12 @@ def build(path, reel, ep):
         mix.add(tick(midi('C5') + pent[r.randint(5)], 0.016), i / fps, pan=float(np.clip(s['x'][i] / 300, -0.6, 0.6)))
     esc = np.flatnonzero(s['escape'] > 0)
     cat = list(np.flatnonzero(s['catch'] > 0)) + [int(round(finish * fps))]
+    runs = [(i / fps, min(finish, cat[n_] / fps) if n_ < len(cat) else finish) for n_, i in enumerate(esc)] + [(finish, 1e9)]
+    mf = muffle_spec(ep)
+    mf_on, mf_cut = bool(mf.get('on', True)), float(np.clip(float(mf.get('cutoff_hz', 600)), 80, 12000))
+    mf_rise, mf_fall = max(0.0, float(mf.get('rise_ms', 350)) / 1000.0), max(0.0, float(mf.get('fall_ms', 400)) / 1000.0)
+    def song_muffle(sig, t_reel):
+        return muffle(sig, muffle_open(t_reel, runs, mf_rise, mf_fall), mf_cut) if mf_on else sig
     for n_, i in enumerate(esc):
         t0 = i / fps
         t1 = min(finish, cat[n_] / fps) if n_ < len(cat) else finish
@@ -124,10 +190,10 @@ def build(path, reel, ep):
         sh = hp(np.random.RandomState(100 + n_).uniform(-1, 1, len(tt)), 5500) * (0.6 + 0.4 * np.sin(2 * np.pi * 15 * tt))
         sh *= np.minimum(1, tt / 0.06) * np.minimum(1, (dur - tt) / 0.08) * 0.018
         mix.add(sh, t0)
-        for j in range(i, int(round(t1 * fps)), 6):
-            prog = s['k'][min(j, len(s['k']) - 1)] / reel.N
-            m = midi('C6') + pent[int(prog * 20) % 5] + 12 * (int(prog * 20) // 5 % 2)
-            mix.add(tick(m, 0.03), j / fps, pan=float(np.clip(s['x'][min(j, len(s['x']) - 1)] / 400, -0.6, 0.6)))
+        for q, j in enumerate(range(i, int(round(t1 * fps)), 6)):
+            st_ = min(q, COMBO_TOP)
+            m = midi('C5') + 12 * (st_ // 5) + pent[st_ % 5] + (12 if q > COMBO_TOP and q % 2 else 0)
+            mix.add(tick(m, 0.03 * (1 + 0.5 * st_ / COMBO_TOP)), j / fps, pan=float(np.clip(s['x'][min(j, len(s['x']) - 1)] / 400, -0.6, 0.6)))
         if t1 < finish:
             mix.add(kick(0.55), t1)
             mix.add(snap(0.22, 500 + n_), t1)
@@ -183,16 +249,18 @@ def build(path, reel, ep):
                 k = max(0, min(n - i0_, len(got)))
                 buf[i0_:i0_ + k] = got[:k]
                 return buf
-            sg = sg * np.minimum(start_g(t), ending_g(t - Dn))[:, None]
+            sg = song_muffle(sg * np.minimum(start_g(t), ending_g(t - Dn))[:, None], t)
             if early > 0.01:
                 n_lead = int(round(early * SR))
-                sg[len(sg) - n_lead:] += song_at(st - early, early)[:n_lead] * start_g(t[len(sg) - n_lead:] - Dn)[:, None]
+                tl = t[len(sg) - n_lead:] - Dn
+                sg[len(sg) - n_lead:] += song_muffle(song_at(st - early, early)[:n_lead] * start_g(tl)[:, None], tl)
             if out_end < -0.01:
                 n_tl = min(len(sg), int(round(-out_end * SR)))
                 sg[:n_tl] += song_at(st + Dn, n_tl / float(SR))[:n_tl] * ending_g(t[:n_tl])[:, None]
         else:
             fin = int(0.03 * SR)
             sg[:fin] *= np.linspace(0, 1, fin)[:, None]
+            sg = song_muffle(sg, np.arange(len(sg)) / float(SR))
         fx_peak = max(np.max(np.abs(mix.L)), np.max(np.abs(mix.R)), 1e-9)
         sp = max(np.max(np.abs(sg)), 1e-9)
         k_fx = 0.16 * sp / fx_peak

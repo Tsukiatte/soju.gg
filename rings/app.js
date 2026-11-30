@@ -482,6 +482,35 @@
     return { D, f, main, lead, tail };
   }
 
+  /* The muffle (a DJ low-pass on the song): muffled to `muffleHz` while the ball is inside, sweeping open over `muffleRise`
+     ms up to each escape (u^3, so it slams open on the escape), open while rings shatter, closing over `muffleFall` ms
+     ((1-u)^2) after the ball is knocked back in, open after the count reaches 0. Same as engine/bed.py muffle_open(). */
+  const MUFFLE_DEF = { muffle: true, muffleHz: 600, muffleRise: 350, muffleFall: 400 };
+  const MUFFLE_OPEN_HZ = 20000;
+  const mfv = (k) => (S.feel[k] == null ? MUFFLE_DEF[k] : S.feel[k]);
+  function muffleRuns() {
+    if (!R) return [];
+    const cat = R.catch_frames.slice(), fin = R.finish_f != null ? R.finish_f / FPS : R.duration;
+    const runs = R.escape_frames.map((e, i) => [e / FPS, i < cat.length ? Math.min(fin, cat[i] / FPS) : fin]);
+    if (R.finish_f != null) runs.push([fin, 1e9]);
+    return runs;
+  }
+  function muffleOpen(runs) {
+    const rise = Math.max(0, mfv('muffleRise') / 1000), fall = Math.max(0, mfv('muffleFall') / 1000);
+    return (t) => {
+      let o = 0;
+      for (const [a, b] of runs) {
+        if (t >= a && t <= b) return 1;
+        if (t < a && rise > 1e-3 && t > a - rise) o = Math.max(o, ((t - (a - rise)) / rise) ** 3);
+        if (t > b && fall > 1e-3 && t < b + fall) o = Math.max(o, (1 - (t - b) / fall) ** 2);
+      }
+      return o;
+    };
+  }
+  const hzToSlider = (hz) => Math.round(1000 * Math.log(clamp(hz, 80, 12000) / 80) / Math.log(12000 / 80));   // log scale, 80 Hz..12 kHz
+  const sliderToHz = (v) => Math.round(80 * (12000 / 80) ** (v / 1000) / 10) * 10;
+  const muffleHzAt = (o) => { const c = clamp(mfv('muffleHz'), 80, 12000); return c * (MUFFLE_OPEN_HZ / c) ** o; };
+
   /* The loop transition drawn around the loop point: the song's real waveform scaled by each fade, the two gain curves,
      and four dots to drag (fade-out start/end, fade-in start/end). */
   let fadeDrag = null, fadePeaks = null;
@@ -628,24 +657,33 @@
       param.setValueAtTime(arr[0], when + (a - fromT));
       param.setValueCurveAtTime(arr, when + (a - fromT) + 0.0005, Math.max(0.01, b - a));
     };
+    const Dr = R ? R.duration : endT();
+    const mOpen = R && mfv('muffle') ? muffleOpen(muffleRuns()) : null;
+    const lowpass = (dst, openAt, t0, t1) => {    // a filter in front of dst whose cutoff follows the muffle from reel time t0 to t1
+      if (!mOpen || t1 - t0 < 0.01) return dst;
+      const bq = c.createBiquadFilter(); bq.type = 'lowpass'; bq.Q.value = 3; bq.connect(dst);
+      curve(bq.frequency, (t) => muffleHzAt(openAt(t)), t0, t1);
+      return bq;
+    };
     const gMain = c.createGain(); gMain.connect(songGain);
-    const s1 = c.createBufferSource(); s1.buffer = A.buffer; s1.connect(gMain);
+    const s1 = c.createBufferSource(); s1.buffer = A.buffer; s1.connect(lowpass(gMain, mOpen, fromT, Dr));
     const off = S.start + fromT;
     if (off < A.buffer.duration) { s1.start(when, Math.max(0, off)); nodes.push(s1); }
     if (!lf) return nodes;
     if (fromT < lf.D) curve(gMain.gain, lf.main, fromT, lf.D);
-    const layer = (fn, t0, t1, songAt) => {      // one more copy of the song from reel time t0 to t1, song time songAt(t)
+    const layer = (fn, t0, t1, songAt, openAt) => {   // one more copy of the song from reel time t0 to t1, song time songAt(t)
       const from = Math.max(fromT, t0);
       if (from >= t1 - 0.01) return;
       const gg = c.createGain(); gg.connect(songGain);
       curve(gg.gain, fn, from, t1);
-      const sx = c.createBufferSource(); sx.buffer = A.buffer; sx.connect(gg);
+      const sx = c.createBufferSource(); sx.buffer = A.buffer; sx.connect(openAt ? lowpass(gg, openAt, from, t1) : gg);
       const so = songAt(from);                   // before the song begins (or after it ends) there is nothing: silence
       if (so >= A.buffer.duration) return;
       sx.start(when + (from - fromT) + Math.max(0, -so), Math.max(0, so)); sx.stop(when + (t1 - fromT) + 0.005);
       nodes.push(sx);
     };
-    if (lf.f.early > 0.01) layer(lf.lead, lf.D - lf.f.early, lf.D, (t) => S.start + t - lf.D);
+    // the lead is the next pass's start, so it is muffled as the reel's start is; the tail (after the count reached 0) is open
+    if (lf.f.early > 0.01) layer(lf.lead, lf.D - lf.f.early, lf.D, (t) => S.start + t - lf.D, mOpen ? (t) => mOpen(t - lf.D) : null);
     if (lf.f.outEnd < -0.01) layer(lf.tail, 0, Math.min(lf.D, -lf.f.outEnd), (t) => S.start + lf.D + t);
     return nodes;
   }
@@ -689,7 +727,7 @@
     $('playIcon').setAttribute('d', 'M7 4.5v15l13-7.5z');
   }
 
-  window.ringsDebug = { songOut: () => songGain, ctx: () => actx, play: () => play(), pause: () => pause(), seek: (t) => seek(t), now: () => now(), end: () => endT() };   // for testing
+  window.ringsDebug = { songOut: () => songGain, ctx: () => actx, play: () => play(), pause: () => pause(), seek: (t) => seek(t), now: () => now(), end: () => endT(), runs: () => muffleRuns() };   // for testing
 
   function seek(t) {
     const was = playing;
@@ -1517,6 +1555,15 @@
     $('outLoopEarly').textContent = side(le) + (le / 1000 > S.start + 0.01 ? ' (silent until the song starts)' : '');
     requestAnimationFrame(drawFade);
     $('loopFadeRow').hidden = !S.loop;
+    document.querySelectorAll('#segMuffle .btn').forEach((b) => b.classList.toggle('on', (b.dataset.muffle === '1') === !!mfv('muffle')));
+    $('muffleRow').hidden = !mfv('muffle');
+    if (document.activeElement !== $('inMuffleHz')) $('inMuffleHz').value = hzToSlider(mfv('muffleHz'));
+    if (document.activeElement !== $('inMuffleRise')) $('inMuffleRise').value = mfv('muffleRise');
+    if (document.activeElement !== $('inMuffleFall')) $('inMuffleFall').value = mfv('muffleFall');
+    const mhz = Math.round(mfv('muffleHz'));
+    $('outMuffleHz').textContent = mhz.toLocaleString('en-US') + ' Hz' + (mhz <= 300 ? ' (very muffled)' : mhz <= 900 ? ' (next room)' : mhz <= 3000 ? ' (dull)' : ' (slight)');
+    $('outMuffleRise').textContent = mfv('muffleRise') === 0 ? 'instant, on the escape' : secs(mfv('muffleRise')) + ' before the escape';
+    $('outMuffleFall').textContent = mfv('muffleFall') === 0 ? 'instant' : secs(mfv('muffleFall'));
     $('outFlashDelay').textContent = (S.feel.flashDelay || 0) === 0 ? 'none' : ((S.feel.flashDelay > 0 ? '+' : '') + S.feel.flashDelay + ' ms' + (S.feel.flashDelay > 0 ? ' (later)' : ' (earlier)'));
     const pxs = (v) => Math.round(v / 10) * 10;
     $('feelNote').innerHTML = (S.feel.sync === 'drums' ? 'Bouncing on the drums: each wall bounce lands on a drum hit when one is in reach, otherwise on the grid below. ' : '') + 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + pxs(speed).toLocaleString('en-US') + ' px/s</b>' + (Math.abs(speed - 1800) < 150 ? ', about the speed of the reels we studied.' : ' (the reels we studied: about 1,800).') + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
@@ -1597,7 +1644,7 @@
         status: 'Timed by hand in the ring studio (soju.gg/rings). Baked into the video: a commercial song without our own licence may be muted by Instagram.',
         grid: Object.assign(song, { drums_abs: drumsAbs() }) },
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
-      look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? 1 : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0,
+      look: Object.assign({ follow: 0.5, cam_speed: 2.5, muffle: { on: !!mfv('muffle'), cutoff_hz: mfv('muffleHz'), rise_ms: mfv('muffleRise'), fall_ms: mfv('muffleFall') }, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? 1 : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0,
         latch: S.feel.flashLatch || 'bass_level',
         zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail(), fade_out_ms: fadeMs('loopOut'), fade_out_end_ms: fadeMs('loopOutEnd'), fade_in_ms: fadeMs('loopIn'), fade_in_early_ms: fadeMs('loopEarly') } } : {}),
       studio: projectState(),
@@ -1710,6 +1757,12 @@
   $('inFlash').addEventListener('input', (e) => { S.feel.flashStrength = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
   window.addEventListener('beforeunload', () => save());          // the last edit is never lost
   document.querySelectorAll('#segSync .btn').forEach((b) => (b.onclick = () => { S.feel.sync = b.dataset.sync; syncInputs(); drawTL(); requestSim(0); }));
+  const muffleChanged = () => { syncInputs(); save(); recordHistory(); if (playing) seek(now()); };     // re-start the sound with the new filter
+  document.querySelectorAll('#segMuffle .btn').forEach((b) => (b.onclick = () => { S.feel.muffle = b.dataset.muffle === '1'; muffleChanged(); }));
+  $('inMuffleHz').addEventListener('input', (e) => { S.feel.muffleHz = sliderToHz(+e.target.value); syncInputs(); });
+  $('inMuffleRise').addEventListener('input', (e) => { S.feel.muffleRise = +e.target.value; syncInputs(); });
+  $('inMuffleFall').addEventListener('input', (e) => { S.feel.muffleFall = +e.target.value; syncInputs(); });
+  for (const id of ['inMuffleHz', 'inMuffleRise', 'inMuffleFall']) $(id).addEventListener('change', muffleChanged);
   document.querySelectorAll('#segLoop .btn').forEach((b) => (b.onclick = () => { S.loop = b.dataset.loop === '1'; syncInputs(); requestSim(0); }));
   $('btnShuffle').onclick = () => { S.feel.seed = S.feel.seed % 999 + 1; syncInputs(); requestSim(0); };
   document.querySelectorAll('#segRate .btn').forEach((b) => (b.onclick = () => { if (S.sections[sel]) { S.sections[sel].rate = +b.dataset.rate; updateSel(); drawTL(); requestSim(); } }));
