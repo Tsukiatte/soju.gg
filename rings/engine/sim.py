@@ -56,6 +56,7 @@ class Params:
         self.seed = 1
         self.__dict__.update(kw)
 TWIST_MAX = 2.0
+EDGE_MIN = 0.003
 GAP_MIN = 5.4
 def twist_core(twist_deg):
     pass
@@ -244,7 +245,15 @@ def layout(p, grid, rng):
     for i in edges[:-1]:
         nL[i], nR[i] = core_of[i] - halfL[i], core_of[i] - halfR[i]
     times = np.array([grid.beats[b] for b, _, _ in plan])
-    return dict(N=N, centre=centre, hL=halfL + nL, hR=halfR + nR, run_of=run_of, rate_of=rate_of, twist_of=twist_of,
+    hL, hR = halfL + nL, halfR + nR
+    bad = (hL < EDGE_MIN) | (hR < EDGE_MIN)
+    if np.any(bad):
+        mid = (hR - hL) / 2
+        centre = np.where(bad, centre + mid, centre)
+        w = np.maximum((hL + hR) / 2, EDGE_MIN)
+        hL, hR = np.where(bad, w, hL), np.where(bad, w, hR)
+    hL, hR = np.minimum(hL, math.pi - EDGE_MIN), np.minimum(hR, math.pi - EDGE_MIN)
+    return dict(N=N, centre=centre, hL=hL, hR=hR, run_of=run_of, rate_of=rate_of, twist_of=twist_of,
                 run_centre=np.array(run_centre), run_core=np.array(run_core), run_start=edges[:-1], plan=plan, times=times, behind=behind)
 def simulate(p, song):
     rng = np.random.RandomState(p.seed)

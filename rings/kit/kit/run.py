@@ -243,8 +243,9 @@ def main():
     if rc and made:
         say('Note: the video was made, but the quality check at the end of the build stopped with an error (see kit/log.txt).')
     elif rc or not made:
-        raise Fail('Rendering the video failed.',
-                   'Close other heavy programs and run "Render reel" again. If it fails again, send kit/log.txt to whoever gave you this pack.')
+        raise Fail('Rendering the video failed, so no video was made.',
+                   'If it stopped within a few seconds, the reel\'s settings hit a bug in the engine: send kit/log.txt to whoever '
+                   'gave you this pack. If it stopped part-way through, close other heavy programs and run "Render reel" again.')
 
     say('')
     say('Step 3 of 3: saving the video and a phone-size copy')

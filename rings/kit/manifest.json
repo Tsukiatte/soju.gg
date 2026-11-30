@@ -73,7 +73,7 @@
   {
    "path": "kit/ringfall/engine/sim.py",
    "exec": false,
-   "bytes": 35649
+   "bytes": 36023
   },
   {
    "path": "kit/ringfall/engine/song.py",
@@ -88,7 +88,7 @@
   {
    "path": "kit/run.py",
    "exec": false,
-   "bytes": 11875
+   "bytes": 12014
   },
   {
    "path": "render.sh",
