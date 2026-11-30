@@ -1134,6 +1134,8 @@
     const x0 = S.start / total * w, x1 = Math.min(w, (S.start + nBeats() * T()) / total * w);
     c.fillStyle = 'rgba(7,6,13,.62)'; c.fillRect(0, 0, x0, h); c.fillRect(x1, 0, w - x1, h);
     c.strokeStyle = '#fff'; c.lineWidth = 2; roundRect(c, x0 + 1, 1, Math.max(4, x1 - x0 - 2), h - 2, 6); c.stroke(); c.lineWidth = 1;
+    c.fillStyle = '#fff'; roundRect(c, x1 - 5, h / 2 - 12, 8, 24, 3); c.fill();       // the grip: drag to change the reel's length
+    c.fillStyle = 'rgba(7,6,13,.8)'; c.fillRect(x1 - 3, h / 2 - 6, 1, 12); c.fillRect(x1, h / 2 - 6, 1, 12);
     c.fillStyle = '#fff'; c.font = '700 10.5px ui-monospace, Consolas, monospace'; c.textAlign = 'left'; c.textBaseline = 'top';
     c.fillText('reel: ' + fmt(S.start) + ' to ' + fmt(S.start + (reelLength() || nBeats() * T())), Math.min(x0 + 6, w - 150), 5);
   }
@@ -1301,18 +1303,57 @@
     while (st < 0) st += unit;
     while (st + 20 > total && st - unit >= 0) st -= unit;
     S.start = st;
-    S.length = Math.min(60, Math.max(20, total - st));
+    S.length = clamp(S.length, LEN_MIN, Math.max(LEN_MIN, total - st));     // no upper cap: up to the end of the song
+  }
+  /* the window's right edge: drag it to make the reel longer or shorter. The smash sections stretch with it (same layout,
+     scaled), so the reel's end follows the edge. Snaps to whole beats; from LEN_MIN s up to the end of the song. */
+  const LEN_MIN = 10, EDGE_PX = 9;
+  const winEndX = () => (S.start + nBeats() * T()) / (A ? A.duration : (S.song ? S.song.duration : S.start + S.length)) * over.clientWidth;
+  const nearEnd = (ev) => Math.abs(local(ev, over).x - winEndX()) <= EDGE_PX;
+  function resizeWindow(t) {
+    const total = A ? A.duration : 1e9, tt = T();
+    const len = clamp(Math.round((t - S.start) / tt) * tt, LEN_MIN, Math.max(LEN_MIN, total - S.start));
+    S.length = len;
+    const z = odrag.z, nb = nBeats();
+    if (!z.secs.length) return;
+    // the first smash stays where it is (the opening matters most); everything after it stretches so the last section's
+    // end lands where the new length (minus the ending) puts it
+    const b0 = z.secs[0].b, k = Math.max(0.05, (nb - z.tailBeats - b0) / Math.max(1, z.end0 - b0));
+    const out = [];
+    for (const s of z.secs) {
+      const lo = out.length ? out[out.length - 1].b + out[out.length - 1].n + GAPB : GAPB;
+      const b = Math.max(lo, b0 + Math.round((s.b - b0) * k)), n = Math.max(1, Math.round(s.n * k));
+      if (b + n > nb) { if (b + 1 <= nb) out.push(Object.assign({}, s, { b, n: nb - b })); break; }
+      out.push(Object.assign({}, s, { b, n }));
+    }
+    S.sections = out;
   }
   over.addEventListener('pointerdown', (ev) => {
     over.setPointerCapture(ev.pointerId);
+    if (nearEnd(ev)) {                                       // resize from the right edge
+      const secs = S.sections.map((s) => Object.assign({}, s)), end0 = secs.length ? secs[secs.length - 1].b + secs[secs.length - 1].n : 0;
+      odrag = { resize: true, z: { secs, end0, tailBeats: Math.max(0, nBeats() - end0) } };
+      over.style.cursor = 'ew-resize';
+      return;
+    }
     const t = overTime(ev), inside = t >= S.start && t <= S.start + nBeats() * T();
     odrag = { off: inside ? t - S.start : nBeats() * T() / 2 };
     if (!inside) moveWindow(t - odrag.off, ev.altKey);
     over.style.cursor = 'grabbing';
     layoutTL(); drawTL();
   });
-  over.addEventListener('pointermove', (ev) => { if (odrag) { moveWindow(overTime(ev) - odrag.off, ev.altKey); layoutTL(); drawTL(); } });
-  const endOver = () => { if (odrag) { odrag = null; over.style.cursor = 'grab'; pause(); playT = Math.min(playT, endT()); requestSim(); } };
+  over.addEventListener('pointermove', (ev) => {
+    if (!odrag) { over.style.cursor = nearEnd(ev) ? 'ew-resize' : 'grab'; over.title = nearEnd(ev) ? 'Drag to make the reel longer or shorter' : ''; return; }
+    if (odrag.resize) resizeWindow(overTime(ev)); else moveWindow(overTime(ev) - odrag.off, ev.altKey);
+    layoutTL(); drawTL();
+  });
+  const endOver = () => {
+    if (!odrag) return;
+    const was = odrag.resize;
+    odrag = null; over.style.cursor = 'grab'; pause(); playT = Math.min(playT, endT());
+    if (was) { if (sel >= S.sections.length) sel = -1; updateSel(); syncInputs(); save(); recordHistory(); }
+    requestSim();
+  };
   over.addEventListener('pointerup', endOver);
   over.addEventListener('pointercancel', endOver);
 
@@ -1498,7 +1539,7 @@
       add(finS >= 3 ? 'ok' : 'warn', 'Final run: <b>' + finS.toFixed(1) + ' s</b>' + (finS >= 3 ? '' : ' (3 s or more reads better)'));
       const fresh = R && !simBusy && $('stale').hidden;
       const len = reelLength(), rings = fresh ? R.N : sec.reduce((a, s, i) => a + ringsIn(s) + (i < sec.length - 1 ? 11 : 0), 0);
-      add(len >= 45 && len <= 63 ? 'ok' : 'warn', 'Reel length: <b>' + len.toFixed(1) + ' s</b>, counting down from ' + (fresh ? '' : 'about ') + '<b>' + rings.toLocaleString('en-US') + '</b> rings');
+      add(len >= 45 && len <= 63 ? 'ok' : 'warn', 'Reel length: <b>' + len.toFixed(1) + ' s</b>, counting down from ' + (fresh ? '' : 'about ') + '<b>' + rings.toLocaleString('en-US') + '</b> rings' + (len >= 45 && len <= 63 ? '' : '. Allowed; just for reference, the reels we studied ran 58–64 s. Drag the white grip on the song strip to change the length.'));
       if (A && S.start + len > A.duration) add('bad', 'The reel runs past the end of the song');
       if (S.loop) {
         const lead = loopTail() * t;
@@ -1669,7 +1710,6 @@
     v = clamp(+v, 40, 240);
     const j = startIdx(), ratio = v / S.bpm;                 // sections stay at the same times in the song
     S.bpm = v; S.anchor = S.start - Math.round(j * ratio) * T();
-    S.length = Math.min(S.length, 60);
     const nb = nBeats(), kept = [];
     for (const s of S.sections) {
       const b = Math.round(s.b * ratio), n = Math.max(1, Math.round(s.n * ratio));
