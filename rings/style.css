@@ -24,7 +24,7 @@
   --r: 18px;
   --rc: 9px;
   --top-h: 48px;
-  --tl-h: 232px;          /* app.js draws #tl at this height */
+  --tl-h: 262px;          /* app.js draws #tl at this height */
   --over-h: 64px;         /* and #over at this one */
   --lw: 320px;            /* left panel, set by the splitter */
   --rw: 324px;            /* inspector, set by the splitter */

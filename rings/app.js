@@ -24,6 +24,7 @@
     bpm: 128, anchor: 0,        // anchor: the time in the song of one bar line
     start: 0, length: 60,       // the part of the song the reel uses
     sections: [],               // { b: start beat counted from the reel start, n: beats, rate: rings per frame }
+    zones: [],                  // flash zones: { b, n, every: 'bass'|0|0.5|1|2|4, strength }
     feel: { gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1, flashDelay: 0 },
     loop: true,                 // after the count reaches 0 the reel runs back into its start
     saved: null,                // { energy, strength } per beat from the file, used while no audio is loaded
@@ -31,23 +32,17 @@
   let A = null;                 // the decoded song and its analysis
   let R = null;                 // the engine's result for the current project
   let sel = -1;                 // selected section
+  let selZone = -1;             // selected flash zone
   let zoom = 1;
   let engineReady = false, simBusy = false, simQueued = false, simTimer = 0, simError = '';
 
   const T = () => 60 / S.bpm;
   /* Ring flashes in the preview, as the render's flash_envelope: every N beats from the bar line (0.5 = twice a beat,
      0 = off), or "bass" (the render follows the song's bass; the preview shows it as a flash on every beat). */
-  function flashSetting(tSec) {                            // the flash setting that applies at this time of the reel
-    let ev = S.feel.flash == null ? 'bass' : S.feel.flash, st = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
-    for (const s of S.sections) {
-      if (s.b * T() > tSec + 1e-9) break;
-      const o = s.o || {};
-      if (o.flash_every != null || o.flash_strength != null) {
-        ev = o.flash_every != null ? o.flash_every : (S.feel.flash == null ? 'bass' : S.feel.flash);
-        st = o.flash_strength != null ? o.flash_strength : (S.feel.flashStrength == null ? 1 : S.feel.flashStrength);
-      } else { ev = S.feel.flash == null ? 'bass' : S.feel.flash; st = S.feel.flashStrength == null ? 1 : S.feel.flashStrength; }
-    }
-    return [ev, st];
+  function flashSetting(tSec) {                            // the flash setting at this time of the reel: a zone's, else the reel's
+    const beat = tSec / T();
+    for (const z of S.zones) if (beat >= z.b && beat < z.b + z.n) return [z.every, z.strength];
+    return [S.feel.flash == null ? 'bass' : S.feel.flash, S.feel.flashStrength == null ? 1 : S.feel.flashStrength];
   }
   function flashFrame(f, bar0) {                            // one frame's flash in the preview
     const tSec = f / FPS - (S.feel.flashDelay || 0) / 1000;
@@ -687,7 +682,7 @@
 
   /* ------------------------------------------------------------------ the timeline */
   const tl = $('tl'), tc = tl.getContext('2d'), over = $('over'), oc = over.getContext('2d');
-  const PAD = 14, RULER = 26, WAVE_Y = 26, WAVE_H = 78, LANE_Y = 112, LANE_H = 60, SIM_Y = 182, SIM_H = 40;
+  const PAD = 14, RULER = 26, WAVE_Y = 26, WAVE_H = 78, LANE_Y = 112, LANE_H = 60, FL_Y = 180, FL_H = 38, SIM_Y = 222, SIM_H = 40, TL_H = 262;
   let ppb = 8, tlW = 800, dpr = 1;
 
   function layoutTL() {
@@ -698,7 +693,7 @@
     ppb = Math.min(fit * zoom, (14000 / dpr - 2 * PAD) / nBeats());
     tlW = Math.max(box, Math.round(nBeats() * ppb + 2 * PAD));
     tl.style.width = tlW + 'px';
-    tl.width = Math.round(tlW * dpr); tl.height = Math.round(232 * dpr);
+    tl.width = Math.round(tlW * dpr); tl.height = Math.round(TL_H * dpr);
     $('tlInner').style.width = tlW + 'px';
     const ow = over.clientWidth || box;
     over.width = Math.round(ow * dpr); over.height = Math.round(64 * dpr);
@@ -711,9 +706,10 @@
   function drawTL() {
     const c = tc, t = T(), nb = nBeats();
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.clearRect(0, 0, tlW, 232);
+    c.clearRect(0, 0, tlW, TL_H);
     // lanes
     c.fillStyle = 'rgba(255,255,255,.025)'; c.fillRect(0, LANE_Y, tlW, LANE_H);
+    c.fillStyle = 'rgba(255,181,71,.035)'; c.fillRect(0, FL_Y, tlW, FL_H);
     c.fillStyle = 'rgba(255,255,255,.015)'; c.fillRect(0, SIM_Y, tlW, SIM_H);
     // waveform (or the saved loudness when there is no audio), coloured by how loud the beat is
     const e = beatEnergy(nb + 1).energy;
@@ -757,10 +753,10 @@
       const x = Math.round(xOfBeat(i)) + 0.5, isBar = barOf(i) === 0;
       if (isBar) {
         barNo++;
-        c.strokeStyle = 'rgba(255,255,255,.34)'; c.beginPath(); c.moveTo(x, 14); c.lineTo(x, 232); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,.34)'; c.beginPath(); c.moveTo(x, 14); c.lineTo(x, TL_H); c.stroke();
         if (ppb * 4 > 26 || barNo % 2 === 1) { c.fillStyle = 'rgba(255,255,255,.62)'; c.textAlign = 'left'; c.fillText(String(barNo), x + 3, 13); }
       } else if (ppb >= 5) {
-        c.strokeStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.moveTo(x, RULER); c.lineTo(x, 232); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.moveTo(x, RULER); c.lineTo(x, TL_H); c.stroke();
       }
     }
     // seconds
@@ -771,7 +767,7 @@
     c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 9.5px ui-monospace, Consolas, monospace';
     c.fillStyle = 'rgba(255,255,255,.34)';
     const lx = $('tlScroll').scrollLeft + 4;                 // lane names stay in view when zoomed, on a backing
-    for (const [txt, yy] of [['SMASHES', LANE_Y + 7], ['PREVIEW', SIM_Y + 7]]) {
+    for (const [txt, yy] of [['SMASHES', LANE_Y + 7], ['FLASHES', FL_Y + 7], ['PREVIEW', SIM_Y + 7]]) {
       c.font = '700 10px ui-monospace, Consolas, monospace';
       const tw = c.measureText(txt).width + 10;
       c.fillStyle = 'rgba(7,6,13,.85)'; roundRect(c, lx, yy - 7, tw, 14, 4); c.fill();
@@ -789,10 +785,20 @@
       if (i === sel) { c.strokeStyle = '#fff'; c.lineWidth = 2; roundRect(c, x0 + 0.5, y, Math.max(3, w - 1), h, 7); c.stroke(); c.lineWidth = 1; }
       if (w > 24) {
         c.fillStyle = '#0b0816'; c.font = '800 11px Montserrat, system-ui, sans-serif'; c.textAlign = 'center';
-        const fl = s.o && (s.o.flash_every != null || s.o.flash_strength != null) ? ' ⚡' : '';
+        const fl = '';
         const label = [(i === last ? 'final ' : '') + s.rate + '×  ' + s.n + ' beats' + fl, s.rate + '×  ' + s.n + fl, s.rate + '×' + fl, s.rate + '×'].find((txt) => c.measureText(txt).width < w - 10);
         if (label) c.fillText(label, x0 + w / 2, y + h / 2 + 1);
       }
+    });
+    // flash zones
+    S.zones.forEach((z, i) => {
+      const x0 = xOfBeat(z.b), w = z.n * ppb, y = FL_Y + 11, h = FL_H - 15;
+      c.fillStyle = z.every === 0 ? 'rgba(255,255,255,.16)' : 'rgba(255,181,71,' + (0.35 + 0.3 * Math.min(1, z.strength)) + ')';
+      roundRect(c, x0 + 0.5, y, Math.max(3, w - 1), h, 6); c.fill();
+      if (i === selZone) { c.strokeStyle = '#fff'; c.lineWidth = 2; roundRect(c, x0 + 0.5, y, Math.max(3, w - 1), h, 6); c.stroke(); c.lineWidth = 1; }
+      c.fillStyle = '#1a1206'; c.font = '700 10.5px ui-monospace, Consolas, monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const label = [zoneLabel(z) + ' ' + z.strength.toFixed(1) + '×', zoneLabel(z)].find((txt) => c.measureText(txt).width < w - 8);
+      if (label) c.fillText(label, x0 + w / 2, y + h / 2 + 1);
     });
     // what the preview did: when the ball was really out, every wall bounce, and the end of the reel
     if (R) {
@@ -815,7 +821,7 @@
           c.restore();
           c.strokeStyle = 'rgba(255,255,255,.45)'; roundRect(c, x0 + 0.5, LANE_Y + 12, Math.max(3, xe - x0 - 1), LANE_H - 18, 7); c.stroke();
         }
-        c.strokeStyle = 'rgba(255,255,255,.7)'; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(xe, RULER); c.lineTo(xe, 232); c.stroke(); c.setLineDash([]);
+        c.strokeStyle = 'rgba(255,255,255,.7)'; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(xe, RULER); c.lineTo(xe, TL_H); c.stroke(); c.setLineDash([]);
         c.fillStyle = 'rgba(255,255,255,.75)'; c.textAlign = 'right'; c.font = '600 10.5px ui-monospace, Consolas, monospace';
         c.fillText('reel ends ' + R.duration.toFixed(1) + ' s', xe - 5, SIM_Y + 7);
       }
@@ -880,12 +886,14 @@
   tl.addEventListener('pointerdown', (ev) => {
     const p = local(ev, tl);
     tl.setPointerCapture(ev.pointerId);
+    if (p.y >= FL_Y && p.y <= FL_Y + FL_H) { zoneDown(p); return; }
     if (p.y < LANE_Y || p.y > LANE_Y + LANE_H) {
       drag = { kind: 'seek' };
       seek(clamp(beatAtX(p.x), 0, nBeats()) * T());
       return;
     }
     const hit = hitSection(p.x);
+    selZone = -1;
     if (hit) {
       sel = hit.i;
       const s = S.sections[hit.i];
@@ -912,12 +920,14 @@
   tl.addEventListener('pointermove', (ev) => {
     const p = local(ev, tl);
     if (!drag) {
-      const inLane = p.y >= LANE_Y && p.y <= LANE_Y + LANE_H, hit = inLane ? hitSection(p.x) : null;
-      tl.style.cursor = hit ? (hit.part === 'm' ? 'grab' : 'ew-resize') : inLane ? 'crosshair' : 'pointer';
+      const inLane = p.y >= LANE_Y && p.y <= LANE_Y + LANE_H, inFl = p.y >= FL_Y && p.y <= FL_Y + FL_H;
+      const hit = inLane ? hitSection(p.x) : inFl ? hitZone(p.x) : null;
+      tl.style.cursor = hit ? (hit.part === 'm' ? 'grab' : 'ew-resize') : (inLane || inFl) ? 'crosshair' : 'pointer';
       return;
     }
     if (drag.kind === 'seek') { seek(clamp(beatAtX(p.x), 0, nBeats()) * T()); return; }
     if (drag.kind === 'none') return;
+    if (drag.zone) { zoneMove(p); return; }
     const s = S.sections[drag.i], bx = beatAtX(p.x);
     if (drag.kind === 'new') {
       if (Math.abs(p.x - drag.x0) > 4) drag.moved = true;
@@ -933,6 +943,51 @@
     updateSel(); drawTL();
   });
 
+  /* ---- flash zones: drawn in the FLASHES lane, beats like the sections, never overlapping */
+  const zoneLabel = (z) => ({ bass: 'bass', '0.5': '½ beat', '1': 'every beat', '2': '2 beats', '4': 'bar', '0': 'off' })[String(z.every)] || String(z.every);
+  function hitZone(x) {
+    for (let i = 0; i < S.zones.length; i++) {
+      const z = S.zones[i], x0 = xOfBeat(z.b), x1 = xOfBeat(z.b + z.n);
+      if (x >= x0 - 3 && x <= x1 + 3) { const grip = Math.min(8, (x1 - x0) / 3); return { i, part: x < x0 + grip ? 'l' : x > x1 - grip ? 'r' : 'm' }; }
+    }
+    return null;
+  }
+  const zoneBounds = (i) => ({ lo: i > 0 ? S.zones[i - 1].b + S.zones[i - 1].n : 0, hi: i < S.zones.length - 1 ? S.zones[i + 1].b : nBeats() });
+  function zoneDown(p) {
+    const hit = hitZone(p.x);
+    sel = -1;
+    if (hit) {
+      selZone = hit.i;
+      const z = S.zones[hit.i];
+      drag = { zone: true, kind: hit.part, i: hit.i, b0: z.b, n0: z.n, grab: beatAtX(p.x), moved: false };
+    } else {
+      const b = clamp(snapF(beatAtX(p.x), true), 0, nBeats() - 1);
+      if (S.zones.some((z) => b >= z.b && b < z.b + z.n)) { drag = { kind: 'none' }; return; }
+      const every = S.feel.flash === 'bass' || S.feel.flash == null ? 1 : (S.feel.flash === 1 ? 0.5 : S.feel.flash);
+      S.zones.push({ b, n: 1, every, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, fresh: true });
+      S.zones.sort((x, y) => x.b - y.b);
+      selZone = S.zones.findIndex((z) => z.fresh); delete S.zones[selZone].fresh;
+      const lim = zoneBounds(selZone);
+      drag = { zone: true, kind: 'new', i: selZone, origin: b, lo: lim.lo, hi: lim.hi, x0: p.x, moved: false };
+    }
+    updateSel(); drawTL();
+  }
+  function zoneMove(p) {
+    const z = S.zones[drag.i], bx = beatAtX(p.x);
+    if (drag.kind === 'new') {
+      if (Math.abs(p.x - drag.x0) > 4) drag.moved = true;
+      const b = clamp(snapF(bx), drag.lo, drag.hi);
+      if (b > drag.origin) { z.b = drag.origin; z.n = b - drag.origin; } else { z.b = Math.max(drag.lo, Math.min(b, drag.origin)); z.n = Math.max(1, drag.origin + 1 - z.b); }
+    } else {
+      const df = bx - drag.grab, lim = zoneBounds(drag.i);
+      if (Math.round(df) !== 0) drag.moved = true;
+      if (drag.kind === 'm') z.b = clamp(snapF(drag.b0 + df), lim.lo, lim.hi - z.n);
+      if (drag.kind === 'l') { const nb = clamp(snapF(drag.b0 + df), lim.lo, drag.b0 + drag.n0 - 1); z.n = drag.b0 + drag.n0 - nb; z.b = nb; }
+      if (drag.kind === 'r') z.n = clamp(snapF(drag.b0 + drag.n0 + df) - z.b, 1, lim.hi - z.b);
+    }
+    updateSel(); drawTL(); reflash();
+  }
+
   function snapF(f, floor) {                                // a beat from a fractional beat; near a bar line (Snap on), onto it
     const r = floor ? Math.floor(f) : Math.round(f);
     if (!$('togSnap').checked) return r;
@@ -945,6 +1000,11 @@
     const d = drag;
     drag = null;
     if (d.kind === 'none') return;
+    if (d.zone) {                                            // a flash zone: a plain click in the lane makes none
+      if (d.kind === 'new' && !d.moved) { S.zones.splice(d.i, 1); selZone = -1; }
+      updateSel(); drawTL(); reflash(); save(); recordHistory();
+      return;
+    }
     if (d.kind === 'new' && !d.moved) {                      // a plain click in the lane: no 1-beat section, just deselect
       S.sections.splice(d.i, 1); sel = -1; updateSel(); drawTL();
       return;
@@ -1013,9 +1073,18 @@
   const secColour = (i) => (i === S.sections.length - 1 ? '#ff3dbb' : '#b9a7ff');
 
   function updateSel() {
-    const s = S.sections[sel];
-    $('inspEmpty').hidden = !!s;
+    const s = S.sections[sel], z = S.zones[selZone];
+    $('inspEmpty').hidden = !!(s || z);
     $('inspSection').hidden = !s;
+    $('inspZone').hidden = !z;
+    if (z) {
+      const t = T();
+      $('zoneTitle').textContent = 'Flash zone · ' + (z.b * t).toFixed(1) + ' s → ' + ((z.b + z.n) * t).toFixed(1) + ' s · ' + z.n + ' beat' + (z.n > 1 ? 's' : '');
+      document.querySelectorAll('#segZoneFlash .btn').forEach((b) => b.classList.toggle('on', b.dataset.every === String(z.every)));
+      $('outZoneFlash').textContent = zoneLabel(z);
+      if (document.activeElement !== $('zoneStrength')) $('zoneStrength').value = z.strength;
+      $('outZoneStrength').textContent = z.strength.toFixed(2) + '×';
+    }
     if (!s) return;
     const t = T(), last = sel === S.sections.length - 1;
     $('secTitle').textContent = (last ? 'Final run' : 'Section ' + (sel + 1)) + ' · ' + (s.b * t).toFixed(1) + ' s → ' + ((s.b + s.n) * t).toFixed(1) + ' s · ' +
@@ -1046,14 +1115,6 @@
       return name === 'default' ? !keys.filter((k) => k !== 'jump').length : pk.every((k) => o[k] === pr[k]) && keys.filter((k) => k !== 'jump').every((k) => k in pr);
     });
     document.querySelectorAll('#secPresets [data-preset]').forEach((b) => b.classList.toggle('on', b.dataset.preset === match));
-    const fo = s.o || {}, own = fo.flash_every != null || fo.flash_strength != null;
-    const evS = fo.flash_every != null ? String(fo.flash_every) : (own ? String(S.feel.flash == null ? 'bass' : S.feel.flash) : 'inherit');
-    document.querySelectorAll('#segSecFlash .btn').forEach((b) => b.classList.toggle('on', b.dataset.every === (fo.flash_every != null ? String(fo.flash_every) : 'inherit')));
-    const names = { bass: 'with the bass', '0.5': 'twice a beat', '1': 'every beat', '2': 'every 2 beats', '4': 'once a bar', '0': 'off' };
-    $('outSecFlash').textContent = fo.flash_every != null ? names[String(fo.flash_every)] : 'as the reel';
-    if (document.activeElement !== $('secFlashStrength')) $('secFlashStrength').value = fo.flash_strength != null ? fo.flash_strength : (S.feel.flashStrength == null ? 1 : S.feel.flashStrength);
-    $('outSecFlashStrength').textContent = fo.flash_strength != null ? fo.flash_strength.toFixed(2) + '×' : 'as the reel';
-    void evS;
     drawShape();
   }
 
@@ -1126,7 +1187,8 @@
     const p = JSON.parse(snap);
     restoring = true;
     Object.assign(S, { id: p.id, title: p.title, artist: p.artist, bpm: p.bpm, anchor: p.anchor, start: p.start, length: p.length,
-      sections: p.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate, o: Object.assign({}, s.o || {}) })), feel: Object.assign({}, p.feel), loop: p.loop });
+      sections: p.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate, o: Object.assign({}, s.o || {}) })), zones: (p.zones || []).map((z) => Object.assign({}, z)), feel: Object.assign({}, p.feel), loop: p.loop });
+    if (selZone >= S.zones.length) selZone = -1;
     if (sel >= S.sections.length) sel = S.sections.length - 1;
     syncInputs(); layoutTL(); drawAll(); requestSim(0);
     lastSnap = snap; restoring = false; updateUndo();
@@ -1226,7 +1288,7 @@
   /* ------------------------------------------------------------------ saving, opening, exporting */
   function projectState() {
     return { v: 1, id: S.id, title: S.title, artist: S.artist, song: S.song, bpm: S.bpm, anchor: S.anchor, start: S.start,
-      length: S.length, sections: S.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate, o: cleanOpts(s.o) })), feel: S.feel, loop: S.loop };
+      length: S.length, sections: S.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate, o: cleanOpts(s.o) })), zones: S.zones.map((z) => ({ b: z.b, n: z.n, every: z.every, strength: z.strength })), feel: S.feel, loop: S.loop };
   }
   function save() {
     let saved = S.saved;
@@ -1245,6 +1307,16 @@
       sections: (p.sections || []).map((s) => ({ b: s.b | 0, n: Math.max(1, s.n | 0), rate: clamp(s.rate | 0, 1, 3), o: cleanOpts(s.o) })).sort((a, b) => a.b - b.b),
       feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1, flashDelay: 0 }, p.feel || {}), loop: p.loop !== false });
     if (S.feel.div === 1) S.feel.div = 2;
+    S.zones = (p.zones || []).map((z) => ({ b: z.b | 0, n: Math.max(1, z.n | 0), every: z.every, strength: z.strength == null ? 1 : +z.strength })).sort((a, b) => a.b - b.b);
+    S.sections.forEach((s, i) => {                             // earlier per-section flashes become zones
+      const o = s.o || {};
+      if (o.flash_every == null && o.flash_strength == null) return;
+      const end = i + 1 < S.sections.length ? S.sections[i + 1].b : nBeats();
+      if (!S.zones.some((z) => z.b < end && s.b < z.b + z.n)) S.zones.push({ b: s.b, n: Math.max(1, end - s.b), every: o.flash_every != null ? o.flash_every : (S.feel.flash == null ? 'bass' : S.feel.flash), strength: o.flash_strength != null ? o.flash_strength : (S.feel.flashStrength == null ? 1 : S.feel.flashStrength) });
+      delete o.flash_every; delete o.flash_strength;
+    });
+    S.zones.sort((a, b) => a.b - b.b);
+    selZone = -1;
     S.saved = grid ? { energy: grid.energy, strength: grid.strength, drums_abs: grid.drums_abs || (grid.drums || []).map((h) => [h[0] + (+p.start || 0), h[1], h[2]]) } : (p.saved || null);
     if (A && !(S.song && (S.song.name === A.name || Math.abs(S.song.duration - A.duration) < 0.3))) A = null;
     sel = -1; R = null; pause(); playT = 0;
@@ -1267,7 +1339,8 @@
         status: 'Timed by hand in the ring studio (soju.gg/rings). Baked into the video: a commercial song without our own licence may be muted by Instagram.',
         grid: Object.assign(song, { drums_abs: drumsAbs() }) },
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
-      look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? null : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0 } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
+      look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? null : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0,
+        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), every: z.every === 'bass' ? null : z.every, strength: z.strength })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
       studio: projectState(),
     };
   }
@@ -1359,14 +1432,14 @@
   }
   document.querySelectorAll('#segFlash .btn').forEach((b) => (b.onclick = () => { S.feel.flash = b.dataset.every === 'bass' ? 'bass' : +b.dataset.every; syncInputs(); reflash(); save(); recordHistory(); }));
   $('inFlashDelay').addEventListener('input', (e) => { S.feel.flashDelay = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
-  document.querySelectorAll('#segSecFlash .btn').forEach((b) => (b.onclick = () => {
-    const s = S.sections[sel]; if (!s) return;
-    s.o = Object.assign({}, s.o || {});
-    if (b.dataset.every === 'inherit') { delete s.o.flash_every; delete s.o.flash_strength; }
-    else s.o.flash_every = b.dataset.every === 'bass' ? 'bass' : +b.dataset.every;
+  document.querySelectorAll('#segZoneFlash .btn').forEach((b) => (b.onclick = () => {
+    const z = S.zones[selZone]; if (!z) return;
+    z.every = b.dataset.every === 'bass' ? 'bass' : +b.dataset.every;
     updateSel(); drawTL(); reflash(); save(); recordHistory();
   }));
-  $('secFlashStrength').addEventListener('input', (e) => { const s = S.sections[sel]; if (!s) return; s.o = Object.assign({}, s.o || {}, { flash_strength: +e.target.value }); updateSel(); reflash(); save(); recordHistory(); });
+  $('zoneStrength').addEventListener('input', (e) => { const z = S.zones[selZone]; if (!z) return; z.strength = +e.target.value; updateSel(); drawTL(); reflash(); save(); recordHistory(); });
+  const deleteZone = () => { if (!S.zones[selZone]) return; S.zones.splice(selZone, 1); selZone = -1; updateSel(); drawTL(); reflash(); save(); recordHistory(); };
+  $('btnZoneDelete').onclick = deleteZone;
   $('inFlash').addEventListener('input', (e) => { S.feel.flashStrength = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
   window.addEventListener('beforeunload', () => save());          // the last edit is never lost
   document.querySelectorAll('#segSync .btn').forEach((b) => (b.onclick = () => { S.feel.sync = b.dataset.sync; syncInputs(); drawTL(); requestSim(0); }));
@@ -1526,7 +1599,7 @@
       if (d < 0) for (let j = S.sections.length - 1; j >= 0; j--) if (S.sections[j].b < b - 0.25) { i = j; break; }
       if (i < 0) i = d > 0 ? 0 : S.sections.length - 1;
     }
-    sel = i; seek(Math.max(0, (S.sections[i].b - 1) * T())); updateSel(); drawTL();
+    sel = i; selZone = -1; seek(Math.max(0, (S.sections[i].b - 1) * T())); updateSel(); drawTL();
   };
   $('btnPrevSection').onclick = () => jumpTo(-1);
   $('btnNextSection').onclick = () => jumpTo(1);
@@ -1539,7 +1612,14 @@
     if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
     if (e.key === 'Home') { e.preventDefault(); seek(0); return; }
-    if (e.key === 'Escape' && sel >= 0 && !document.querySelector('dialog[open]')) { sel = -1; updateSel(); drawTL(); return; }
+    if (e.key === 'Escape' && (sel >= 0 || selZone >= 0) && !document.querySelector('dialog[open]')) { sel = -1; selZone = -1; updateSel(); drawTL(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && S.zones[selZone]) { e.preventDefault(); deleteZone(); return; }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.zones[selZone]) {
+      e.preventDefault();
+      const z = S.zones[selZone], d = e.key === 'ArrowLeft' ? -1 : 1, lim = zoneBounds(selZone);
+      if (e.shiftKey) z.n = clamp(z.n + d, 1, lim.hi - z.b); else z.b = clamp(z.b + d, lim.lo, lim.hi - z.n);
+      updateSel(); drawTL(); reflash(); save(); recordHistory(); return;
+    }
     if (e.code === 'Space') { e.preventDefault(); playing ? pause() : play(); }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && S.sections[sel]) { e.preventDefault(); deleteSel(); }
     else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.sections[sel]) {

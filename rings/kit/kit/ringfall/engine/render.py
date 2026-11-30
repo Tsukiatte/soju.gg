@@ -113,6 +113,12 @@ def flash_track(fl, sections, plan, kick, grid, m):
         a = int(round(st * FPS))
         b = int(round(starts[j + 1] * FPS)) if j + 1 < len(starts) else m
         out[a:b] = curve(every, strength)[a:b]
+    for z in fl.get('zones') or []:
+        every = z.get('every')
+        every = None if every in (None, 'bass') else every
+        a, b = max(0, int(round(float(z['start']) * FPS))), min(m, int(round(float(z['end']) * FPS)))
+        if b > a:
+            out[a:b] = curve(every, float(z.get('strength', g_strength)))[a:b]
     if delay > 0:
         out = np.concatenate([np.zeros(delay, np.float32), out[:-delay]])
     elif delay < 0:
