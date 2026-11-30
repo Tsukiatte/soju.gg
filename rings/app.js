@@ -24,7 +24,7 @@
     bpm: 128, anchor: 0,        // anchor: the time in the song of one bar line
     start: 0, length: 60,       // the part of the song the reel uses
     sections: [],               // { b: start beat counted from the reel start, n: beats, rate: rings per frame }
-    feel: { gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid' },
+    feel: { gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1 },
     loop: true,                 // after the count reaches 0 the reel runs back into its start
     saved: null,                // { energy, strength } per beat from the file, used while no audio is loaded
   };
@@ -35,6 +35,17 @@
   let engineReady = false, simBusy = false, simQueued = false, simTimer = 0, simError = '';
 
   const T = () => 60 / S.bpm;
+  /* Ring flashes in the preview, as the render's flash_envelope: every N beats from the bar line (0.5 = twice a beat,
+     0 = off), or "bass" (the render follows the song's bass; the preview shows it as a flash on every beat). */
+  function flashAt(beat, bar0) {
+    const ev = S.feel.flash == null ? 'bass' : S.feel.flash;
+    if (ev === 0) return 0;
+    const step = ev === 'bass' ? 1 : ev, b0 = (4 - bar0) % 4;
+    const k = Math.floor((beat - b0) / step), since = beat - (b0 + k * step);
+    if (beat < b0 && step >= 1) return 0;
+    const onBar = (((Math.round(b0 + k * step) - b0) % 4) + 4) % 4 === 0 && Math.abs((b0 + k * step) % 1) < 1e-6;
+    return Math.exp(-since * T() / 0.12) * (onBar ? 1 : (ev === 'bass' ? 0.6 : 0.7));
+  }
   const nBeats = () => Math.max(8, Math.floor(S.length / T() + 1e-6));
   const startIdx = () => Math.round((S.start - S.anchor) / T());
   const barOf = (i) => (((startIdx() + i) % 4) + 4) % 4;
@@ -141,7 +152,7 @@
     simBusy = true;
     setChip('busy', 'Calculating');
     const song = songDict();
-    const snap = { T: T(), i0: (4 - barOf(0)) % 4, energy: song.energy, bar0: barOf(0), w: S.feel.spin * DEG,
+    const snap = { T: T(), i0: (4 - barOf(0)) % 4, energy: song.energy, bar0: barOf(0), w: S.feel.spin * DEG, flashStrength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength,
       loop: S.loop ? { hold: loopTail() - 5, beats: loopTail() } : null };
     try {
       const res = await call('run', { song: JSON.stringify(song), params: JSON.stringify(engineParams(true)) });
@@ -213,7 +224,7 @@
         col[f * 3 + c] = q * (1 - wl) + l * wl;
       }
       const bi = Math.floor(beat);
-      kick[f] = Math.exp(-(beat - bi) * t / 0.12) * ((((r.bar0 + bi) % 4) === 0) ? 1 : 0.6);
+      kick[f] = flashAt(beat, r.bar0) * r.flashStrength;
     }
     r.col = col; r.kick = kick;
     r.partCount = r.parts.length / 8;
@@ -1140,6 +1151,9 @@
     document.querySelectorAll('#segDiv .btn').forEach((b) => b.classList.toggle('on', +b.dataset.div === S.feel.div));
     document.querySelectorAll('#segLoop .btn').forEach((b) => b.classList.toggle('on', (b.dataset.loop === '1') === S.loop));
     document.querySelectorAll('#segSync .btn').forEach((b) => b.classList.toggle('on', b.dataset.sync === S.feel.sync));
+    document.querySelectorAll('#segFlash .btn').forEach((b) => b.classList.toggle('on', b.dataset.every === String(S.feel.flash == null ? 'bass' : S.feel.flash)));
+    if (document.activeElement !== $('inFlash')) $('inFlash').value = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
+    $('outFlash').textContent = (S.feel.flashStrength == null ? 1 : S.feel.flashStrength).toFixed(2) + '×';
     const pxs = (v) => Math.round(v / 10) * 10;
     $('feelNote').innerHTML = (S.feel.sync === 'drums' ? 'Bouncing on the drums: each wall bounce lands on a drum hit when one is in reach, otherwise on the grid below. ' : '') + 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + pxs(speed).toLocaleString('en-US') + ' px/s</b>' + (Math.abs(speed - 1800) < 150 ? ', about the speed of the reels we studied.' : ' (the reels we studied: about 1,800).') + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
     const d = $('drop');
@@ -1172,13 +1186,19 @@
   function save() {
     let saved = S.saved;
     if (A) { const e = beatEnergy(nBeats() + 24); saved = { energy: e.energy, strength: e.strength, drums_abs: A.drums || [] }; }   // so a reload without the song keeps its loudness and drums
-    try { localStorage.setItem(STORE, JSON.stringify(Object.assign(projectState(), { saved }))); } catch (e) { /* private window */ }
+    const el = $('saveState');
+    try {
+      localStorage.setItem(STORE, JSON.stringify(Object.assign(projectState(), { saved })));
+      el.className = 'save-state'; el.textContent = 'Saved'; el.title = 'Saved in this browser at ' + new Date().toLocaleTimeString() + '. Download render pack to keep a copy or move it to another computer.';
+    } catch (e) {
+      el.className = 'save-state is-error'; el.textContent = 'Not saved'; el.title = 'This browser is not letting the page save (private window or storage full). Download render pack to keep your work.';
+    }
   }
   function applyProject(p, grid) {
     Object.assign(S, { id: p.id || 'ep002', title: p.title || '', artist: p.artist || '', song: p.song || null, bpm: +p.bpm || 128,
       anchor: +p.anchor || 0, start: +p.start || 0, length: +p.length || 60,
       sections: (p.sections || []).map((s) => ({ b: s.b | 0, n: Math.max(1, s.n | 0), rate: clamp(s.rate | 0, 1, 3), o: cleanOpts(s.o) })).sort((a, b) => a.b - b.b),
-      feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid' }, p.feel || {}), loop: p.loop !== false });
+      feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1 }, p.feel || {}), loop: p.loop !== false });
     if (S.feel.div === 1) S.feel.div = 2;
     S.saved = grid ? { energy: grid.energy, strength: grid.strength, drums_abs: grid.drums_abs || (grid.drums || []).map((h) => [h[0] + (+p.start || 0), h[1], h[2]]) } : (p.saved || null);
     if (A && !(S.song && (S.song.name === A.name || Math.abs(S.song.duration - A.duration) < 0.3))) A = null;
@@ -1202,7 +1222,7 @@
         status: 'Timed by hand in the ring studio (soju.gg/rings). Baked into the video: a commercial song without our own licence may be muted by Instagram.',
         grid: Object.assign(song, { drums_abs: drumsAbs() }) },
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
-      look: Object.assign({ follow: 0.5, cam_speed: 2.5 }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
+      look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? null : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
       studio: projectState(),
     };
   }
@@ -1286,6 +1306,14 @@
   $('inGap').oninput = (e) => { S.feel.gap = +e.target.value; syncInputs(); requestSim(700); };
   $('inSpin').oninput = (e) => { S.feel.spin = +e.target.value; syncInputs(); requestSim(700); };
   document.querySelectorAll('#segDiv .btn').forEach((b) => (b.onclick = () => { S.feel.div = +b.dataset.div; syncInputs(); requestSim(0); }));
+  function reflash() {                                     // the preview's flashes follow the new setting at once
+    if (!R) return;
+    R.flashStrength = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
+    for (let f = 0; f < R.kick.length; f++) R.kick[f] = flashAt(f / FPS / R.T, R.bar0) * R.flashStrength;
+  }
+  document.querySelectorAll('#segFlash .btn').forEach((b) => (b.onclick = () => { S.feel.flash = b.dataset.every === 'bass' ? 'bass' : +b.dataset.every; syncInputs(); reflash(); save(); recordHistory(); }));
+  $('inFlash').addEventListener('input', (e) => { S.feel.flashStrength = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
+  window.addEventListener('beforeunload', () => save());          // the last edit is never lost
   document.querySelectorAll('#segSync .btn').forEach((b) => (b.onclick = () => { S.feel.sync = b.dataset.sync; syncInputs(); drawTL(); requestSim(0); }));
   document.querySelectorAll('#segLoop .btn').forEach((b) => (b.onclick = () => { S.loop = b.dataset.loop === '1'; syncInputs(); requestSim(0); }));
   $('btnShuffle').onclick = () => { S.feel.seed = S.feel.seed % 999 + 1; syncInputs(); requestSim(0); };

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=b5c1dc31">
+<link rel="stylesheet" href="style.css?v=976532d3">
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
@@ -68,6 +68,7 @@
       <button class="ibtn" id="btnRedo" type="button" aria-label="Redo" data-tip="Redo" data-kbd="Ctrl Shift Z"><svg><use href="#i-redo"/></svg></button>
     </div>
     <div class="top-right">
+      <span class="save-state" id="saveState" aria-live="polite" title="Your project is saved in this browser as you work">Saved</span>
       <span class="chip" id="engineChip" data-state="load">Engine loading</span>
       <button class="btn" id="btnOpen" type="button" data-tip="Open an episode file you downloaded before"><svg><use href="#i-open"/></svg><span class="hide-sm">Open project</span><span class="show-sm">Open</span></button>
       <button class="btn primary" id="btnExport" type="button" data-tip="One zip with everything needed to make the video: this reel, its song and the renderer. Unzip it and double-click Render reel."><svg><use href="#i-download"/></svg><span class="hide-sm">Download render pack</span><span class="show-sm">Download</span></button>
@@ -171,6 +172,18 @@
                 <button class="btn small" data-sync="drums" type="button">Drums</button>
               </div>
             </div>
+            <div class="ctl">
+              <span class="ctl-k">Ring flashes</span>
+              <div class="seg" id="segFlash" role="group" aria-label="How often the rings flash">
+                <button class="btn small" data-every="bass" type="button" data-tip="Flash with the song's bass, as measured">Bass</button>
+                <button class="btn small" data-every="0.5" type="button" data-tip="Twice a beat">½</button>
+                <button class="btn small" data-every="1" type="button" data-tip="Every beat">1</button>
+                <button class="btn small" data-every="2" type="button" data-tip="Every 2 beats">2</button>
+                <button class="btn small" data-every="4" type="button" data-tip="Once a bar">Bar</button>
+                <button class="btn small" data-every="0" type="button" data-tip="No flashes">Off</button>
+              </div>
+            </div>
+            <label class="slider prop"><span class="prop-top">Flash strength <output id="outFlash"></output></span><input id="inFlash" type="range" min="0" max="2" step="0.05" value="1"></label>
             <div class="ctl">
               <span class="ctl-k">Ending</span>
               <div class="seg" id="segLoop" role="group" aria-label="Ending">
@@ -477,9 +490,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tip" id="uiTip" role="tooltip" hidden></div>
-<script>window.RINGS_VER = "b5c1dc31";</script>
-<script src="drums.js?v=b5c1dc31"></script>
-<script src="editor-ui.js?v=b5c1dc31"></script>
-<script src="app.js?v=b5c1dc31"></script>
+<script>window.RINGS_VER = "976532d3";</script>
+<script src="drums.js?v=976532d3"></script>
+<script src="editor-ui.js?v=976532d3"></script>
+<script src="app.js?v=976532d3"></script>
 </body>
 </html>

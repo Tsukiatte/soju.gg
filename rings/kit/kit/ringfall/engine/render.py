@@ -90,6 +90,30 @@ class Counter:
             return
         a = strip[ya - y0:yb - y0, xa - x0:xb - x0, None] * alpha
         img[ya:yb, xa:xb] = img[ya:yb, xa:xb] * (1 - a) + a
+def flash_envelope(fl, kick, grid, m):
+    pass
+    every = fl.get('every')
+    strength = float(fl.get('strength', 1.0))
+    if every is None:
+        return (np.clip(kick * strength, 0, 2)).astype(np.float32)
+    t = np.arange(m) / float(FPS)
+    out = np.zeros(m, np.float32)
+    if float(every) > 0:
+        beats, bar = grid.beats, grid.bar
+        b0 = int(np.flatnonzero(bar == 0)[0]) if np.any(bar == 0) else 0
+        pulses = []
+        if float(every) < 1:
+            for i in range(len(beats) - 1):
+                pulses += [(beats[i], bar[i] == 0), ((beats[i] + beats[i + 1]) / 2, False)]
+        else:
+            k = int(round(float(every)))
+            pulses = [(beats[i], bar[i] == 0) for i in range(len(beats)) if (i - b0) % k == 0]
+        pt = np.array([p_[0] for p_ in pulses])
+        acc = np.array([1.0 if p_[1] else 0.7 for p_ in pulses])
+        j = np.searchsorted(pt, t, side='right') - 1
+        ok = j >= 0
+        out[ok] = (np.exp(-(t[ok] - pt[j[ok]]) / 0.12) * acc[j[ok]]).astype(np.float32)
+    return np.clip(out * strength, 0, 2).astype(np.float32)
 def sstep(x):
     x = min(1.0, max(0.0, x))
     return x * x * (3 - 2 * x)
@@ -168,6 +192,7 @@ class Reel:
         rng = np.random.RandomState(9)
         self.ring_var = np.concatenate([(1 + rng.normal(0, 0.06, self.N)).astype(np.float32), np.ones(8, np.float32)])
         self.env = {k_: v.astype(np.float32) for k_, v in songmod.envelope(ep, root, n + 8, FPS, grid).items()}
+        self.env['kick'] = flash_envelope(look.get('flash') or {}, self.env['kick'], grid, n + 8)
         self.beats_after = [float(b) for b in grid.beats if b > self.finish + 0.2]
         quiet = [hexrgb(c) for c in look.get('quiet', QUIET)]
         loud = [hexrgb(c) for c in look.get('loud', LOUD)]

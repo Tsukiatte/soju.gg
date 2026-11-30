@@ -647,3 +647,9 @@ html.resizing, html.resizing * { cursor: col-resize !important; user-select: non
 details.dev { margin-top: 16px; border-top: 1px solid var(--line, rgba(255,255,255,.09)); padding-top: 12px; }
 details.dev summary { cursor: pointer; color: var(--muted, #9ba7c6); font-size: 12.5px; }
 details.dev summary:focus-visible { outline: 2px solid var(--cyan, #00d5fd); outline-offset: 2px; border-radius: 4px; }
+
+/* ---- autosave indicator */
+.save-state { font: 600 11px/1 ui-monospace, Consolas, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #9ba7c6); padding: 0 6px; white-space: nowrap; }
+.save-state.is-saving { color: var(--amber, #ffb547); }
+.save-state.is-error { color: var(--red, #fd3d55); }
+@media (max-width: 760px) { .save-state { display: none; } }
