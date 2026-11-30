@@ -1158,7 +1158,16 @@
     let loaded = false;
     try {
       const raw = localStorage.getItem(STORE);
-      if (raw) { applyProject(JSON.parse(raw)); loaded = true; }
+      if (raw) {
+        applyProject(JSON.parse(raw)); loaded = true;
+        if (!drumsAbs().length && S.song) {                  // saved before drum sync existed: the example song's drums are built in
+          const d = await (await fetch('presets/clarity.json?v=' + VER)).json();
+          if (d.studio.song && d.studio.song.name === S.song.name) {
+            S.saved = Object.assign({}, S.saved || {}, { drums_abs: d.music.grid.drums_abs });
+            save(); drawAll();
+          }
+        }
+      }
     } catch (e) { /* nothing saved */ }
     if (!loaded) {
       try {
