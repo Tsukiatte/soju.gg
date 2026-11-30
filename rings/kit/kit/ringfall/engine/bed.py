@@ -163,13 +163,23 @@ def build(path, reel, ep):
                                          '-i', song_file, '-f', 's16le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout
                 got = np.frombuffer(raw_in, np.int16).astype(np.float64).reshape(-1, 2) / 32768
                 inc[:min(n_tail, len(got))] = got[:n_tail]
-            x = np.linspace(0, 1, n_tail)
-            fade_s = max(0.05, float(loop.get('fade_ms', 1000)) / 1000.0) if isinstance(loop, dict) else 1.0
-            fade_s = min(fade_s, lead)
-            u = (x * lead - (lead - fade_s)) / fade_s
-            g_out = np.where(u <= 0, 1.0, np.cos(np.pi / 2 * np.clip(u / 0.25, 0, 1)))
-            g_in = np.clip(u, 0, 1) ** 2
-            sg[i0:] = sg[i0:] * g_out[:, None] + inc * g_in[:, None]
+            lp = loop if isinstance(loop, dict) else {}
+            out = float(lp.get('fade_out_ms', 600)) / 1000.0
+            fin = float(lp.get('fade_in_ms', 1500)) / 1000.0
+            early = min(float(lp.get('fade_in_early_ms', 300)) / 1000.0, lead, st)
+            Dn = len(sg) / float(SR)
+            t = np.arange(len(sg)) / float(SR)
+            E = Dn - early
+            g = np.ones(len(sg))
+            if fin > 0.01:
+                g = np.minimum(g, np.minimum(1, (t + early) / fin) ** 2)
+            if out > 0.01:
+                g = np.where(t > E - out, np.minimum(g, np.clip((E - t) / out, 0, 1) ** 2), g)
+            g[t >= E] = 0
+            tl = t[i0:]
+            g_lead = np.where(tl < E, 0.0, np.minimum(1, (tl - E) / fin) ** 2 if fin > 0.01 else 1.0)
+            sg = sg * g[:, None]
+            sg[i0:] += inc * g_lead[:, None]
         else:
             fin = int(0.03 * SR)
             sg[:fin] *= np.linspace(0, 1, fin)[:, None]

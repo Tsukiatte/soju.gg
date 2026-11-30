@@ -451,40 +451,51 @@
   const endT = () => (R ? R.duration : Math.max(reelLength(), Math.min(S.length, 20)));
   const now = () => (playing ? playT + (actx ? actx.currentTime - ctxT0 : (performance.now() - wallT0) / 1000) : playT);
 
-  /* One pass through the reel's sound, starting at reel time fromT at audio-clock time `when`: the song, and on a
-     looping reel its own lead-in fading in over the last seconds so it is at full level exactly at the reset. Returns
-     the sources, so a pass can be stopped, or the next pass queued to start the instant this one ends (no gap). */
+  /* The loop transition, in reel seconds. The song fades out (fade-out s, ending `early` s before the reset), then fades
+     back in from silence over fade-in s, starting `early` s before the reset (that part is the song's own lead-in, the
+     bars just before the reel's start) and carrying on past the reset into the reel's first seconds. Same as engine/bed.py. */
+  function loopFade() {
+    if (!(R && R.loop && R.finish_f != null)) return null;
+    const ms = (k, d) => (S.feel[k] == null ? d : S.feel[k]) / 1000;
+    const out = ms('loopOut', 600), fin = ms('loopIn', 1500);
+    const early = Math.min(ms('loopEarly', 300), Math.max(0, S.start), R.duration - R.finish_f / FPS);
+    const D = R.duration, E = D - early;
+    const main = (t) => {                        // the reel's own song (the cut that starts at S.start)
+      let g = 1;
+      if (fin > 0.01) g = Math.min(g, Math.min(1, (t + early) / fin) ** 2);
+      if (t >= E) return 0;
+      if (out > 0.01 && t > E - out) g = Math.min(g, ((E - t) / out) ** 2);
+      return g;
+    };
+    const lead = (t) => (t < E ? 0 : fin > 0.01 ? Math.min(1, (t - E) / fin) ** 2 : 1);   // the lead-in before the reset
+    return { D, E, early, out, fin, main, lead };
+  }
+
+  /* One pass through the reel's sound from reel time fromT, starting at audio-clock time `when`. Returns the sources,
+     so a pass can be stopped, or the next pass queued to start the instant this one ends (no gap). */
   function startCycle(fromT, when) {
     const c = actx, nodes = [];
     if (!A) return nodes;
-    const gOut = c.createGain(); gOut.connect(songGain);
-    const s1 = c.createBufferSource(); s1.buffer = A.buffer; s1.connect(gOut);
+    const lf = loopFade();
+    const curve = (param, fn, a, b) => {         // fn sampled 200 times a second from reel time a to b
+      const n = Math.max(2, Math.ceil((b - a) * 200) + 1), arr = new Float32Array(n);
+      for (let i = 0; i < n; i++) arr[i] = fn(a + (b - a) * i / (n - 1));
+      param.setValueAtTime(arr[0], when + (a - fromT));
+      param.setValueCurveAtTime(arr, when + (a - fromT) + 0.0005, Math.max(0.01, b - a));
+    };
+    const gMain = c.createGain(); gMain.connect(songGain);
+    const s1 = c.createBufferSource(); s1.buffer = A.buffer; s1.connect(gMain);
     const off = S.start + fromT;
     if (off < A.buffer.duration) { s1.start(when, Math.max(0, off)); nodes.push(s1); }
-    if (R && R.loop && R.finish_f != null) {
-      const fin = R.finish_f / FPS, lead = R.duration - fin;
-      const fdS = Math.min(lead, Math.max(0.05, (S.feel.loopFade == null ? 1000 : S.feel.loopFade) / 1000));
-      const c0 = R.duration - fdS, c1 = R.duration;
-      const at = (tt) => when + Math.max(0, tt - fromT);
-      // The ending drops out over the first quarter of the window, the song's start fades in from silence (u squared)
-      // and is at full level exactly at the reset. Same curves as the render (engine/bed.py).
-      const gOutAt = (tt) => { const u = (tt - c0) / (c1 - c0); return u <= 0 ? 1 : Math.cos(Math.PI / 2 * Math.min(1, u / 0.25)); };
-      const gInAt = (tt) => { const u = clamp((tt - c0) / (c1 - c0), 0, 1); return u * u; };
-      const curveOn = (param, fn, a, b) => {
-        const n = 96, arr = new Float32Array(n);
-        for (let i = 0; i < n; i++) arr[i] = fn(a + (b - a) * i / (n - 1));
-        if (at(a) > when + 0.002) param.setValueAtTime(fn(fromT < a ? fromT : a), when);
-        param.setValueCurveAtTime(arr, at(a), Math.max(0.01, b - a));
-      };
-      if (fromT < c1) curveOn(gOut.gain, gOutAt, Math.max(fromT, c0), c1); else gOut.gain.setValueAtTime(0, when);
-      const from = Math.max(fromT, c0 - 0.05), inOff = S.start - (R.duration - from);
-      if (inOff >= 0 && from < R.duration) {
-        const gIn = c.createGain(); gIn.connect(songGain);
-        gIn.gain.setValueAtTime(0, at(from));
-        if (from < c1) { const a = Math.max(from, c0); const n = 96, arr = new Float32Array(n); for (let i = 0; i < n; i++) arr[i] = gInAt(a + (c1 - a) * i / (n - 1)); gIn.gain.setValueCurveAtTime(arr, at(a) + 0.001, Math.max(0.01, c1 - a)); }
-        const s2 = c.createBufferSource(); s2.buffer = A.buffer; s2.connect(gIn); s2.start(at(from), inOff); s2.stop(at(c1) + 0.01);
-        nodes.push(s2);
-      }
+    if (!lf) return nodes;
+    if (fromT < lf.D) curve(gMain.gain, lf.main, fromT, lf.D);
+    const from = Math.max(fromT, lf.E);
+    if (lf.early > 0.01 && from < lf.D) {
+      const gLead = c.createGain(); gLead.connect(songGain);
+      curve(gLead.gain, lf.lead, from, lf.D);
+      const s2 = c.createBufferSource(); s2.buffer = A.buffer; s2.connect(gLead);
+      s2.start(when + (from - fromT), Math.max(0, S.start - (lf.D - from))); s2.stop(when + (lf.D - fromT) + 0.005);
+      nodes.push(s2);
     }
     return nodes;
   }
@@ -1346,9 +1357,12 @@
     if (document.activeElement !== $('inFlash')) $('inFlash').value = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
     $('outFlash').textContent = (S.feel.flashStrength == null ? 1 : S.feel.flashStrength).toFixed(2) + '×';
     if (document.activeElement !== $('inFlashDelay')) $('inFlashDelay').value = S.feel.flashDelay || 0;
-    const lf = S.feel.loopFade == null ? 1000 : S.feel.loopFade;
-    if (document.activeElement !== $('inLoopFade')) $('inLoopFade').value = lf;
-    $('outLoopFade').textContent = (Math.max(50, lf) / 1000).toFixed(2) + ' s before the reset';
+    const secs = (v) => (v / 1000).toFixed(2) + ' s';
+    const lo = S.feel.loopOut == null ? 600 : S.feel.loopOut, li = S.feel.loopIn == null ? 1500 : S.feel.loopIn, le = S.feel.loopEarly == null ? 300 : S.feel.loopEarly;
+    for (const [id, v] of [['LoopOut', lo], ['LoopIn', li], ['LoopEarly', le]]) if (document.activeElement !== $('in' + id)) $('in' + id).value = v;
+    $('outLoopOut').textContent = lo === 0 ? 'cut' : secs(lo);
+    $('outLoopIn').textContent = li === 0 ? 'none (full at once)' : secs(li);
+    $('outLoopEarly').textContent = le === 0 ? 'at the reset' : secs(le) + ' before the reset';
     $('loopFadeRow').hidden = !S.loop;
     $('outFlashDelay').textContent = (S.feel.flashDelay || 0) === 0 ? 'none' : ((S.feel.flashDelay > 0 ? '+' : '') + S.feel.flashDelay + ' ms' + (S.feel.flashDelay > 0 ? ' (later)' : ' (earlier)'));
     const pxs = (v) => Math.round(v / 10) * 10;
@@ -1432,7 +1446,7 @@
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
       look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? 1 : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0,
         latch: S.feel.flashLatch || 'bass_level',
-        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail(), fade_ms: S.feel.loopFade == null ? 1000 : S.feel.loopFade } } : {}),
+        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail(), fade_out_ms: S.feel.loopOut == null ? 600 : S.feel.loopOut, fade_in_ms: S.feel.loopIn == null ? 1500 : S.feel.loopIn, fade_in_early_ms: S.feel.loopEarly == null ? 300 : S.feel.loopEarly } } : {}),
       studio: projectState(),
     };
   }
@@ -1524,7 +1538,7 @@
   }
   document.querySelectorAll('#segFlash .btn').forEach((b) => (b.onclick = () => { S.feel.flash = +b.dataset.every; S.feel.flashLatch = 'grid'; syncInputs(); reflash(); save(); recordHistory(); }));
   document.querySelectorAll('#segFlashLatch .btn').forEach((b) => (b.onclick = () => { S.feel.flashLatch = b.dataset.latch; if (S.feel.flashLatch === 'grid' && !S.feel.flash) S.feel.flash = 1; syncInputs(); reflash(); save(); recordHistory(); }));
-  $('inLoopFade').addEventListener('input', (e) => { S.feel.loopFade = +e.target.value; syncInputs(); save(); recordHistory(); });
+  for (const id of ['LoopOut', 'LoopIn', 'LoopEarly']) $('in' + id).addEventListener('input', (e) => { S.feel['loop' + id.slice(4)] = +e.target.value; syncInputs(); save(); recordHistory(); });
   $('inFlashDelay').addEventListener('input', (e) => { S.feel.flashDelay = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
   document.querySelectorAll('#segZoneLatch .btn').forEach((b) => (b.onclick = () => {
     const z = S.zones[selZone]; if (!z) return;

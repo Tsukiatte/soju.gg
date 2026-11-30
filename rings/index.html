@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=33a09e00">
+<link rel="stylesheet" href="style.css?v=9dc61a61">
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
@@ -206,7 +206,11 @@
                 <button class="btn small" data-loop="0" type="button">Fade out</button>
               </div>
             </div>
-            <label class="slider prop" id="loopFadeRow"><span class="prop-top">Song fade-in before the loop <output id="outLoopFade"></output></span><input id="inLoopFade" type="range" min="0" max="2000" step="50" value="1000"></label>
+            <div id="loopFadeRow">
+              <label class="slider prop"><span class="prop-top">Song fade-out <output id="outLoopOut"></output></span><input id="inLoopOut" type="range" min="0" max="3000" step="50" value="600"></label>
+              <label class="slider prop"><span class="prop-top">Song fade-in <output id="outLoopIn"></output></span><input id="inLoopIn" type="range" min="0" max="3000" step="50" value="1500"></label>
+              <label class="slider prop"><span class="prop-top">Fade-in starts <output id="outLoopEarly"></output></span><input id="inLoopEarly" type="range" min="0" max="2000" step="50" value="300"></label>
+            </div>
             <div class="ctl ctl-inline">
               <span class="ctl-k">Ball path <output id="outSeed"></output></span>
               <button class="btn small" id="btnShuffle" type="button" data-tip="Try another ball path"><svg><use href="#i-shuffle"/></svg>Shuffle</button>
@@ -559,9 +563,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tip" id="uiTip" role="tooltip" hidden></div>
-<script>window.RINGS_VER = "33a09e00";</script>
-<script src="drums.js?v=33a09e00"></script>
-<script src="editor-ui.js?v=33a09e00"></script>
-<script src="app.js?v=33a09e00"></script>
+<script>window.RINGS_VER = "9dc61a61";</script>
+<script src="drums.js?v=9dc61a61"></script>
+<script src="editor-ui.js?v=9dc61a61"></script>
+<script src="app.js?v=9dc61a61"></script>
 </body>
 </html>
