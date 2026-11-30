@@ -465,14 +465,23 @@
       const fin = R.finish_f / FPS, lead = R.duration - fin;
       const fdS = Math.min(lead, Math.max(0.05, (S.feel.loopFade == null ? 1000 : S.feel.loopFade) / 1000));
       const c0 = R.duration - fdS, c1 = R.duration;
-      const mixAt = (tt) => clamp((tt - c0) / (c1 - c0), 0, 1), at = (tt) => when + Math.max(0, tt - fromT);
-      gOut.gain.setValueAtTime(1 - mixAt(fromT), when);
-      if (fromT < c1) { const a = Math.max(fromT, c0); gOut.gain.setValueAtTime(1 - mixAt(a), at(a)); gOut.gain.linearRampToValueAtTime(0, at(c1)); }
+      const at = (tt) => when + Math.max(0, tt - fromT);
+      // The ending drops out over the first quarter of the window, the song's start fades in from silence (u squared)
+      // and is at full level exactly at the reset. Same curves as the render (engine/bed.py).
+      const gOutAt = (tt) => { const u = (tt - c0) / (c1 - c0); return u <= 0 ? 1 : Math.cos(Math.PI / 2 * Math.min(1, u / 0.25)); };
+      const gInAt = (tt) => { const u = clamp((tt - c0) / (c1 - c0), 0, 1); return u * u; };
+      const curveOn = (param, fn, a, b) => {
+        const n = 96, arr = new Float32Array(n);
+        for (let i = 0; i < n; i++) arr[i] = fn(a + (b - a) * i / (n - 1));
+        if (at(a) > when + 0.002) param.setValueAtTime(fn(fromT < a ? fromT : a), when);
+        param.setValueCurveAtTime(arr, at(a), Math.max(0.01, b - a));
+      };
+      if (fromT < c1) curveOn(gOut.gain, gOutAt, Math.max(fromT, c0), c1); else gOut.gain.setValueAtTime(0, when);
       const from = Math.max(fromT, c0 - 0.05), inOff = S.start - (R.duration - from);
       if (inOff >= 0 && from < R.duration) {
         const gIn = c.createGain(); gIn.connect(songGain);
-        gIn.gain.setValueAtTime(mixAt(from), at(from));
-        if (from < c1) { const a = Math.max(from, c0); gIn.gain.setValueAtTime(mixAt(a), at(a)); gIn.gain.linearRampToValueAtTime(1, at(c1)); }
+        gIn.gain.setValueAtTime(0, at(from));
+        if (from < c1) { const a = Math.max(from, c0); const n = 96, arr = new Float32Array(n); for (let i = 0; i < n; i++) arr[i] = gInAt(a + (c1 - a) * i / (n - 1)); gIn.gain.setValueCurveAtTime(arr, at(a) + 0.001, Math.max(0.01, c1 - a)); }
         const s2 = c.createBufferSource(); s2.buffer = A.buffer; s2.connect(gIn); s2.start(at(from), inOff); s2.stop(at(c1) + 0.01);
         nodes.push(s2);
       }
@@ -518,6 +527,8 @@
     cycleNodes = []; nextNodes = null;
     $('playIcon').setAttribute('d', 'M7 4.5v15l13-7.5z');
   }
+
+  window.ringsDebug = { songOut: () => songGain, ctx: () => actx, play: () => play(), pause: () => pause(), seek: (t) => seek(t), now: () => now(), end: () => endT() };   // for testing
 
   function seek(t) {
     const was = playing;
