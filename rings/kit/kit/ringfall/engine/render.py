@@ -90,6 +90,34 @@ class Counter:
             return
         a = strip[ya - y0:yb - y0, xa - x0:xb - x0, None] * alpha
         img[ya:yb, xa:xb] = img[ya:yb, xa:xb] * (1 - a) + a
+def flash_track(fl, sections, plan, kick, grid, m):
+    pass
+    g_every = fl.get('every')
+    g_strength = float(fl.get('strength', 1.0))
+    delay = int(round(float(fl.get('delay_ms', 0.0)) / 1000.0 * FPS))
+    cache = {}
+    def curve(every, strength):
+        key = (every, strength)
+        if key not in cache:
+            cache[key] = flash_envelope({'every': every, 'strength': strength}, kick, grid, m)
+        return cache[key]
+    out = curve(g_every, g_strength).copy()
+    starts = [float(grid.beats[min(int(b), len(grid.beats) - 1)]) for b, _, _ in plan]
+    for j, st in enumerate(starts):
+        o = sections[j] if j < len(sections) and sections[j] else {}
+        if 'flash_every' not in o and 'flash_strength' not in o:
+            continue
+        every = o.get('flash_every', g_every)
+        every = None if every == 'bass' else every
+        strength = float(o.get('flash_strength', g_strength))
+        a = int(round(st * FPS))
+        b = int(round(starts[j + 1] * FPS)) if j + 1 < len(starts) else m
+        out[a:b] = curve(every, strength)[a:b]
+    if delay > 0:
+        out = np.concatenate([np.zeros(delay, np.float32), out[:-delay]])
+    elif delay < 0:
+        out = np.concatenate([out[-delay:], np.zeros(-delay, np.float32)])
+    return out.astype(np.float32)
 def flash_envelope(fl, kick, grid, m):
     pass
     every = fl.get('every')
@@ -192,7 +220,8 @@ class Reel:
         rng = np.random.RandomState(9)
         self.ring_var = np.concatenate([(1 + rng.normal(0, 0.06, self.N)).astype(np.float32), np.ones(8, np.float32)])
         self.env = {k_: v.astype(np.float32) for k_, v in songmod.envelope(ep, root, n + 8, FPS, grid).items()}
-        self.env['kick'] = flash_envelope(look.get('flash') or {}, self.env['kick'], grid, n + 8)
+        self.env['kick'] = flash_track(look.get('flash') or {}, (ep.get('sim') or {}).get('sections') or [], s['plan'],
+                                       self.env['kick'], grid, n + 8)
         self.beats_after = [float(b) for b in grid.beats if b > self.finish + 0.2]
         quiet = [hexrgb(c) for c in look.get('quiet', QUIET)]
         loud = [hexrgb(c) for c in look.get('loud', LOUD)]

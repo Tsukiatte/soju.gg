@@ -24,7 +24,7 @@
     bpm: 128, anchor: 0,        // anchor: the time in the song of one bar line
     start: 0, length: 60,       // the part of the song the reel uses
     sections: [],               // { b: start beat counted from the reel start, n: beats, rate: rings per frame }
-    feel: { gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1 },
+    feel: { gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1, flashDelay: 0 },
     loop: true,                 // after the count reaches 0 the reel runs back into its start
     saved: null,                // { energy, strength } per beat from the file, used while no audio is loaded
   };
@@ -37,8 +37,26 @@
   const T = () => 60 / S.bpm;
   /* Ring flashes in the preview, as the render's flash_envelope: every N beats from the bar line (0.5 = twice a beat,
      0 = off), or "bass" (the render follows the song's bass; the preview shows it as a flash on every beat). */
-  function flashAt(beat, bar0) {
-    const ev = S.feel.flash == null ? 'bass' : S.feel.flash;
+  function flashSetting(tSec) {                            // the flash setting that applies at this time of the reel
+    let ev = S.feel.flash == null ? 'bass' : S.feel.flash, st = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
+    for (const s of S.sections) {
+      if (s.b * T() > tSec + 1e-9) break;
+      const o = s.o || {};
+      if (o.flash_every != null || o.flash_strength != null) {
+        ev = o.flash_every != null ? o.flash_every : (S.feel.flash == null ? 'bass' : S.feel.flash);
+        st = o.flash_strength != null ? o.flash_strength : (S.feel.flashStrength == null ? 1 : S.feel.flashStrength);
+      } else { ev = S.feel.flash == null ? 'bass' : S.feel.flash; st = S.feel.flashStrength == null ? 1 : S.feel.flashStrength; }
+    }
+    return [ev, st];
+  }
+  function flashFrame(f, bar0) {                            // one frame's flash in the preview
+    const tSec = f / FPS - (S.feel.flashDelay || 0) / 1000;
+    if (tSec < 0) return 0;
+    const [ev, st] = flashSetting(tSec);
+    return flashAt(tSec / T(), bar0, ev) * st;
+  }
+  function flashAt(beat, bar0, every) {
+    const ev = every != null ? every : (S.feel.flash == null ? 'bass' : S.feel.flash);
     if (ev === 0) return 0;
     const step = ev === 'bass' ? 1 : ev, b0 = (4 - bar0) % 4;
     const k = Math.floor((beat - b0) / step), since = beat - (b0 + k * step);
@@ -224,7 +242,7 @@
         col[f * 3 + c] = q * (1 - wl) + l * wl;
       }
       const bi = Math.floor(beat);
-      kick[f] = flashAt(beat, r.bar0) * r.flashStrength;
+      kick[f] = flashFrame(f, r.bar0);
     }
     r.col = col; r.kick = kick;
     r.partCount = r.parts.length / 8;
@@ -771,7 +789,8 @@
       if (i === sel) { c.strokeStyle = '#fff'; c.lineWidth = 2; roundRect(c, x0 + 0.5, y, Math.max(3, w - 1), h, 7); c.stroke(); c.lineWidth = 1; }
       if (w > 24) {
         c.fillStyle = '#0b0816'; c.font = '800 11px Montserrat, system-ui, sans-serif'; c.textAlign = 'center';
-        const label = [(i === last ? 'final ' : '') + s.rate + '×  ' + s.n + ' beats', s.rate + '×  ' + s.n, s.rate + '×'].find((txt) => c.measureText(txt).width < w - 10);
+        const fl = s.o && (s.o.flash_every != null || s.o.flash_strength != null) ? ' ⚡' : '';
+        const label = [(i === last ? 'final ' : '') + s.rate + '×  ' + s.n + ' beats' + fl, s.rate + '×  ' + s.n + fl, s.rate + '×' + fl, s.rate + '×'].find((txt) => c.measureText(txt).width < w - 10);
         if (label) c.fillText(label, x0 + w / 2, y + h / 2 + 1);
       }
     });
@@ -1027,6 +1046,14 @@
       return name === 'default' ? !keys.filter((k) => k !== 'jump').length : pk.every((k) => o[k] === pr[k]) && keys.filter((k) => k !== 'jump').every((k) => k in pr);
     });
     document.querySelectorAll('#secPresets [data-preset]').forEach((b) => b.classList.toggle('on', b.dataset.preset === match));
+    const fo = s.o || {}, own = fo.flash_every != null || fo.flash_strength != null;
+    const evS = fo.flash_every != null ? String(fo.flash_every) : (own ? String(S.feel.flash == null ? 'bass' : S.feel.flash) : 'inherit');
+    document.querySelectorAll('#segSecFlash .btn').forEach((b) => b.classList.toggle('on', b.dataset.every === (fo.flash_every != null ? String(fo.flash_every) : 'inherit')));
+    const names = { bass: 'with the bass', '0.5': 'twice a beat', '1': 'every beat', '2': 'every 2 beats', '4': 'once a bar', '0': 'off' };
+    $('outSecFlash').textContent = fo.flash_every != null ? names[String(fo.flash_every)] : 'as the reel';
+    if (document.activeElement !== $('secFlashStrength')) $('secFlashStrength').value = fo.flash_strength != null ? fo.flash_strength : (S.feel.flashStrength == null ? 1 : S.feel.flashStrength);
+    $('outSecFlashStrength').textContent = fo.flash_strength != null ? fo.flash_strength.toFixed(2) + '×' : 'as the reel';
+    void evS;
     drawShape();
   }
 
@@ -1170,6 +1197,8 @@
     document.querySelectorAll('#segFlash .btn').forEach((b) => b.classList.toggle('on', b.dataset.every === String(S.feel.flash == null ? 'bass' : S.feel.flash)));
     if (document.activeElement !== $('inFlash')) $('inFlash').value = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
     $('outFlash').textContent = (S.feel.flashStrength == null ? 1 : S.feel.flashStrength).toFixed(2) + '×';
+    if (document.activeElement !== $('inFlashDelay')) $('inFlashDelay').value = S.feel.flashDelay || 0;
+    $('outFlashDelay').textContent = (S.feel.flashDelay || 0) === 0 ? 'none' : ((S.feel.flashDelay > 0 ? '+' : '') + S.feel.flashDelay + ' ms' + (S.feel.flashDelay > 0 ? ' (later)' : ' (earlier)'));
     const pxs = (v) => Math.round(v / 10) * 10;
     $('feelNote').innerHTML = (S.feel.sync === 'drums' ? 'Bouncing on the drums: each wall bounce lands on a drum hit when one is in reach, otherwise on the grid below. ' : '') + 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + pxs(speed).toLocaleString('en-US') + ' px/s</b>' + (Math.abs(speed - 1800) < 150 ? ', about the speed of the reels we studied.' : ' (the reels we studied: about 1,800).') + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
     const d = $('drop');
@@ -1214,7 +1243,7 @@
     Object.assign(S, { id: p.id || 'ep002', title: p.title || '', artist: p.artist || '', song: p.song || null, bpm: +p.bpm || 128,
       anchor: +p.anchor || 0, start: +p.start || 0, length: +p.length || 60,
       sections: (p.sections || []).map((s) => ({ b: s.b | 0, n: Math.max(1, s.n | 0), rate: clamp(s.rate | 0, 1, 3), o: cleanOpts(s.o) })).sort((a, b) => a.b - b.b),
-      feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1 }, p.feel || {}), loop: p.loop !== false });
+      feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1, flashDelay: 0 }, p.feel || {}), loop: p.loop !== false });
     if (S.feel.div === 1) S.feel.div = 2;
     S.saved = grid ? { energy: grid.energy, strength: grid.strength, drums_abs: grid.drums_abs || (grid.drums || []).map((h) => [h[0] + (+p.start || 0), h[1], h[2]]) } : (p.saved || null);
     if (A && !(S.song && (S.song.name === A.name || Math.abs(S.song.duration - A.duration) < 0.3))) A = null;
@@ -1238,7 +1267,7 @@
         status: 'Timed by hand in the ring studio (soju.gg/rings). Baked into the video: a commercial song without our own licence may be muted by Instagram.',
         grid: Object.assign(song, { drums_abs: drumsAbs() }) },
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
-      look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? null : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
+      look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? null : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0 } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
       studio: projectState(),
     };
   }
@@ -1322,12 +1351,22 @@
   $('inGap').oninput = (e) => { S.feel.gap = +e.target.value; syncInputs(); requestSim(700); };
   $('inSpin').oninput = (e) => { S.feel.spin = +e.target.value; syncInputs(); requestSim(700); };
   document.querySelectorAll('#segDiv .btn').forEach((b) => (b.onclick = () => { S.feel.div = +b.dataset.div; syncInputs(); requestSim(0); }));
+  function keepNonShape(o) { const k = {}; for (const key of ['jump', 'flash_every', 'flash_strength']) if (o && o[key] != null) k[key] = o[key]; return k; }
   function reflash() {                                     // the preview's flashes follow the new setting at once
     if (!R) return;
     R.flashStrength = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
-    for (let f = 0; f < R.kick.length; f++) R.kick[f] = flashAt(f / FPS / R.T, R.bar0) * R.flashStrength;
+    for (let f = 0; f < R.kick.length; f++) R.kick[f] = flashFrame(f, R.bar0);
   }
   document.querySelectorAll('#segFlash .btn').forEach((b) => (b.onclick = () => { S.feel.flash = b.dataset.every === 'bass' ? 'bass' : +b.dataset.every; syncInputs(); reflash(); save(); recordHistory(); }));
+  $('inFlashDelay').addEventListener('input', (e) => { S.feel.flashDelay = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
+  document.querySelectorAll('#segSecFlash .btn').forEach((b) => (b.onclick = () => {
+    const s = S.sections[sel]; if (!s) return;
+    s.o = Object.assign({}, s.o || {});
+    if (b.dataset.every === 'inherit') { delete s.o.flash_every; delete s.o.flash_strength; }
+    else s.o.flash_every = b.dataset.every === 'bass' ? 'bass' : +b.dataset.every;
+    updateSel(); drawTL(); reflash(); save(); recordHistory();
+  }));
+  $('secFlashStrength').addEventListener('input', (e) => { const s = S.sections[sel]; if (!s) return; s.o = Object.assign({}, s.o || {}, { flash_strength: +e.target.value }); updateSel(); reflash(); save(); recordHistory(); });
   $('inFlash').addEventListener('input', (e) => { S.feel.flashStrength = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
   window.addEventListener('beforeunload', () => save());          // the last edit is never lost
   document.querySelectorAll('#segSync .btn').forEach((b) => (b.onclick = () => { S.feel.sync = b.dataset.sync; syncInputs(); drawTL(); requestSim(0); }));
@@ -1443,16 +1482,16 @@
   $('secJump').addEventListener('input', (e) => setOpt('jump', +e.target.value));
   document.querySelectorAll('#secPresets [data-preset]').forEach((b) => (b.onclick = () => {
     const s = S.sections[sel]; if (!s) return;
-    const keep = s.o && s.o.jump != null ? { jump: s.o.jump } : {};
+    const keep = keepNonShape(s.o);
     s.o = Object.assign(keep, PRESETS[b.dataset.preset]);
     updateSel(); drawTL(); requestSim(0);
     toast(b.textContent.trim() + ' applied to this section');
   }));
-  $('btnSecReset').onclick = () => { const s = S.sections[sel]; if (!s) return; s.o = {}; updateSel(); drawTL(); requestSim(0); toast('Section reset to the defaults'); };
+  $('btnSecReset').onclick = () => { const s = S.sections[sel]; if (!s) return; s.o = keepNonShape(s.o); updateSel(); drawTL(); requestSim(0); toast('Section reset to the defaults'); };
   $('btnSecApplyAll').onclick = () => {
     const s = S.sections[sel]; if (!s) return;
-    const shape = cleanOpts(s.o); delete shape.jump;
-    S.sections.forEach((x, i) => { if (i !== sel) x.o = Object.assign({}, x.o && x.o.jump != null ? { jump: x.o.jump } : {}, shape); });
+    const shape = cleanOpts(s.o); delete shape.jump; delete shape.flash_every; delete shape.flash_strength;
+    S.sections.forEach((x, i) => { if (i !== sel) x.o = Object.assign(keepNonShape(x.o), shape); });
     updateSel(); drawTL(); requestSim(0); toast('Shape applied to all ' + S.sections.length + ' sections');
   };
   $('btnSecDup').onclick = () => {

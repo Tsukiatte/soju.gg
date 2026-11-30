@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=c6789d38">
+<link rel="stylesheet" href="style.css?v=4e81bb04">
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
@@ -184,6 +184,8 @@
               </div>
             </div>
             <label class="slider prop"><span class="prop-top">Flash strength <output id="outFlash"></output></span><input id="inFlash" type="range" min="0" max="2" step="0.05" value="1"></label>
+            <label class="slider prop"><span class="prop-top">Flash delay <output id="outFlashDelay"></output></span><input id="inFlashDelay" type="range" min="-200" max="200" step="5" value="0"></label>
+            <p class="note">Sections can have their own flashes: select one and use Flashes in the Inspector.</p>
             <div class="ctl">
               <span class="ctl-k">Ending</span>
               <div class="seg" id="segLoop" role="group" aria-label="Ending">
@@ -405,6 +407,28 @@
               </div>
             </div>
           </details>
+          <details class="group" data-group="flashes" open>
+            <summary>Flashes</summary>
+            <div class="group-body">
+              <div class="prop">
+                <div class="prop-top"><span>How often</span><output id="outSecFlash">as the reel</output></div>
+                <div class="seg" id="segSecFlash" role="group" aria-label="How often the rings flash in this section">
+                  <button class="btn small" data-every="inherit" type="button" data-tip="Use the reel's setting (Reel tab)">Reel</button>
+                  <button class="btn small" data-every="bass" type="button" data-tip="Follow the song's bass">Bass</button>
+                  <button class="btn small" data-every="0.5" type="button" data-tip="Twice a beat">½</button>
+                  <button class="btn small" data-every="1" type="button" data-tip="Every beat">1</button>
+                  <button class="btn small" data-every="2" type="button" data-tip="Every 2 beats">2</button>
+                  <button class="btn small" data-every="4" type="button" data-tip="Once a bar">Bar</button>
+                  <button class="btn small" data-every="0" type="button" data-tip="No flashes">Off</button>
+                </div>
+                <p class="prop-hint">From this section's start until the next section starts.</p>
+              </div>
+              <div class="prop">
+                <div class="prop-top"><label for="secFlashStrength">Strength</label><output id="outSecFlashStrength" for="secFlashStrength">as the reel</output></div>
+                <input id="secFlashStrength" type="range" min="0" max="2" step="0.05" value="1">
+              </div>
+            </div>
+          </details>
         </div>
       </div>
     </aside>
@@ -490,9 +514,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tip" id="uiTip" role="tooltip" hidden></div>
-<script>window.RINGS_VER = "c6789d38";</script>
-<script src="drums.js?v=c6789d38"></script>
-<script src="editor-ui.js?v=c6789d38"></script>
-<script src="app.js?v=c6789d38"></script>
+<script>window.RINGS_VER = "4e81bb04";</script>
+<script src="drums.js?v=4e81bb04"></script>
+<script src="editor-ui.js?v=4e81bb04"></script>
+<script src="app.js?v=4e81bb04"></script>
 </body>
 </html>
