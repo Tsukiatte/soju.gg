@@ -25,7 +25,7 @@
     start: 0, length: 60,       // the part of the song the reel uses
     sections: [],               // { b: start beat counted from the reel start, n: beats, rate: rings per frame }
     zones: [],                  // flash zones: { b, n, every: 'bass'|0|0.5|1|2|4, strength }
-    feel: { gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1, flashDelay: 0 },
+    feel: { gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 1, flashLatch: 'bass_level', flashStrength: 1, flashDelay: 0 },
     loop: true,                 // after the count reaches 0 the reel runs back into its start
     saved: null,                // { energy, strength } per beat from the file, used while no audio is loaded
   };
@@ -39,19 +39,56 @@
   const T = () => 60 / S.bpm;
   /* Ring flashes in the preview, as the render's flash_envelope: every N beats from the bar line (0.5 = twice a beat,
      0 = off), or "bass" (the render follows the song's bass; the preview shows it as a flash on every beat). */
-  function flashSetting(tSec) {                            // the flash setting at this time of the reel: a zone's, else the reel's
+  /* Flashes: a spec is {latch, every, strength, offset}. latch 'grid' flashes every `every` beats (0 = off),
+     'bass_level' follows the low end, anything else flashes on that instrument's detected events (S.events).
+     Same rules as the render (engine/render.py flash_curve / flash_track). */
+  const LATCH_NAMES = { grid: 'the beat', bass_level: 'the bass level', kick: 'the kick', snare: 'the snare', hat: 'the hi-hats', drums: 'every drum hit', bass: 'the bass notes', vocals: 'the vocals', other: 'the melody' };
+  const globalSpec = () => ({ latch: S.feel.flashLatch || 'bass_level', every: S.feel.flash === 'bass' || S.feel.flash == null ? 1 : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, offset: 0 });
+  function flashSetting(tSec) {                            // the spec at this time of the reel: a zone's, else the reel's
     const beat = tSec / T();
-    for (const z of S.zones) if (beat >= z.b && beat < z.b + z.n) return [z.every, z.strength];
-    return [S.feel.flash == null ? 'bass' : S.feel.flash, S.feel.flashStrength == null ? 1 : S.feel.flashStrength];
+    for (const z of S.zones) if (beat >= z.b && beat < z.b + z.n) return { latch: z.latch || 'grid', every: z.every, strength: z.strength, offset: z.offset || 0 };
+    return globalSpec();
+  }
+  function eventPulse(list, tSec) {                         // decay after the last event at or before tSec
+    let lo = 0, hi = list.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid][0] <= tSec) lo = mid + 1; else hi = mid; }
+    if (!lo) return 0;
+    const e = list[lo - 1];
+    return Math.exp(-(tSec - e[0]) / 0.12) * (0.5 + 0.5 * Math.min(1, e[1] == null ? 1 : e[1]));
   }
   function flashFrame(f, bar0) {                            // one frame's flash in the preview
-    const tSec = f / FPS - (S.feel.flashDelay || 0) / 1000;
-    if (tSec < 0) return 0;
-    const [ev, st] = flashSetting(tSec);
-    return flashAt(tSec / T(), bar0, ev) * st;
+    const t0 = f / FPS - (S.feel.flashDelay || 0) / 1000;
+    if (t0 < 0) return 0;
+    const sp = flashSetting(t0), t = t0 - sp.offset / 1000;
+    if (t < 0) return 0;
+    let v;
+    if (sp.latch === 'grid') v = sp.every ? flashAt(t / T(), bar0, sp.every) : 0;
+    else if (sp.latch === 'bass_level') v = flashAt(t / T(), bar0, 'bass');
+    else v = eventPulse(reelEvents(sp.latch), t);
+    return v * sp.strength;
   }
-  function flashAt(beat, bar0, every) {
-    const ev = every != null ? every : (S.feel.flash == null ? 'bass' : S.feel.flash);
+  let evCache = null, evKey = '';
+  function reelEvents(kind) {                               // an instrument's events, relative to the reel's start
+    const key = kind + '|' + S.start + '|' + (A && A.events ? 'A' : 'S');
+    if (evKey !== key) {
+      const all = allEventsAbs()[kind] || [];
+      evCache = all.map((e) => [e[0] - S.start, e[1]]).filter((e) => e[0] >= -0.5);
+      evKey = key;
+    }
+    return evCache;
+  }
+  function allEventsAbs() {                                 // song-time events per instrument: detected here, saved, or from the drum hits
+    const ev = (A && A.events) || (S.saved && S.saved.events_abs) || {};
+    const out = Object.assign({}, ev);
+    const dr = drumsAbs();
+    if (!out.kick) out.kick = dr.filter((h) => h[2] === 0).map((h) => [h[0], h[1]]);
+    if (!out.snare) out.snare = dr.filter((h) => h[2] === 1).map((h) => [h[0], h[1]]);
+    if (!out.hat) out.hat = dr.filter((h) => h[2] === 2).map((h) => [h[0], h[1]]);
+    if (!out.drums) out.drums = dr.map((h) => [h[0], h[1]]);
+    return out;
+  }
+  function flashAt(beat, bar0, every) {                   // a beat-grid flash: every N beats from the bar line ('bass' = each beat, softer)
+    const ev = every;
     if (ev === 0) return 0;
     const step = ev === 'bass' ? 1 : ev, b0 = (4 - bar0) % 4;
     const k = Math.floor((beat - b0) / step), since = beat - (b0 + k * step);
@@ -108,7 +145,9 @@
     const e = beatEnergy(n);
     const beats = [], bar = [];
     for (let i = 0; i < n; i++) { beats.push(+(i * t).toFixed(5)); bar.push(barOf(i)); }
-    return { bpm: +S.bpm.toFixed(3), beats, bar, energy: e.energy, strength: e.strength, drums: drumsInReel(n),
+    const evAll = allEventsAbs(), t0 = S.start, t1 = S.start + n * t, events = {};
+    for (const k of Object.keys(evAll)) events[k] = evAll[k].filter((h) => h[0] >= t0 - 0.05 && h[0] <= t1).map((h) => [+(h[0] - t0).toFixed(4), +(+h[1]).toFixed(3)]);
+    return { bpm: +S.bpm.toFixed(3), beats, bar, energy: e.energy, strength: e.strength, drums: drumsInReel(n), events,
       source: (S.song ? S.song.name : 'no song') + ', from ' + S.start.toFixed(2) + ' s (ring studio)' };
   }
 
@@ -525,6 +564,9 @@
       showVeil('Finding the beat');
       const an = await analyse(mono);
       showVeil('Finding the drums');
+      if (self.RingEvents) {
+        try { an.events = await self.RingEvents.detect(mono, SR, (fr) => showVeil('Finding the instruments ' + Math.round(fr * 100) + '%')); } catch (e) { an.events = null; }
+      }
       try { an.drums = await self.RingDrums.detect(mono, SR, (fr) => showVeil('Finding the drums ' + Math.round(fr * 100) + '%')); }
       catch (e) { an.drums = []; toast('Drum detection failed; beat-grid sync still works.'); }
       an.buffer = buffer; an.name = file.name; an.duration = buffer.duration; an.file = file;
@@ -944,7 +986,8 @@
   });
 
   /* ---- flash zones: drawn in the FLASHES lane, beats like the sections, never overlapping */
-  const zoneLabel = (z) => ({ bass: 'bass', '0.5': '½ beat', '1': 'every beat', '2': '2 beats', '4': 'bar', '0': 'off' })[String(z.every)] || String(z.every);
+  const EVERY_NAMES = { '0.5': '½ beat', '1': 'every beat', '2': '2 beats', '4': 'bar', '0': 'off' };
+  const zoneLabel = (z) => ((z.latch || 'grid') === 'grid' ? EVERY_NAMES[String(z.every)] || String(z.every) : ({ bass_level: 'bass level', kick: 'kick', snare: 'snare', hat: 'hats', drums: 'drums', bass: 'bass notes', vocals: 'vocals', other: 'melody' })[z.latch]) + (z.offset ? ' ' + (z.offset > 0 ? '+' : '') + z.offset + 'ms' : '');
   function hitZone(x) {
     for (let i = 0; i < S.zones.length; i++) {
       const z = S.zones[i], x0 = xOfBeat(z.b), x1 = xOfBeat(z.b + z.n);
@@ -963,8 +1006,8 @@
     } else {
       const b = clamp(snapF(beatAtX(p.x), true), 0, nBeats() - 1);
       if (S.zones.some((z) => b >= z.b && b < z.b + z.n)) { drag = { kind: 'none' }; return; }
-      const every = S.feel.flash === 'bass' || S.feel.flash == null ? 1 : (S.feel.flash === 1 ? 0.5 : S.feel.flash);
-      S.zones.push({ b, n: 1, every, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, fresh: true });
+      const g = globalSpec();
+      S.zones.push({ b, n: 1, latch: g.latch === 'bass_level' ? 'kick' : g.latch, every: g.every || 1, strength: g.strength, offset: 0, fresh: true });
       S.zones.sort((x, y) => x.b - y.b);
       selZone = S.zones.findIndex((z) => z.fresh); delete S.zones[selZone].fresh;
       const lim = zoneBounds(selZone);
@@ -1080,8 +1123,14 @@
     if (z) {
       const t = T();
       $('zoneTitle').textContent = 'Flash zone · ' + (z.b * t).toFixed(1) + ' s → ' + ((z.b + z.n) * t).toFixed(1) + ' s · ' + z.n + ' beat' + (z.n > 1 ? 's' : '');
+      const zl = z.latch || 'grid';
+      document.querySelectorAll('#segZoneLatch .btn').forEach((b) => b.classList.toggle('on', b.dataset.latch === zl));
+      $('outZoneLatch').textContent = LATCH_NAMES[zl] + (zl !== 'grid' && zl !== 'bass_level' && !(reelEvents(zl) || []).length ? ' (none found yet: drop the song)' : '');
+      $('zoneEveryRow').hidden = zl !== 'grid';
       document.querySelectorAll('#segZoneFlash .btn').forEach((b) => b.classList.toggle('on', b.dataset.every === String(z.every)));
-      $('outZoneFlash').textContent = zoneLabel(z);
+      $('outZoneFlash').textContent = EVERY_NAMES[String(z.every)] || '';
+      if (document.activeElement !== $('zoneOffset')) $('zoneOffset').value = z.offset || 0;
+      $('outZoneOffset').textContent = z.offset ? (z.offset > 0 ? '+' : '') + z.offset + ' ms' : 'none';
       if (document.activeElement !== $('zoneStrength')) $('zoneStrength').value = z.strength;
       $('outZoneStrength').textContent = z.strength.toFixed(2) + '×';
     }
@@ -1256,7 +1305,9 @@
     document.querySelectorAll('#segDiv .btn').forEach((b) => b.classList.toggle('on', +b.dataset.div === S.feel.div));
     document.querySelectorAll('#segLoop .btn').forEach((b) => b.classList.toggle('on', (b.dataset.loop === '1') === S.loop));
     document.querySelectorAll('#segSync .btn').forEach((b) => b.classList.toggle('on', b.dataset.sync === S.feel.sync));
-    document.querySelectorAll('#segFlash .btn').forEach((b) => b.classList.toggle('on', b.dataset.every === String(S.feel.flash == null ? 'bass' : S.feel.flash)));
+    document.querySelectorAll('#segFlashLatch .btn').forEach((b) => b.classList.toggle('on', b.dataset.latch === (S.feel.flashLatch || 'bass_level')));
+    $('flashEveryRow').hidden = (S.feel.flashLatch || 'bass_level') !== 'grid';
+    document.querySelectorAll('#segFlash .btn').forEach((b) => b.classList.toggle('on', b.dataset.every === String(S.feel.flash)));
     if (document.activeElement !== $('inFlash')) $('inFlash').value = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
     $('outFlash').textContent = (S.feel.flashStrength == null ? 1 : S.feel.flashStrength).toFixed(2) + '×';
     if (document.activeElement !== $('inFlashDelay')) $('inFlashDelay').value = S.feel.flashDelay || 0;
@@ -1288,11 +1339,11 @@
   /* ------------------------------------------------------------------ saving, opening, exporting */
   function projectState() {
     return { v: 1, id: S.id, title: S.title, artist: S.artist, song: S.song, bpm: S.bpm, anchor: S.anchor, start: S.start,
-      length: S.length, sections: S.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate, o: cleanOpts(s.o) })), zones: S.zones.map((z) => ({ b: z.b, n: z.n, every: z.every, strength: z.strength })), feel: S.feel, loop: S.loop };
+      length: S.length, sections: S.sections.map((s) => ({ b: s.b, n: s.n, rate: s.rate, o: cleanOpts(s.o) })), zones: S.zones.map((z) => ({ b: z.b, n: z.n, latch: z.latch, every: z.every, strength: z.strength, offset: z.offset || 0 })), feel: S.feel, loop: S.loop };
   }
   function save() {
     let saved = S.saved;
-    if (A) { const e = beatEnergy(nBeats() + 24); saved = { energy: e.energy, strength: e.strength, drums_abs: A.drums || [] }; }   // so a reload without the song keeps its loudness and drums
+    if (A) { const e = beatEnergy(nBeats() + 24); saved = { energy: e.energy, strength: e.strength, drums_abs: A.drums || [], events_abs: A.events || null }; }   // so a reload without the song keeps its loudness and drums
     const el = $('saveState');
     try {
       localStorage.setItem(STORE, JSON.stringify(Object.assign(projectState(), { saved })));
@@ -1307,7 +1358,8 @@
       sections: (p.sections || []).map((s) => ({ b: s.b | 0, n: Math.max(1, s.n | 0), rate: clamp(s.rate | 0, 1, 3), o: cleanOpts(s.o) })).sort((a, b) => a.b - b.b),
       feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid', flash: 'bass', flashStrength: 1, flashDelay: 0 }, p.feel || {}), loop: p.loop !== false });
     if (S.feel.div === 1) S.feel.div = 2;
-    S.zones = (p.zones || []).map((z) => ({ b: z.b | 0, n: Math.max(1, z.n | 0), every: z.every, strength: z.strength == null ? 1 : +z.strength })).sort((a, b) => a.b - b.b);
+    if (!S.feel.flashLatch) { S.feel.flashLatch = S.feel.flash === 'bass' || S.feel.flash == null ? 'bass_level' : 'grid'; if (S.feel.flash === 'bass' || S.feel.flash == null) S.feel.flash = 1; }
+    S.zones = (p.zones || []).map((z) => ({ b: z.b | 0, n: Math.max(1, z.n | 0), latch: z.latch || (z.every === 'bass' ? 'bass_level' : 'grid'), every: z.every === 'bass' ? 1 : z.every, strength: z.strength == null ? 1 : +z.strength, offset: +z.offset || 0 })).sort((a, b) => a.b - b.b);
     S.sections.forEach((s, i) => {                             // earlier per-section flashes become zones
       const o = s.o || {};
       if (o.flash_every == null && o.flash_strength == null) return;
@@ -1339,8 +1391,9 @@
         status: 'Timed by hand in the ring studio (soju.gg/rings). Baked into the video: a commercial song without our own licence may be muted by Instagram.',
         grid: Object.assign(song, { drums_abs: drumsAbs() }) },
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
-      look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? null : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0,
-        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), every: z.every === 'bass' ? null : z.every, strength: z.strength })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
+      look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? 1 : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0,
+        latch: S.feel.flashLatch || 'bass_level',
+        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
       studio: projectState(),
     };
   }
@@ -1430,11 +1483,18 @@
     R.flashStrength = S.feel.flashStrength == null ? 1 : S.feel.flashStrength;
     for (let f = 0; f < R.kick.length; f++) R.kick[f] = flashFrame(f, R.bar0);
   }
-  document.querySelectorAll('#segFlash .btn').forEach((b) => (b.onclick = () => { S.feel.flash = b.dataset.every === 'bass' ? 'bass' : +b.dataset.every; syncInputs(); reflash(); save(); recordHistory(); }));
+  document.querySelectorAll('#segFlash .btn').forEach((b) => (b.onclick = () => { S.feel.flash = +b.dataset.every; S.feel.flashLatch = 'grid'; syncInputs(); reflash(); save(); recordHistory(); }));
+  document.querySelectorAll('#segFlashLatch .btn').forEach((b) => (b.onclick = () => { S.feel.flashLatch = b.dataset.latch; if (S.feel.flashLatch === 'grid' && !S.feel.flash) S.feel.flash = 1; syncInputs(); reflash(); save(); recordHistory(); }));
   $('inFlashDelay').addEventListener('input', (e) => { S.feel.flashDelay = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
+  document.querySelectorAll('#segZoneLatch .btn').forEach((b) => (b.onclick = () => {
+    const z = S.zones[selZone]; if (!z) return;
+    z.latch = b.dataset.latch; if (z.latch === 'grid' && !z.every) z.every = 1;
+    updateSel(); drawTL(); reflash(); save(); recordHistory();
+  }));
+  $('zoneOffset').addEventListener('input', (e) => { const z = S.zones[selZone]; if (!z) return; z.offset = +e.target.value; updateSel(); drawTL(); reflash(); save(); recordHistory(); });
   document.querySelectorAll('#segZoneFlash .btn').forEach((b) => (b.onclick = () => {
     const z = S.zones[selZone]; if (!z) return;
-    z.every = b.dataset.every === 'bass' ? 'bass' : +b.dataset.every;
+    z.latch = 'grid'; z.every = +b.dataset.every;
     updateSel(); drawTL(); reflash(); save(); recordHistory();
   }));
   $('zoneStrength').addEventListener('input', (e) => { const z = S.zones[selZone]; if (!z) return; z.strength = +e.target.value; updateSel(); drawTL(); reflash(); save(); recordHistory(); });

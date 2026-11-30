@@ -63,7 +63,7 @@
   {
    "path": "kit/ringfall/engine/render.py",
    "exec": false,
-   "bytes": 33132
+   "bytes": 34643
   },
   {
    "path": "kit/ringfall/engine/sfx.py",
@@ -78,7 +78,7 @@
   {
    "path": "kit/ringfall/engine/song.py",
    "exec": false,
-   "bytes": 10340
+   "bytes": 11755
   },
   {
    "path": "kit/ringfall/import_studio.py",

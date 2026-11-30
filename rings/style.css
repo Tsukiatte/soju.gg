@@ -653,3 +653,7 @@ details.dev summary:focus-visible { outline: 2px solid var(--cyan, #00d5fd); out
 .save-state.is-saving { color: var(--amber, #ffb547); }
 .save-state.is-error { color: var(--red, #fd3d55); }
 @media (max-width: 760px) { .save-state { display: none; } }
+
+/* ---- latch buttons wrap onto two lines */
+.seg-wrap { flex-wrap: wrap; }
+.seg-wrap .btn { flex: 0 0 auto; }

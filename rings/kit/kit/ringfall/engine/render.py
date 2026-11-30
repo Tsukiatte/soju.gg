@@ -90,35 +90,92 @@ class Counter:
             return
         a = strip[ya - y0:yb - y0, xa - x0:xb - x0, None] * alpha
         img[ya:yb, xa:xb] = img[ya:yb, xa:xb] * (1 - a) + a
-def flash_track(fl, sections, plan, kick, grid, m):
+LATCHES = ('grid', 'bass_level', 'kick', 'snare', 'hat', 'drums', 'bass', 'vocals', 'other')
+def latch_events(song, kind):
     pass
-    g_every = fl.get('every')
-    g_strength = float(fl.get('strength', 1.0))
-    delay = int(round(float(fl.get('delay_ms', 0.0)) / 1000.0 * FPS))
+    ev = (song.get('events') or {}).get(kind)
+    if ev:
+        return [(float(e[0]), float(e[1]) if len(e) > 1 else 1.0) for e in ev]
+    dr = song.get('drums') or []
+    want = {'kick': (0,), 'snare': (1,), 'hat': (2,), 'drums': (0, 1, 2)}.get(kind)
+    if want:
+        return [(float(h[0]), float(h[1])) for h in dr if int(h[2]) in want]
+    return []
+def pulse_env(times, acc, m, shift=0.0):
+    pass
+    t = np.arange(m) / float(FPS)
+    out = np.zeros(m, np.float32)
+    if len(times):
+        pt = np.asarray(times, float) + shift
+        order = np.argsort(pt)
+        pt, ac = pt[order], np.asarray(acc, float)[order]
+        j = np.searchsorted(pt, t, side='right') - 1
+        ok = j >= 0
+        out[ok] = (np.exp(-(t[ok] - pt[j[ok]]) / 0.12) * ac[j[ok]]).astype(np.float32)
+    return out
+def flash_curve(spec, kick, grid, song, m):
+    pass
+    latch = spec.get('latch')
+    every = spec.get('every')
+    if latch is None:
+        latch = 'bass_level' if every is None or every == 'bass' else 'grid'
+    strength = float(spec.get('strength', 1.0))
+    shift = float(spec.get('offset_ms', 0.0)) / 1000.0
+    if latch == 'bass_level':
+        out = kick.astype(np.float32)
+        k = int(round(shift * FPS))
+        if k > 0:
+            out = np.concatenate([np.zeros(k, np.float32), out[:-k]])
+        elif k < 0:
+            out = np.concatenate([out[-k:], np.zeros(-k, np.float32)])
+    elif latch == 'grid':
+        if not every:
+            return np.zeros(m, np.float32)
+        beats, bar = grid.beats, grid.bar
+        b0 = int(np.flatnonzero(bar == 0)[0]) if np.any(bar == 0) else 0
+        pulses = []
+        if float(every) < 1:
+            for i in range(len(beats) - 1):
+                pulses += [(beats[i], 1.0 if bar[i] == 0 else 0.7), ((beats[i] + beats[i + 1]) / 2, 0.7)]
+        else:
+            kk = int(round(float(every)))
+            pulses = [(beats[i], 1.0 if bar[i] == 0 else 0.7) for i in range(len(beats)) if (i - b0) % kk == 0]
+        out = pulse_env([p_[0] for p_ in pulses], [p_[1] for p_ in pulses], m, shift)
+    else:
+        ev = latch_events(song, latch)
+        out = pulse_env([e[0] for e in ev], [0.5 + 0.5 * min(1.0, e[1]) for e in ev], m, shift)
+    return np.clip(out * strength, 0, 2).astype(np.float32)
+def flash_track(fl, sections, plan, kick, grid, m, song=None):
+    pass
+    song = song or {}
     cache = {}
-    def curve(every, strength):
-        key = (every, strength)
+    def curve(spec):
+        key = json.dumps(spec, sort_keys=True)
         if key not in cache:
-            cache[key] = flash_envelope({'every': every, 'strength': strength}, kick, grid, m)
+            cache[key] = flash_curve(spec, kick, grid, song, m)
         return cache[key]
-    out = curve(g_every, g_strength).copy()
+    base = {k: fl[k] for k in ('latch', 'every', 'strength', 'offset_ms') if k in fl}
+    out = curve(base).copy()
     starts = [float(grid.beats[min(int(b), len(grid.beats) - 1)]) for b, _, _ in plan]
     for j, st in enumerate(starts):
         o = sections[j] if j < len(sections) and sections[j] else {}
         if 'flash_every' not in o and 'flash_strength' not in o:
             continue
-        every = o.get('flash_every', g_every)
-        every = None if every == 'bass' else every
-        strength = float(o.get('flash_strength', g_strength))
+        spec = dict(base, every=o.get('flash_every', base.get('every')), strength=o.get('flash_strength', base.get('strength', 1.0)))
+        if spec['every'] == 'bass':
+            spec['every'] = None
+        spec.pop('latch', None)
         a = int(round(st * FPS))
         b = int(round(starts[j + 1] * FPS)) if j + 1 < len(starts) else m
-        out[a:b] = curve(every, strength)[a:b]
+        out[a:b] = curve(spec)[a:b]
     for z in fl.get('zones') or []:
-        every = z.get('every')
-        every = None if every in (None, 'bass') else every
+        spec = {k: z[k] for k in ('latch', 'every', 'strength', 'offset_ms') if k in z}
+        if spec.get('every') == 'bass':
+            spec['every'] = None
         a, b = max(0, int(round(float(z['start']) * FPS))), min(m, int(round(float(z['end']) * FPS)))
         if b > a:
-            out[a:b] = curve(every, float(z.get('strength', g_strength)))[a:b]
+            out[a:b] = curve(spec)[a:b]
+    delay = int(round(float(fl.get('delay_ms', 0.0)) / 1000.0 * FPS))
     if delay > 0:
         out = np.concatenate([np.zeros(delay, np.float32), out[:-delay]])
     elif delay < 0:
@@ -126,28 +183,7 @@ def flash_track(fl, sections, plan, kick, grid, m):
     return out.astype(np.float32)
 def flash_envelope(fl, kick, grid, m):
     pass
-    every = fl.get('every')
-    strength = float(fl.get('strength', 1.0))
-    if every is None:
-        return (np.clip(kick * strength, 0, 2)).astype(np.float32)
-    t = np.arange(m) / float(FPS)
-    out = np.zeros(m, np.float32)
-    if float(every) > 0:
-        beats, bar = grid.beats, grid.bar
-        b0 = int(np.flatnonzero(bar == 0)[0]) if np.any(bar == 0) else 0
-        pulses = []
-        if float(every) < 1:
-            for i in range(len(beats) - 1):
-                pulses += [(beats[i], bar[i] == 0), ((beats[i] + beats[i + 1]) / 2, False)]
-        else:
-            k = int(round(float(every)))
-            pulses = [(beats[i], bar[i] == 0) for i in range(len(beats)) if (i - b0) % k == 0]
-        pt = np.array([p_[0] for p_ in pulses])
-        acc = np.array([1.0 if p_[1] else 0.7 for p_ in pulses])
-        j = np.searchsorted(pt, t, side='right') - 1
-        ok = j >= 0
-        out[ok] = (np.exp(-(t[ok] - pt[j[ok]]) / 0.12) * acc[j[ok]]).astype(np.float32)
-    return np.clip(out * strength, 0, 2).astype(np.float32)
+    return flash_curve(fl, kick, grid, {}, m)
 def sstep(x):
     x = min(1.0, max(0.0, x))
     return x * x * (3 - 2 * x)
@@ -227,7 +263,7 @@ class Reel:
         self.ring_var = np.concatenate([(1 + rng.normal(0, 0.06, self.N)).astype(np.float32), np.ones(8, np.float32)])
         self.env = {k_: v.astype(np.float32) for k_, v in songmod.envelope(ep, root, n + 8, FPS, grid).items()}
         self.env['kick'] = flash_track(look.get('flash') or {}, (ep.get('sim') or {}).get('sections') or [], s['plan'],
-                                       self.env['kick'], grid, n + 8)
+                                       self.env['kick'], grid, n + 8, self.song)
         self.beats_after = [float(b) for b in grid.beats if b > self.finish + 0.2]
         quiet = [hexrgb(c) for c in look.get('quiet', QUIET)]
         loud = [hexrgb(c) for c in look.get('loud', LOUD)]

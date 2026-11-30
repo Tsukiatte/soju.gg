@@ -136,10 +136,39 @@ def load(ep, root):
     m = ep.get('music', {})
     f = m.get('file')
     if m.get('grid'):
-        return m['grid']
+        out = dict(m['grid'])
+    elif f and os.path.exists(os.path.join(root, f)):
+        out = window(os.path.join(root, f), float(m.get('start', 0.0)), float(m.get('duration', 62.0)))
+    else:
+        return standin(float(m.get('bpm', 128)), 64.0)
     if f and os.path.exists(os.path.join(root, f)):
-        return window(os.path.join(root, f), float(m.get('start', 0.0)), float(m.get('duration', 62.0)))
-    return standin(float(m.get('bpm', 128)), 64.0)
+        ev = stem_events(os.path.join(root, f), float(m.get('start', 0.0)), float(m.get('duration', 62.0)), root)
+        if ev:
+            out['events'] = ev
+            out['events_source'] = 'stems'
+    return out
+def stem_events(path, start, duration, root):
+    pass
+    import subprocess
+    import sys
+    py = os.path.join(root, '.stems_venv', 'Scripts' if sys.platform == 'win32' else 'bin', 'python.exe' if sys.platform == 'win32' else 'python')
+    script = os.path.join(root, 'engine', 'stems.py')
+    if not (os.path.isfile(py) and os.path.isfile(script)) or os.environ.get('RINGFALL_NO_STEMS') == '1':
+        return None
+    out = '%s.events_%.3f_%.2f.tmp.json' % (path, start, duration)
+    try:
+        r = subprocess.run([py, script, path, '--start', '%.4f' % start, '--duration', '%.3f' % duration, '--out', out],
+                           capture_output=True, text=True, timeout=1800)
+        if r.returncode or not os.path.isfile(out):
+            print('stems: not used (%s)' % (r.stderr.strip().splitlines() or ['failed'])[-1][:160])
+            return None
+        with open(out, encoding='utf8') as fh:
+            ev = json.load(fh)
+        os.remove(out)
+        return ev.get('events', ev) if isinstance(ev, dict) else None
+    except Exception as e:
+        print('stems: not used (%s)' % e)
+        return None
 class Grid:
     pass
     def __init__(self, song):

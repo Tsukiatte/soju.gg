@@ -8,7 +8,10 @@
    RingDrums.detect(y, sr, onProgress) -> Promise<[[time s, strength 0-1, kind], ...]>
      y: mono Float32Array (22050 Hz), times are relative to y[0]; kind 0 kick/bass, 1 snare/clap, 2 hat.
    Works in a window or a worker (no DOM). The spectrogram is processed in chunks of frames, so memory
-   stays a few MB for any song length. */
+   stays a few MB for any song length.
+
+   RingEvents.detect(y, sr, onProgress) -> Promise<{kick, snare, hat, drums, bass, vocals, other}>: per-instrument
+   onsets for previews, from the same pass (see the RingEvents section below). */
 (function (root) {
   'use strict';
 
@@ -200,10 +203,54 @@
       }
     }
   }
+  // harmBins plus the harmonic part H = S * mask_H, mask_H = h^2 / (h^2 + (hmargin p)^2) (h, p: the two
+  // medians), written into Hc (row t, column k - hk0). Used by RingEvents only; the drum flux is the same code.
+  // Also adds p^2 of the percussive part into pe[pbOf[k]] (the kick / snare / hat level bands).
+  function harmBinsEv(S, Pm, nOut, c0, k0, k1, bandOf, env, prevP, Hc, hk0, hk1, nh, hmargin, pbOf, pe) {
+    var g, j, t, k, n = k1 - k0;
+    for (g = 0; g < n; g++) {
+      for (j = 0; j < K; j++) gwin[g * WS + j] = S[j * NB + k0 + g];
+      winInit(gwin, g * WS);
+    }
+    for (t = 0; t < nOut; t++) {
+      var tf = c0 + t, ro = (t - 1) * NB, ri = (t + 2 * R) * NB, rc = (t + R) * NB, rp = t * NB, ho = t * nh - hk0;
+      for (g = 0; g < n; g++) {
+        k = k0 + g;
+        var w0 = g * WS;
+        if (t > 0) winReplace(gwin, w0, S[ro + k], S[ri + k]);
+        var hmed = gwin[w0 + R];
+        var hm = Math.fround(hmed * MARGIN);
+        var pm = Pm[rp + k];
+        var p = 0;
+        if (pm >= TINY || hm >= TINY) {
+          var a = pm * pm;
+          p = S[rc + k] * a / (a + hm * hm);
+        }
+        var pp = prevP[k];
+        if (p > pp && tf > 0) env[bandOf[k]][tf] += Math.log1p(30 * (p - pp) / (1 + 30 * pp));
+        prevP[k] = p;
+        if (pbOf[k] >= 0) pe[pbOf[k]][tf] += p * p;
+        if (k < hk1) {
+          var hh = hmed * hmed, pq = pm * hmargin;
+          pq *= pq;
+          Hc[ho + k] = hh + pq > 0 ? S[rc + k] * hh / (hh + pq) : 0;
+        }
+      }
+    }
+  }
+
   function now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
 
   async function detect(y, sr, onProgress) {
-    sr = sr || 22050;
+    var a = await analyse(y, sr || 22050, onProgress, null);
+    var out = pickDrums(a.env, a.nFrames, sr || 22050);
+    if (onProgress) { try { onProgress(1); } catch (e2) { /* ignore */ } }
+    return out;
+  }
+
+  // One pass over the song: STFT, HPSS, the three drum band envelopes; with harm (RingEvents) also the
+  // harmonic part of 30-4000 Hz, handed to harm.frames(Hc, nOut, c0) chunk by chunk.
+  async function analyse(y, sr, onProgress, harm) {
     var nFrames = 1 + Math.floor(y.length / HOP);
     var bandOf = new Int8Array(NB), k;
     for (k = 0; k < NB; k++) {
@@ -242,10 +289,20 @@
       percRows(S, Pm, nOut, runs);                               // 2. percussive median
       await breathe((c0 + nOut * 0.4) / nFrames);
       for (var s = 0; s < spans.length; s++) {                   // 3. harmonic median, mask, flux
-        harmBins(S, Pm, nOut, c0, spans[s][0], spans[s][1], bandOf, env, prevP);
+        if (harm) {
+          harmBinsEv(S, Pm, nOut, c0, spans[s][0], spans[s][1], bandOf, env, prevP, harm.Hc, harm.k0, harm.k1, harm.nh,
+                     harm.hmargin, harm.pbOf, harm.pe);
+        } else {
+          harmBins(S, Pm, nOut, c0, spans[s][0], spans[s][1], bandOf, env, prevP);
+        }
         await breathe((c0 + nOut * (0.4 + 0.6 * (s + 1) / spans.length)) / nFrames);
       }
+      if (harm) harm.frames(harm.Hc, nOut, c0);
     }
+    return { env: env, nFrames: nFrames };
+  }
+
+  function pickDrums(env, nFrames, sr) {
     var t;
 
     // 4. normalise, weight, pick peaks
@@ -271,9 +328,198 @@
       out.push([Math.round(((ix + dd) * HOP / sr + late) * 1e4) / 1e4,
                 Math.round(Math.min(1, total[ix]) * 1e3) / 1e3, kind]);
     }
-    if (onProgress) { try { onProgress(1); } catch (e2) { /* ignore */ } }
     return out;
   }
 
   root.RingDrums = { detect: detect };
+
+  // ======================= RingEvents: per-instrument onsets =======================
+  /* RingEvents.detect(y, sr, onProgress) -> Promise<{kick, snare, hat, drums, bass, vocals, other}>
+       each a sorted list of [time s (relative to y[0]), strength 0-1]; times use the drum convention
+       (frame time + n_fft / 2 / sr + 10 ms).
+     One pass shared with the drum detector (same STFT and HPSS), so it costs about as much as RingDrums.detect:
+       drums  exactly RingDrums.detect's hits;
+       kick / snare / hat  the hits that are a real attack in that drum's band (a hit can be both kick and hat);
+       bass   changes of the harmonic 30-500 Hz spectrum (a new note changes its shape; a held or re-pumped note
+              does not), timed on the steepest rise of the harmonic 30-250 Hz level;
+       vocals onsets of the harmonic 1-4 kHz part (formants and presence of a voice) whose level jumps;
+       other  onsets of the harmonic 250-4000 Hz part whose 250-1000 Hz level jumps (chords, synth notes),
+              not already a vocal onset.
+     There is no source separation: vocals and other are guesses from where in the spectrum an onset rises.
+     Tuned on "Clarity" against Demucs-stem events (engine/stems.py); params may be changed before a call. */
+  var P = {
+    hmargin: 1,     // harmonic soft mask h^2 / (h^2 + (hmargin p)^2) (h, p: the HPSS medians)
+    gain: 30,       // harmonic flux on log1p(gain H), as the drum flux
+    lag: 2,         // frames between the compared harmonic spectra (2 x 5.8 ms)
+    kick: { rise: 20 },          // dB jump of the percussive 30-150 Hz level at the hit
+    snare: { flux: 1 },          // the hit's 150-4000 Hz drum flux, in units of its 99th percentile
+    hat: { rise: 12 },           // dB jump of the percussive >= 7 kHz level, and at least the jump of the other two
+    bass: { change: 0.1, gap: 0.08, floorDb: -20, shift: -0.01 },   // 1 - cosine between the 30-500 Hz spectra 70 ms before / after
+    vocals: { delta: 0.2, gap: 0.09, rise: 2, floorDb: -30, shift: -0.02 },
+    other: { delta: 0.2, gap: 0.06, rise: 1, floorDb: -30, apart: 0.01, shift: 0 }
+  };
+  var LAGMAX = 8;
+  var SIDE = 2, SPAN = 12;      // bass: spectra averaged over frames [i + SIDE, i + SIDE + SPAN) and the mirror before
+  var LOW_HZ = 500, BASS_HZ = 250, VOX_HZ = 1000, TOP_HZ = 4000;
+
+  function peakPickP(x, preMax, postMax, preAvg, postAvg, delta, wait) {   // librosa.util.peak_pick
+    var n = x.length, out = [], i, m, s, a, b;
+    if (!n) return out;
+    m = -Infinity; for (i = 0; i < Math.min(postMax, n); i++) if (x[i] > m) m = x[i];
+    s = 0; for (i = 0; i < Math.min(postAvg, n); i++) s += x[i];
+    var p0 = x[0] >= m && x[0] >= s / Math.min(postAvg, n) + delta;
+    if (p0) out.push(0);
+    var k = p0 ? wait + 1 : 1;
+    while (k < n) {
+      a = Math.max(0, k - preMax); b = Math.min(k + postMax, n);
+      m = -Infinity; for (i = a; i < b; i++) if (x[i] > m) m = x[i];
+      if (x[k] !== m) { k++; continue; }
+      a = Math.max(0, k - preAvg); b = Math.min(k + postAvg, n);
+      s = 0; for (i = a; i < b; i++) s += x[i];
+      if (!(x[k] >= s / (b - a) + delta)) { k++; continue; }
+      out.push(k);
+      k += wait + 1;
+    }
+    return out;
+  }
+
+  function dbOf(e) {
+    var o = new Float64Array(e.length);
+    for (var i = 0; i < e.length; i++) o[i] = 10 * Math.log10(e[i] + 1e-10);
+    return o;
+  }
+  // level after an onset at frame ix (max of frames ix-1 .. ix+6, -6..+35 ms) and its jump over the mean of
+  // frames ix-11 .. ix-2 (-64..-12 ms)
+  function after(db, ix) {
+    var m = -Infinity;
+    for (var i = Math.max(0, ix - 1); i <= Math.min(db.length - 1, ix + 6); i++) if (db[i] > m) m = db[i];
+    return m;
+  }
+  function rise(db, ix) {
+    var s = 0, n = 0;
+    for (var i = Math.max(0, ix - 11); i <= ix - 2; i++) { s += db[i]; n++; }
+    return n ? after(db, ix) - s / n : 0;
+  }
+  function frac(x, ix) {         // parabolic peak offset, as the drums
+    if (ix <= 0 || ix >= x.length - 1) return 0;
+    var A = x[ix - 1], B = x[ix], C = x[ix + 1], den = A - 2 * B + C;
+    return den !== 0 ? Math.max(-0.5, Math.min(0.5, 0.5 * (A - C) / den)) : 0;
+  }
+  function norm99(x) {
+    var q = percentile(x, 99) + 1e-9, o = new Float64Array(x.length);
+    for (var i = 0; i < x.length; i++) o[i] = x[i] / q;
+    return o;
+  }
+  function r3(v) { return Math.round(Math.min(1, Math.max(0, v)) * 1e3) / 1e3; }
+  function r4(v) { return Math.round(v * 1e4) / 1e4; }
+
+  async function detectEvents(y, sr, onProgress) {
+    sr = sr || 22050;
+    var nFrames = 1 + Math.floor(y.length / HOP), k, i, t, c;
+    var k0 = Math.ceil(30 * N_FFT / sr), k1 = Math.ceil(TOP_HZ * N_FFT / sr);   // harmonic bins = drum bands 0-1
+    var kb = Math.ceil(BASS_HZ * N_FFT / sr), kv = Math.ceil(VOX_HZ * N_FFT / sr);
+    var nh = k1 - k0, nl = Math.ceil(LOW_HZ * N_FFT / sr) - k0;
+    var lag = Math.max(1, Math.min(LAGMAX - 1, P.lag | 0)), gain = P.gain;
+    var fB = new Float64Array(nFrames), fM = new Float64Array(nFrames), fV = new Float64Array(nFrames);   // flux
+    var eB = new Float64Array(nFrames), eM = new Float64Array(nFrames), eV = new Float64Array(nFrames);   // energy
+    var low = new Float32Array(nFrames * nl);      // sqrt(H) below 500 Hz, for the bass spectrum change
+    var ring = new Float64Array(LAGMAX * nh);      // log1p(gain H) of the last LAGMAX frames
+
+    function frames(Hc, nOut, c0) {                // per-frame features of one chunk of H
+      for (var t = 0; t < nOut; t++) {
+        var tf = c0 + t, ro = t * nh, rc = (tf % LAGMAX) * nh, rl = ((tf - lag + LAGMAX) % LAGMAX) * nh;
+        var sb = 0, sm = 0, sv = 0, b2 = 0, m2 = 0, v2 = 0, j, lo = tf * nl;
+        for (j = 0; j < nh; j++) {
+          var h = Hc[ro + j], L = Math.log1p(gain * h), k = j + k0;
+          var d = tf >= lag ? L - ring[rl + j] : 0;
+          ring[rc + j] = L;
+          if (j < nl) low[lo + j] = Math.sqrt(h);
+          if (k < kb) { if (d > 0) sb += d; b2 += h * h; }
+          else {
+            if (d > 0) sm += d;
+            m2 += h * h;
+            if (k >= kv) { v2 += h * h; if (d > 0) sv += d; }
+          }
+        }
+        fB[tf] = sb; fM[tf] = sm; fV[tf] = sv; eB[tf] = b2; eM[tf] = m2; eV[tf] = v2;
+      }
+    }
+
+    var pbOf = new Int8Array(NB), pe = [new Float64Array(nFrames), new Float64Array(nFrames), new Float64Array(nFrames)];
+    for (k = 0; k < NB; k++) {                     // percussive level bands: kick body, snare crack, hat
+      var fk = k * sr / N_FFT;
+      pbOf[k] = (fk >= 30 && fk < 150) ? 0 : (fk >= 1000 && fk < 4000) ? 1 : (fk >= 7000) ? 2 : -1;
+    }
+    var harm = { k0: k0, k1: k1, nh: nh, hmargin: P.hmargin, Hc: new Float32Array(CHUNK * nh), frames: frames,
+                 pbOf: pbOf, pe: pe };
+    var a = await analyse(y, sr, onProgress ? function (fr) { onProgress(0.97 * fr); } : null, harm);
+    var hits = pickDrums(a.env, a.nFrames, sr), env = a.env;      // env: normalised by pickDrums
+    var late = N_FFT / (2 * sr) + DRUM_CAL, fps = sr / HOP;
+    var res = { kick: [], snare: [], hat: [], drums: [], bass: [], vocals: [], other: [] };
+
+    // drums
+    var pdb = [dbOf(pe[0]), dbOf(pe[1]), dbOf(pe[2])];
+    for (i = 0; i < hits.length; i++) {
+      var hit = [hits[i][0], hits[i][1]], ix = Math.max(0, Math.min(nFrames - 1, Math.round((hits[i][0] - late) * fps)));
+      res.drums.push(hit);
+      var rk = rise(pdb[0], ix), rs = rise(pdb[1], ix), rh = rise(pdb[2], ix);
+      if (rk >= P.kick.rise) res.kick.push(hit);
+      var es = 0;
+      for (t = Math.max(0, ix - 1); t <= Math.min(nFrames - 1, ix + 1); t++) if (env[1][t] > es) es = env[1][t];
+      if (es >= P.snare.flux) res.snare.push(hit);
+      if (rh >= P.hat.rise && rh >= rk && rh >= rs) res.hat.push(hit);
+    }
+    await new Promise(function (r) { setTimeout(r); });
+
+    // bass: 1 - cosine of the mean 30-500 Hz spectra just after and just before each frame
+    var bq = P.bass, csum = new Float64Array((nFrames + 1) * nl), sc = new Float64Array(nFrames);
+    for (t = 0; t < nFrames; t++) for (k = 0; k < nl; k++) csum[(t + 1) * nl + k] = csum[t * nl + k] + low[t * nl + k];
+    for (t = 0; t < nFrames; t++) {
+      var a0 = Math.min(nFrames, t + SIDE), a1 = Math.min(nFrames, t + SIDE + SPAN);
+      var b0 = Math.max(0, t - SIDE - SPAN), b1 = Math.max(0, t - SIDE);
+      if (a1 <= a0 || b1 <= b0) continue;
+      var num = 0, na = 0, nb = 0;
+      for (k = 0; k < nl; k++) {
+        var u = csum[a1 * nl + k] - csum[a0 * nl + k], v = csum[b1 * nl + k] - csum[b0 * nl + k];
+        num += u * v; na += u * u; nb += v * v;
+      }
+      sc[t] = 1 - num / (Math.sqrt(na * nb) + 1e-12);
+    }
+    var dbB = dbOf(eB), loudB = percentile(dbB, 95), xB = norm99(fB), scq = percentile(sc, 99) + 1e-9;
+    var pk = peakPickP(sc, 6, 6, 24, 24, 0, Math.max(1, Math.round(bq.gap * fps)));
+    for (i = 0; i < pk.length; i++) {
+      c = pk[i];
+      if (sc[c] < bq.change || after(dbB, c) - loudB < bq.floorDb) continue;
+      var j = c, m = -Infinity;                    // time: the steepest low-level rise from 35 ms before to 17 after
+      for (t = Math.max(0, c - 6); t <= Math.min(nFrames - 1, c + 3); t++) if (xB[t] > m) { m = xB[t]; j = t; }
+      res.bass.push([r4((j + frac(xB, j)) / fps + late + bq.shift), r3(sc[c] / scq)]);
+    }
+
+    // vocals: 1-4 kHz harmonic onsets whose 1-4 kHz level jumps; other: 250-4000 Hz onsets whose 250-1000 Hz
+    // level jumps, apart from the vocal onsets
+    var dbM = dbOf(eM), loudM = percentile(dbM, 95), dbV = dbOf(eV), eL = new Float64Array(nFrames);
+    for (t = 0; t < nFrames; t++) eL[t] = Math.max(0, eM[t] - eV[t]);
+    var dbL = dbOf(eL), vq = P.vocals, oq = P.other, xV = norm99(fV), xM = norm99(fM);
+    pk = peakPickP(xV, 6, 6, 24, 24, vq.delta, Math.max(1, Math.round(vq.gap * fps)));
+    for (i = 0; i < pk.length; i++) {
+      c = pk[i];
+      if (after(dbM, c) - loudM < vq.floorDb || rise(dbV, c) < vq.rise) continue;
+      res.vocals.push([r4((c + frac(xV, c)) / fps + late + vq.shift), r3(xV[c])]);
+    }
+    pk = peakPickP(xM, 6, 6, 24, 24, oq.delta, Math.max(1, Math.round(oq.gap * fps)));
+    var vi = 0;
+    for (i = 0; i < pk.length; i++) {
+      c = pk[i];
+      if (after(dbM, c) - loudM < oq.floorDb || rise(dbL, c) < oq.rise) continue;
+      var tt = r4((c + frac(xM, c)) / fps + late + oq.shift);
+      while (vi < res.vocals.length && res.vocals[vi][0] < tt - oq.apart) vi++;
+      if (vi < res.vocals.length && Math.abs(res.vocals[vi][0] - tt) <= oq.apart) continue;
+      res.other.push([tt, r3(xM[c])]);
+    }
+    for (var key in res) res[key].sort(function (p, q) { return p[0] - q[0]; });
+    if (onProgress) { try { onProgress(1); } catch (e3) { /* ignore */ } }
+    return res;
+  }
+
+  root.RingEvents = { detect: detectEvents, params: P };
 })(typeof self !== 'undefined' ? self : this);

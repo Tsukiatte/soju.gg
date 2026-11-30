@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=e12249e6">
+<link rel="stylesheet" href="style.css?v=84566e2b">
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
@@ -173,9 +173,22 @@
               </div>
             </div>
             <div class="ctl">
-              <span class="ctl-k">Ring flashes</span>
-              <div class="seg" id="segFlash" role="group" aria-label="How often the rings flash">
-                <button class="btn small" data-every="bass" type="button" data-tip="Flash with the song's bass, as measured">Bass</button>
+              <span class="ctl-k">Ring flashes on</span>
+              <div class="seg seg-wrap" id="segFlashLatch" role="group" aria-label="What the rings flash on">
+                <button class="btn small" data-latch="grid" type="button" data-tip="Flash on the beat grid (choose how often below)">Beat</button>
+                <button class="btn small" data-latch="bass_level" type="button" data-tip="Flash with the loudness of the low end">Bass level</button>
+                <button class="btn small" data-latch="kick" type="button" data-tip="Every kick drum">Kick</button>
+                <button class="btn small" data-latch="snare" type="button" data-tip="Every snare or clap">Snare</button>
+                <button class="btn small" data-latch="hat" type="button" data-tip="Every hi-hat">Hats</button>
+                <button class="btn small" data-latch="drums" type="button" data-tip="Every drum hit">Drums</button>
+                <button class="btn small" data-latch="bass" type="button" data-tip="Every new bass note">Bass notes</button>
+                <button class="btn small" data-latch="vocals" type="button" data-tip="Every sung syllable">Vocals</button>
+                <button class="btn small" data-latch="other" type="button" data-tip="Every note of the other instruments (melody, synths)">Melody</button>
+              </div>
+            </div>
+            <div class="ctl" id="flashEveryRow">
+              <span class="ctl-k">How often</span>
+              <div class="seg" id="segFlash" role="group" aria-label="How often the rings flash on the beat grid">
                 <button class="btn small" data-every="0.5" type="button" data-tip="Twice a beat">½</button>
                 <button class="btn small" data-every="1" type="button" data-tip="Every beat">1</button>
                 <button class="btn small" data-every="2" type="button" data-tip="Every 2 beats">2</button>
@@ -302,9 +315,22 @@
             <summary>Flashes in this zone</summary>
             <div class="group-body">
               <div class="prop">
+                <div class="prop-top"><span>Flash on</span><output id="outZoneLatch"></output></div>
+                <div class="seg seg-wrap" id="segZoneLatch" role="group" aria-label="What the rings flash on in this zone">
+                  <button class="btn small" data-latch="grid" type="button" data-tip="Flash on the beat grid (choose how often below)">Beat</button>
+                  <button class="btn small" data-latch="bass_level" type="button" data-tip="Flash with the loudness of the low end">Bass level</button>
+                  <button class="btn small" data-latch="kick" type="button" data-tip="Every kick drum">Kick</button>
+                  <button class="btn small" data-latch="snare" type="button" data-tip="Every snare or clap">Snare</button>
+                  <button class="btn small" data-latch="hat" type="button" data-tip="Every hi-hat">Hats</button>
+                  <button class="btn small" data-latch="drums" type="button" data-tip="Every drum hit">Drums</button>
+                  <button class="btn small" data-latch="bass" type="button" data-tip="Every new bass note">Bass notes</button>
+                  <button class="btn small" data-latch="vocals" type="button" data-tip="Every sung syllable">Vocals</button>
+                  <button class="btn small" data-latch="other" type="button" data-tip="Every note of the other instruments (melody, synths)">Melody</button>
+                </div>
+              </div>
+              <div class="prop" id="zoneEveryRow">
                 <div class="prop-top"><span>How often</span><output id="outZoneFlash"></output></div>
-                <div class="seg" id="segZoneFlash" role="group" aria-label="How often the rings flash in this zone">
-                  <button class="btn small" data-every="bass" type="button" data-tip="Follow the song's bass">Bass</button>
+                <div class="seg" id="segZoneFlash" role="group" aria-label="How often the rings flash on the beat grid">
                   <button class="btn small" data-every="0.5" type="button" data-tip="Twice a beat">½</button>
                   <button class="btn small" data-every="1" type="button" data-tip="Every beat">1</button>
                   <button class="btn small" data-every="2" type="button" data-tip="Every 2 beats">2</button>
@@ -316,6 +342,11 @@
               <div class="prop">
                 <div class="prop-top"><label for="zoneStrength">Strength</label><output id="outZoneStrength" for="zoneStrength"></output></div>
                 <input id="zoneStrength" type="range" min="0" max="2" step="0.05" value="1">
+              </div>
+              <div class="prop">
+                <div class="prop-top"><label for="zoneOffset">Offset</label><output id="outZoneOffset" for="zoneOffset"></output></div>
+                <input id="zoneOffset" type="range" min="-200" max="200" step="5" value="0">
+                <p class="prop-hint">Moves this zone's flashes earlier (−) or later (+), on top of the reel's flash delay.</p>
               </div>
             </div>
           </details>
@@ -527,9 +558,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tip" id="uiTip" role="tooltip" hidden></div>
-<script>window.RINGS_VER = "e12249e6";</script>
-<script src="drums.js?v=e12249e6"></script>
-<script src="editor-ui.js?v=e12249e6"></script>
-<script src="app.js?v=e12249e6"></script>
+<script>window.RINGS_VER = "84566e2b";</script>
+<script src="drums.js?v=84566e2b"></script>
+<script src="editor-ui.js?v=84566e2b"></script>
+<script src="app.js?v=84566e2b"></script>
 </body>
 </html>
