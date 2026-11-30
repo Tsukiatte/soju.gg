@@ -456,9 +456,9 @@
      reset (that part is the song's own lead-in, the bars just before the reel's start) and carrying on past the reset.
      The two may overlap (early > outEnd) or leave a gap (early < outEnd). Same as engine/bed.py. */
   const FADE_DEF = { loopOut: 600, loopOutEnd: 300, loopIn: 1500, loopEarly: 300 };
-  const FADE_MAX = { loopOut: 3000, loopOutEnd: 2000, loopIn: 3000, loopEarly: 2000 };
+  const FADE_MAX = { loopOut: 8000, loopOutEnd: 6000, loopIn: 8000, loopEarly: 6000 };
   const fadeMs = (k) => (S.feel[k] == null ? FADE_DEF[k] : S.feel[k]);
-  const leadRoom = () => (R && R.finish_f != null ? Math.min(Math.max(0, S.start), R.duration - R.finish_f / FPS) : Math.max(0, S.start));
+  const leadRoom = () => Math.min(Math.max(0, S.start), R ? R.duration / 2 : 1e9);
   function fadeSpec() {
     const out = fadeMs('loopOut') / 1000, outEnd = fadeMs('loopOutEnd') / 1000, fin = fadeMs('loopIn') / 1000;
     const early = Math.min(fadeMs('loopEarly') / 1000, leadRoom());
@@ -481,7 +481,8 @@
   function fadeView() {
     if (fadeDrag) return fadeDrag.view;
     const f = fadeSpec();
-    return { a: -Math.max(1, f.out + f.outEnd, f.early) - 0.6, b: Math.max(1, f.fin - f.early) + 0.6 };
+    const l = Math.max(1, f.out + f.outEnd, f.early), r = Math.max(1, f.fin - f.early);
+    return { a: -l * 1.25 - 0.5, b: r * 1.25 + 0.5 };
   }
   function drawFade() {
     const cv = $('fadeViz');
@@ -494,9 +495,10 @@
     const X = (x) => ((x - v.a) / (v.b - v.a)) * W, Y = (gn) => bot - gn * (bot - top), Xi = (px) => v.a + (px / W) * (v.b - v.a);
     // seconds grid
     g.font = '10px ' + col('--mono'); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    for (let s0 = Math.ceil(v.a); s0 <= Math.floor(v.b); s0++) {
+    const pxPerS = W / (v.b - v.a), step = [0.5, 1, 2, 5, 10].find((k) => k * pxPerS >= 44) || 10;
+    for (let s0 = Math.ceil(v.a / step) * step; s0 <= v.b; s0 += step) {
       g.fillStyle = col('--line'); g.fillRect(Math.round(X(s0)), top, 1, bot - top);
-      g.fillStyle = col('--faint'); g.fillText(s0 === 0 ? '0' : (s0 > 0 ? '+' : '') + s0 + ' s', X(s0), H - 6);
+      g.fillStyle = col('--faint'); g.fillText(Math.abs(s0) < 1e-6 ? '0' : (s0 > 0 ? '+' : '') + +s0.toFixed(1) + ' s', X(s0), H - 6);
     }
     // overlap band (both audible at once)
     const ovA = -f.early, ovB = -f.outEnd;
@@ -527,7 +529,7 @@
     }
     // the loop point
     g.fillStyle = col('--ink'); g.fillRect(Math.round(X(0)) - 1, top - 4, 2, bot - top + 4);
-    g.textAlign = 'left'; g.fillStyle = col('--muted'); g.fillText('loop point', X(0) + 5, top + 8);
+    g.textAlign = 'right'; g.fillStyle = col('--muted'); g.fillText('loop point', X(0) - 5, top + 8);
     // gain curves
     const curve = (fn, x0, x1, color) => {
       g.strokeStyle = color; g.lineWidth = 2; g.beginPath();

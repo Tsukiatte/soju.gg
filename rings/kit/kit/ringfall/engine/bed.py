@@ -154,21 +154,19 @@ def build(path, reel, ep):
         sg = sg[:mix.n].copy()
         loop = getattr(reel, 'loop', None)
         if loop:
-            i0 = int(round(finish * SR))
-            n_tail = len(sg) - i0
-            lead = n_tail / float(SR)
-            inc = np.zeros((n_tail, 2))
-            if st - lead >= 0:
-                raw_in = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', '%.6f' % (st - lead), '-t', '%.6f' % (lead + 0.1),
-                                         '-i', song_file, '-f', 's16le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout
-                got = np.frombuffer(raw_in, np.int16).astype(np.float64).reshape(-1, 2) / 32768
-                inc[:min(n_tail, len(got))] = got[:n_tail]
             lp = loop if isinstance(loop, dict) else {}
             out = float(lp.get('fade_out_ms', 600)) / 1000.0
             out_end = float(lp.get('fade_out_end_ms', 300)) / 1000.0
             fin = float(lp.get('fade_in_ms', 1500)) / 1000.0
-            early = min(float(lp.get('fade_in_early_ms', 300)) / 1000.0, lead, st)
             Dn = len(sg) / float(SR)
+            early = max(0.0, min(float(lp.get('fade_in_early_ms', 300)) / 1000.0, st, Dn / 2))
+            n_lead = int(round(early * SR))
+            inc = np.zeros((n_lead, 2))
+            if n_lead:
+                raw_in = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', '%.6f' % (st - early), '-t', '%.6f' % (early + 0.1),
+                                         '-i', song_file, '-f', 's16le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout
+                got = np.frombuffer(raw_in, np.int16).astype(np.float64).reshape(-1, 2) / 32768
+                inc[:min(n_lead, len(got))] = got[:n_lead]
             t = np.arange(len(sg)) / float(SR)
             def start_g(x):
                 if fin <= 0.01:
@@ -177,9 +175,9 @@ def build(path, reel, ep):
             xe = t - Dn
             ending_g = np.where(xe >= -out_end, 0.0, np.where((out > 0.01) & (xe > -out_end - out), (np.clip((-out_end - xe) / max(out, 1e-6), 0, 1)) ** 2, 1.0))
             g = np.minimum(start_g(t), ending_g)
-            g_lead = start_g(t[i0:] - Dn)
             sg = sg * g[:, None]
-            sg[i0:] += inc * g_lead[:, None]
+            if n_lead:
+                sg[len(sg) - n_lead:] += inc * start_g(t[len(sg) - n_lead:] - Dn)[:, None]
         else:
             fin = int(0.03 * SR)
             sg[:fin] *= np.linspace(0, 1, fin)[:, None]
