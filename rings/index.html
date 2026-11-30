@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0e8ced3f">
+<link rel="stylesheet" href="style.css?v=173d6aab">
 </head>
 <body>
 <div class="halo" aria-hidden="true"></div>
@@ -106,6 +106,13 @@
         </div>
       </div>
       <div class="row">
+        <span class="lab">Bounce on</span>
+        <div class="seg" id="segSync" role="group" aria-label="What the wall bounces follow">
+          <button class="btn small" data-sync="grid" type="button">The beat grid</button>
+          <button class="btn small" data-sync="drums" type="button">The drums</button>
+        </div>
+      </div>
+      <div class="row">
         <span class="lab">Ending</span>
         <div class="seg" id="segLoop" role="group" aria-label="Ending">
           <button class="btn small" data-loop="1" type="button">Loop to the start</button>
@@ -155,7 +162,7 @@
     <div class="legend">
       <span><i class="k k-bar"></i>bar line</span><span><i class="k k-beat"></i>beat</span>
       <span><i class="k k-sec"></i>ball out, rings breaking</span><span><i class="k k-fin"></i>final run</span>
-      <span><i class="k k-hit"></i>wall bounce (from the preview)</span><span><i class="k k-loop"></i>loop back to the start</span>
+      <span><i class="k k-hit"></i>wall bounce (from the preview)</span><span><i class="k k-drum"></i>drum hit (kick, snare, hat)</span><span><i class="k k-loop"></i>loop back to the start</span>
     </div>
   </section>
 
@@ -178,7 +185,8 @@
 
 <footer class="foot">The preview runs the real ringfall engine in your browser. Your song never leaves this computer.</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script>window.RINGS_VER = "0e8ced3f";</script>
-<script src="app.js?v=0e8ced3f"></script>
+<script>window.RINGS_VER = "173d6aab";</script>
+<script src="drums.js?v=173d6aab"></script>
+<script src="app.js?v=173d6aab"></script>
 </body>
 </html>

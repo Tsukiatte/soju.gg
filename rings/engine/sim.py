@@ -32,6 +32,9 @@ class Params:
         self.look = 4
         self.catch_spread = 0.15
         self.catch_fast = 1.6
+        self.sync = 'grid'
+        self.drum_v = (0.78, 1.25)
+        self.drum_kind_w = (1.0, 0.9, 0.5)
         self.orbit = 52.0
         self.first_window = (1.85, 2.9)
         self.hook_beats = 3
@@ -243,6 +246,74 @@ def simulate(p, song):
     def pace(b_):
         pass
         return 0.35 * abs(math.cos(b_) / math.cos(beta_nom) - 1)
+    hits = np.array(song.get('drums') or [], np.float64).reshape(-1, 3)
+    use_drums = p.sync == 'drums' and len(hits) > 0
+    L_lo, L_hi = 2 * rw * math.cos(p.beta_max), 2 * rw * math.cos(p.beta_min)
+    v_lo, v_hi = p.speed * p.drum_v[0], p.speed * p.drum_v[1]
+    d_lo, d_hi = L_lo / v_hi, L_hi / v_lo
+    def drum_leg(P, mir, ts, ring, until):
+        pass
+        i0, i1 = np.searchsorted(hits[:, 0], [ts + d_lo, min(ts + d_hi, until)])
+        if i1 <= i0:
+            return None
+        c = hits[i0:i1]
+        w = np.array(p.drum_kind_w)[c[:, 2].astype(int)]
+        score = c[:, 1] * w - 0.35 * np.abs(np.log((c[:, 0] - ts) / e_len))
+        sg = 1.0 if mir >= 0 else -1.0
+        for j in np.argsort(-score)[:6]:
+            th = float(c[j, 0])
+            dur = th - ts
+            lo_, hi_ = max(L_lo, dur * v_lo), min(L_hi, dur * v_hi)
+            if lo_ > hi_:
+                continue
+            mag = math.acos(min(hi_, max(lo_, p.speed * dur)) / (2 * rw))
+            for b in (sg * mag, -sg * mag):
+                Q, _s, _n = leg(P, b)
+                if ring >= N or not contains(ring, math.atan2(Q[1], Q[0]), th, -0.16):
+                    return b, th
+        return None
+    def solve_drums(P, mir, ts, T, ring, dev):
+        pass
+        tgt = phi_at(T) + L['run_centre'][L['run_of'][ring]]
+        room = max(0.0, p.core - 0.035 - 0.008)
+        pts = [np.array([rw * math.cos(tgt + a * room), rw * math.sin(tgt + a * room)]) for a in (0.0, -0.45, 0.45, -0.8, 0.8)]
+        kw = np.array(p.drum_kind_w)
+        best = [None, 1e9]
+        def times_for(t_, Ls):
+            i0, i1 = np.searchsorted(hits[:, 0], [t_ + Ls / v_hi, min(t_ + Ls / v_lo, T - d_lo)])
+            if i1 <= i0:
+                return []
+            c = hits[i0:i1]
+            sc = c[:, 1] * kw[c[:, 2].astype(int)] - 0.35 * np.abs(np.log((c[:, 0] - t_) * p.speed / Ls))
+            return [float(c[j, 0]) for j in np.argsort(-sc)[:2]]
+        def walk(P_, mir_, t_, legs, cost, depth):
+            if cost >= best[1]:
+                return
+            D = T - t_
+            for Qa in pts:
+                v = Qa - P_
+                ln = math.hypot(v[0], v[1])
+                if ln < 60 or not v_lo * D <= ln <= v_hi * D:
+                    continue
+                bl = beta_of(P_, v / ln)
+                if not p.exit_min <= abs(bl) <= p.exit_max or abs(bl - mir_) > dev:
+                    continue
+                c = cost + abs(bl - mir_) + 0.35 * abs(math.log(ln / (p.speed * D))) + rng.uniform(0, 0.01)
+                if c < best[1]:
+                    best[0], best[1] = legs + [(bl, T)], c
+            if depth >= p.look:
+                return
+            for bn in sorted(BETAS, key=lambda b_: abs(b_ - mir_)):
+                dv = abs(bn - mir_)
+                if dv > dev or cost + dv >= best[1]:
+                    break
+                Q, Ls, nxt = leg(P_, bn)
+                for t2 in times_for(t_, Ls):
+                    if contains(ring, math.atan2(Q[1], Q[0]), t2, -0.14):
+                        continue
+                    walk(Q, nxt, t2, legs + [(bn, t2)], cost + dv + 0.35 * abs(math.log(Ls / (p.speed * (t2 - t_)))), depth + 1)
+        walk(P, mir, ts, [], 0.0, 0)
+        return best[0]
     def next_grid(t, least=0.7):
         pass
         return g0 + math.ceil((t + least * e_len - g0) / e_len - 1e-9) * e_len
@@ -359,6 +430,17 @@ def simulate(p, song):
         nonlocal queue
         tg = next_grid(ts)
         beta = queue.pop(0) if queue else None
+        if isinstance(beta, tuple):
+            return beta[0], 2 * rw * math.cos(beta[0]) / max(1e-3, beta[1] - ts)
+        if beta is None and ring < N and use_drums:
+            on_start = n_run < len(L['times']) and ring == L['run_start'][n_run]
+            if on_start and 0 < L['times'][n_run] - ts <= 1.25 * p.look * e_len:
+                for dev in (0.6, 1.0, 1.5):
+                    plan_d = solve_drums(P, mir, ts, L['times'][n_run], ring, dev)
+                    if plan_d:
+                        queue = list(plan_d[1:])
+                        b0, t0 = plan_d[0]
+                        return b0, 2 * rw * math.cos(b0) / (t0 - ts)
         if beta is None and ring < N:
             def moves(dev):
                 out_ = []
@@ -381,6 +463,12 @@ def simulate(p, song):
             sol = escape_plan(moves, direct, tg, ring)
             if sol is not None:
                 beta, queue = sol[0], list(sol[1])
+        if beta is None and use_drums:
+            on_start = n_run < len(L['times']) and ring == L['run_start'][n_run]
+            until = L['times'][n_run] - (p.look + 0.5) * e_len if on_start else ts + 1e9
+            dl = drum_leg(P, mir, ts, ring, until)
+            if dl is not None:
+                return dl[0], 2 * rw * math.cos(dl[0]) / (dl[1] - ts)
         if beta is None:
             sg = 1.0 if mir >= 0 else -1.0
             mag = min(p.beta_max, max(p.beta_min, abs(mir) + 0.4 * (beta_nom - abs(mir)) + rng.normal(0, 0.07)))
@@ -417,7 +505,14 @@ def simulate(p, song):
             return aim
         queue = []
         d = None
-        if ring < N:
+        if use_drums:
+            lo_t = t0 + far / (p.catch_fast * p.speed)
+            i0, i1 = np.searchsorted(hits[:, 0], [lo_t, lo_t + 1.5 * e_len])
+            if i1 > i0:
+                c = hits[i0:i1]
+                j = int(np.argmax(c[:, 1] * np.array(p.drum_kind_w)[c[:, 2].astype(int)] - 0.5 * (c[:, 0] - lo_t) / e_len))
+                tg = float(c[j, 0])
+        if ring < N and not use_drums:
             sol = escape_plan(moves, direct, tg, ring)
             if sol is not None:
                 d, queue = sol[0], list(sol[1])
@@ -587,6 +682,10 @@ def summary(p, s):
     gb = (s['bounce_t'] - beats[0]) / s['grid_step']
     off = np.abs(gb - np.round(gb)) * s['grid_step'] * 1000
     out['bounces_off_grid_ms'] = [round(float(np.median(off)), 1), round(float(off.max()), 1), int((off > 10).sum())] if len(off) else None
+    hits = np.array(s['grid'].song.get('drums') or [], np.float64).reshape(-1, 3)
+    if len(hits) and len(s['bounce_t']):
+        near = np.array([np.min(np.abs(hits[:, 0] - b)) for b in s['bounce_t']])
+        out['bounces_on_drums'] = '%d of %d' % (int((near < 0.008).sum()), len(near))
     out['final_run'] = round((s['finish_f'] - esc[-1]) / p.fps, 2) if s['finish_f'] is not None else None
     out['left_at'] = [int(N - k[min(len(k) - 1, t * p.fps)]) for t in (3, 10, 20, 30, 40, 50)]
     out['plan'] = ' '.join('%.1f:%d@%d' % (t, r, rate) for t, (b, r, rate) in zip(s['times'], s['plan']))

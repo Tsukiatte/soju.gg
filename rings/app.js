@@ -24,7 +24,7 @@
     bpm: 128, anchor: 0,        // anchor: the time in the song of one bar line
     start: 0, length: 60,       // the part of the song the reel uses
     sections: [],               // { b: start beat counted from the reel start, n: beats, rate: rings per frame }
-    feel: { gap: 6.4, spin: 26, div: 2, seed: 1 },
+    feel: { gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid' },
     loop: true,                 // after the count reaches 0 the reel runs back into its start
     saved: null,                // { energy, strength } per beat from the file, used while no audio is loaded
   };
@@ -72,12 +72,19 @@
 
   function setChip(state, text) { const c = $('engineChip'); c.dataset.state = state; c.textContent = text; }
 
+  /* Drum hits in song time: from the decoded song, or saved with the project. */
+  const drumsAbs = () => (A && A.drums) || (S.saved && S.saved.drums_abs) || [];
+  function drumsInReel(n) {                                 // relative to the reel's start, inside the reel
+    const t0 = S.start, t1 = S.start + n * T();
+    return drumsAbs().filter((h) => h[0] >= t0 - 0.05 && h[0] <= t1).map((h) => [+(h[0] - t0).toFixed(4), h[1], h[2]]);
+  }
+
   function songDict() {
     const t = T(), n = nBeats() + 24;
     const e = beatEnergy(n);
     const beats = [], bar = [];
     for (let i = 0; i < n; i++) { beats.push(+(i * t).toFixed(5)); bar.push(barOf(i)); }
-    return { bpm: +S.bpm.toFixed(3), beats, bar, energy: e.energy, strength: e.strength,
+    return { bpm: +S.bpm.toFixed(3), beats, bar, energy: e.energy, strength: e.strength, drums: drumsInReel(n),
       source: (S.song ? S.song.name : 'no song') + ', from ' + S.start.toFixed(2) + ' s (ring studio)' };
   }
 
@@ -111,7 +118,7 @@
 
   function engineParams(withPlan) {
     const half = S.feel.gap / 2 * DEG;
-    const p = { seed: S.feel.seed, h_first: half, core: half, bounce_div: S.feel.div, w: S.feel.spin * DEG };
+    const p = { seed: S.feel.seed, h_first: half, core: half, bounce_div: S.feel.div, w: S.feel.spin * DEG, sync: S.feel.sync };
     if (withPlan) p.plan = S.sections.map((s) => [s.b, s.n, s.rate]);
     else p.finish = S.length - TAIL - 0.1;
     return p;
@@ -478,6 +485,9 @@
       const mono = (await off.startRendering()).getChannelData(0);
       showVeil('Finding the beat');
       const an = await analyse(mono);
+      showVeil('Finding the drums');
+      try { an.drums = await self.RingDrums.detect(mono, SR, (fr) => showVeil('Finding the drums ' + Math.round(fr * 100) + '%')); }
+      catch (e) { an.drums = []; toast('Drum detection failed; beat-grid sync still works.'); }
       an.buffer = buffer; an.name = file.name; an.duration = buffer.duration;
       const same = S.song && (S.song.name === file.name || Math.abs(S.song.duration - buffer.duration) < 0.3);
       pause();
@@ -680,6 +690,15 @@
       c.fillStyle = 'rgba(7,6,13,.82)'; roundRect(c, sx, WAVE_Y + 8, mw + 20, 24, 8); c.fill();
       c.fillStyle = 'rgba(255,255,255,.8)'; c.fillText(msg, sx + 10, WAVE_Y + 20);
     }
+    // drum hits: short ticks under the waveform, kick orange, snare yellow, hat cyan
+    const DR = ['#ff7a59', '#ffd166', '#9ef0ff'];
+    for (const h of drumsInReel(nb)) {
+      const x = xOfBeat(h[0] / t);
+      c.globalAlpha = 0.35 + 0.65 * h[1];
+      c.fillStyle = DR[h[2]] || DR[0];
+      c.fillRect(Math.round(x), WAVE_Y + WAVE_H - 4 - 7 * h[2] - 6, 1.5, 6);
+    }
+    c.globalAlpha = 1;
     // beats and bars
     let barNo = 0;
     c.font = '600 10.5px ui-monospace, Consolas, monospace'; c.textBaseline = 'top';
@@ -922,7 +941,10 @@
       if (R.overlaps) add('bad', 'The ball crossed a ring in ' + R.overlaps + ' frames. Press Shuffle or widen the gap.');
       if (R.finish_f == null) add('bad', 'The count never reaches 0. The last section may be blocked; press Shuffle.');
       const og = R.bounces_off_grid_ms;
-      if (og) add(og[2] ? 'warn' : 'ok', og[2] ? og[2] + ' wall bounces are off the beat grid' : 'All <b>' + R.bounces + '</b> wall bounces land on the beat grid');
+      if (S.feel.sync === 'drums') {
+        if (!drumsAbs().length) add('warn', 'Bouncing on the drums, but no drum hits are known yet. Drop the song in step 1.');
+        else if (R.bounces_on_drums) add('ok', '<b>' + R.bounces_on_drums.replace(' of ', '</b> of <b>') + '</b> wall bounces land on a drum hit. The ones before each escape that miss are kept on the beat grid so the escape stays on its beat.');
+      } else if (og) add(og[2] ? 'warn' : 'ok', og[2] ? og[2] + ' wall bounces are off the beat grid' : 'All <b>' + R.bounces + '</b> wall bounces land on the beat grid');
     } else if (sec.length) add('warn', engineReady ? 'Preview is updating' : 'The engine is still loading (about 10 MB, once)');
     $('checks').innerHTML = out.join('');
     const len = reelLength();
@@ -942,7 +964,8 @@
     const bestDiv = [1, 2, 4].sort((a, b) => Math.abs(Math.log(clamp(1800 * T() / a, 340, 508) / (T() / a) / 1800)) - Math.abs(Math.log(clamp(1800 * T() / b, 340, 508) / (T() / b) / 1800)))[0];
     document.querySelectorAll('#segDiv .btn').forEach((b) => b.classList.toggle('on', +b.dataset.div === S.feel.div));
     document.querySelectorAll('#segLoop .btn').forEach((b) => b.classList.toggle('on', (b.dataset.loop === '1') === S.loop));
-    $('feelNote').innerHTML = 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + Math.round(speed / 10) * 10 + ' px/s</b>. The account we studied is about 1,800.' + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
+    document.querySelectorAll('#segSync .btn').forEach((b) => b.classList.toggle('on', b.dataset.sync === S.feel.sync));
+    $('feelNote').innerHTML = (S.feel.sync === 'drums' ? 'Bouncing on the drums: each wall bounce lands on a drum hit when one is in reach, otherwise on the grid below. ' : '') + 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + Math.round(speed / 10) * 10 + ' px/s</b>. The account we studied is about 1,800.' + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
     const d = $('drop');
     d.classList.toggle('has', !!A); d.classList.toggle('want', !A && !!S.song);
     $('dropText').innerHTML = A ? '<b>' + esc(A.name) + '</b>' : S.song ? '<b>Drop "' + esc(S.song.name) + '"</b> to see and hear it' : '<b>Drop a song here</b> or click to choose one';
@@ -972,15 +995,15 @@
   }
   function save() {
     let saved = S.saved;
-    if (A) { const e = beatEnergy(nBeats() + 24); saved = { energy: e.energy, strength: e.strength }; }   // so a reload without the song keeps its loudness
+    if (A) { const e = beatEnergy(nBeats() + 24); saved = { energy: e.energy, strength: e.strength, drums_abs: A.drums || [] }; }   // so a reload without the song keeps its loudness and drums
     try { localStorage.setItem(STORE, JSON.stringify(Object.assign(projectState(), { saved }))); } catch (e) { /* private window */ }
   }
   function applyProject(p, grid) {
     Object.assign(S, { id: p.id || 'ep002', title: p.title || '', artist: p.artist || '', song: p.song || null, bpm: +p.bpm || 128,
       anchor: +p.anchor || 0, start: +p.start || 0, length: +p.length || 60,
       sections: (p.sections || []).map((s) => ({ b: s.b | 0, n: Math.max(1, s.n | 0), rate: clamp(s.rate | 0, 1, 3) })).sort((a, b) => a.b - b.b),
-      feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1 }, p.feel || {}), loop: p.loop !== false });
-    S.saved = grid ? { energy: grid.energy, strength: grid.strength } : (p.saved || null);
+      feel: Object.assign({ gap: 6.4, spin: 26, div: 2, seed: 1, sync: 'grid' }, p.feel || {}), loop: p.loop !== false });
+    S.saved = grid ? { energy: grid.energy, strength: grid.strength, drums_abs: grid.drums_abs || (grid.drums || []).map((h) => [h[0] + (+p.start || 0), h[1], h[2]]) } : (p.saved || null);
     if (A && !(S.song && (S.song.name === A.name || Math.abs(S.song.duration - A.duration) < 0.3))) A = null;
     sel = -1; R = null; pause(); playT = 0;
     syncInputs(); layoutTL(); drawAll(); requestSim(0);
@@ -995,11 +1018,11 @@
     if (S.title && tag(S.title).length > 1) tags.push(tag(S.title.replace(/\(.*?\)/g, '')));
     return {
       id: S.id, title: S.title || S.id,
-      sim: { seed: S.feel.seed, plan: S.sections.map((s) => [s.b, s.n, s.rate]), h_first: half, core: half, bounce_div: S.feel.div, w: S.feel.spin * DEG },
+      sim: { seed: S.feel.seed, plan: S.sections.map((s) => [s.b, s.n, s.rate]), h_first: half, core: half, bounce_div: S.feel.div, w: S.feel.spin * DEG, sync: S.feel.sync },
       music: { pick: { artist: S.artist, title: S.title }, file: 'music/' + S.id + '/' + (S.song ? S.song.name : 'song.mp3'), start: +S.start.toFixed(4),
         duration: +Math.max(S.length, reelLength() + 0.5).toFixed(2), bpm: +S.bpm.toFixed(3), baked: true, backups: [],
         status: 'Timed by hand in the ring studio (soju.gg/rings). Baked into the video: a commercial song without our own licence may be muted by Instagram.',
-        grid: song },
+        grid: Object.assign(song, { drums_abs: drumsAbs() }) },
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n🎵 ' + (S.artist || 'Artist') + ' – ' + (S.title || 'Title') + '\n\nWhich song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
       look: Object.assign({ follow: 0.5, cam_speed: 2.5 }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail() } } : {}),
       studio: projectState(),
@@ -1075,6 +1098,7 @@
   $('inGap').oninput = (e) => { S.feel.gap = +e.target.value; syncInputs(); requestSim(700); };
   $('inSpin').oninput = (e) => { S.feel.spin = +e.target.value; syncInputs(); requestSim(700); };
   document.querySelectorAll('#segDiv .btn').forEach((b) => (b.onclick = () => { S.feel.div = +b.dataset.div; syncInputs(); requestSim(0); }));
+  document.querySelectorAll('#segSync .btn').forEach((b) => (b.onclick = () => { S.feel.sync = b.dataset.sync; syncInputs(); drawTL(); requestSim(0); }));
   document.querySelectorAll('#segLoop .btn').forEach((b) => (b.onclick = () => { S.loop = b.dataset.loop === '1'; syncInputs(); requestSim(0); }));
   $('btnShuffle').onclick = () => { S.feel.seed = S.feel.seed % 999 + 1; syncInputs(); requestSim(0); };
   document.querySelectorAll('#segRate .btn').forEach((b) => (b.onclick = () => { if (S.sections[sel]) { S.sections[sel].rate = +b.dataset.rate; updateSel(); drawTL(); requestSim(); } }));

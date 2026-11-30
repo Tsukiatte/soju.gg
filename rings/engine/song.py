@@ -3,6 +3,7 @@ pass
 import json
 import os
 import numpy as np
+DRUM_CAL = 0.010
 def standin(bpm, duration, kick_bar=4):
     beat = 60.0 / bpm
     n = int(duration / beat) + 2
@@ -69,8 +70,46 @@ def analyse(path, start=0.0, duration=62.0, cache=True):
         with open(cpath, 'w') as fh:
             json.dump(out, fh)
     return out
+def drums(y, sr, hop=128):
+    pass
+    import librosa
+    n_fft = 1024
+    S = np.abs(librosa.stft(y, n_fft=n_fft, hop_length=hop))
+    _, P = librosa.decompose.hpss(S, kernel_size=(31, 31), margin=3.0)
+    f = librosa.fft_frequencies(sr=sr, n_fft=n_fft)
+    L = np.log1p(30.0 * P)
+    flux = np.maximum(0.0, np.diff(L, axis=1, prepend=L[:, :1]))
+    weight = np.array([1.0, 0.9, 0.45])
+    bands = [(f >= 30) & (f < 150), (f >= 150) & (f < 4000), f >= 6000]
+    env = np.stack([flux[b].sum(axis=0) for b in bands])
+    env /= np.percentile(env, 99, axis=1, keepdims=True) + 1e-9
+    total = weight @ env
+    total = total / (np.percentile(total, 99) + 1e-9)
+    pk = librosa.util.peak_pick(total, pre_max=6, post_max=6, pre_avg=24, post_avg=24, delta=0.25, wait=8)
+    late = n_fft / (2.0 * sr) + DRUM_CAL
+    out = []
+    for i in pk:
+        d = 0.0
+        if 0 < i < len(total) - 1:
+            a, b, c = total[i - 1], total[i], total[i + 1]
+            den = a - 2 * b + c
+            d = 0.5 * (a - c) / den if den != 0 else 0.0
+        t = (i + d) * hop / sr + late
+        kind = int(np.argmax(env[:, i] * weight))
+        out.append([round(float(t), 4), round(float(min(1.0, total[i])), 3), kind])
+    return out
 def window(path, start, duration):
     pass
+    cpath = '%s.win_%.3f_%.2f_v%d.json' % (path, start, duration, WINDOW_VERSION)
+    if os.path.exists(cpath) and os.path.getmtime(cpath) >= os.path.getmtime(path):
+        with open(cpath) as fh:
+            return json.load(fh)
+    out = _window(path, start, duration)
+    with open(cpath, 'w') as fh:
+        json.dump(out, fh)
+    return out
+WINDOW_VERSION = 2
+def _window(path, start, duration):
     import librosa
     total = librosa.get_duration(path=path)
     full = analyse(path, 0.0, total)
@@ -88,7 +127,8 @@ def window(path, start, duration):
     lo, hi = np.percentile(db, 5), np.percentile(db, 95)
     energy = np.clip((db - lo) / max(1e-6, hi - lo), 0, 1)
     st = np.array(full['strength'])[idx]
-    return dict(bpm=full['bpm'], beats=[round(float(x), 4) for x in np.maximum(b, 0.0)], bar=[int(x) for x in np.array(full['bar'])[idx]],
+    dr = drums(y[:int((duration + 1.0) * sr)], sr)
+    return dict(drums=dr, bpm=full['bpm'], beats=[round(float(x), 4) for x in np.maximum(b, 0.0)], bar=[int(x) for x in np.array(full['bar'])[idx]],
                 energy=[round(float(x), 3) for x in energy], strength=[round(float(x), 3) for x in st / (st.max() + 1e-9)],
                 loud_db=[round(float(x), 1) for x in db],
                 source='%s, %.2f s to %.2f s' % (os.path.basename(path), start, start + duration))
