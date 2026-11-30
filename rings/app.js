@@ -456,9 +456,9 @@
      reset (that part is the song's own lead-in, the bars just before the reel's start) and carrying on past the reset.
      The two may overlap (early > outEnd) or leave a gap (early < outEnd). Same as engine/bed.py. */
   const FADE_DEF = { loopOut: 600, loopOutEnd: 300, loopIn: 1500, loopEarly: 300 };
-  const FADE_MAX = { loopOut: 8000, loopOutEnd: 6000, loopIn: 8000, loopEarly: 6000 };
+  const FADE_MAX = { loopOut: 15000, loopOutEnd: 15000, loopIn: 15000, loopEarly: 15000 };
   const fadeMs = (k) => (S.feel[k] == null ? FADE_DEF[k] : S.feel[k]);
-  const leadRoom = () => Math.min(Math.max(0, S.start), R ? R.duration / 2 : 1e9);
+  const leadRoom = () => (R ? R.duration / 2 : 1e9);       // the fade-in may start up to half the reel before the loop point
   function fadeSpec() {
     const out = fadeMs('loopOut') / 1000, outEnd = fadeMs('loopOutEnd') / 1000, fin = fadeMs('loopIn') / 1000;
     const early = Math.min(fadeMs('loopEarly') / 1000, leadRoom());
@@ -572,16 +572,7 @@
       return best;
     };
     const q = (sec, k) => Math.round(clamp(sec * 1000, 0, FADE_MAX[k]) / 50) * 50;
-    cv.addEventListener('pointerdown', (e) => {
-      const p = pos(e), h = hit(p);
-      if (!h) return;
-      const f = fadeSpec();
-      fadeDrag = { h, px0: p.px, view: p.v, f0: { outStart: -f.outEnd - f.out, inEnd: f.fin - f.early } };
-      cv.setPointerCapture(e.pointerId); e.preventDefault(); drawFade();
-    });
-    cv.addEventListener('pointermove', (e) => {
-      const p = pos(e);
-      if (!fadeDrag) { const h = hit(p); cv.style.cursor = h ? 'ew-resize' : 'default'; cv.title = h ? h.tip : ''; return; }
+    const apply = (p) => {
       const x = p.x, F = S.feel, f0 = fadeDrag.f0;
       if (fadeDrag.h.pair) {
         if (Math.abs(p.px - fadeDrag.px0) < 3) return;
@@ -592,8 +583,30 @@
       if (fadeDrag.h.id === 2) { F.loopEarly = Math.min(q(-x, 'loopEarly'), Math.floor(leadRoom() * 20) * 50); F.loopIn = q(f0.inEnd + F.loopEarly / 1000, 'loopIn'); }
       if (fadeDrag.h.id === 3) F.loopIn = q(x + Math.min(fadeMs('loopEarly') / 1000, leadRoom()), 'loopIn');
       syncInputs();
+    };
+    const EDGE = 16;
+    const grow = () => {                          // a dot held at an edge: widen the view on that side and move the dot with it
+      if (!fadeDrag || !fadeDrag.last) return;
+      const v = fadeDrag.view, span = v.b - v.a, px = fadeDrag.last.clientX - cv.getBoundingClientRect().left, W = cv.getBoundingClientRect().width;
+      if (px < EDGE && v.a > -32) v.a -= span * 0.05;
+      else if (px > W - EDGE && v.b < 16) v.b += span * 0.05;
+      else return;
+      apply(pos(fadeDrag.last));
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      const p = pos(e), h = hit(p);
+      if (!h) return;
+      const f = fadeSpec();
+      fadeDrag = { h, px0: p.px, view: Object.assign({}, p.v), f0: { outStart: -f.outEnd - f.out, inEnd: f.fin - f.early }, last: null, timer: setInterval(grow, 40) };
+      cv.setPointerCapture(e.pointerId); e.preventDefault(); drawFade();
     });
-    const up = () => { if (!fadeDrag) return; fadeDrag = null; save(); recordHistory(); syncInputs(); };
+    cv.addEventListener('pointermove', (e) => {
+      const p = pos(e);
+      if (!fadeDrag) { const h = hit(p); cv.style.cursor = h ? 'ew-resize' : 'default'; cv.title = h ? h.tip : ''; return; }
+      fadeDrag.last = { clientX: e.clientX, clientY: e.clientY };
+      apply(p);
+    });
+    const up = () => { if (!fadeDrag) return; clearInterval(fadeDrag.timer); fadeDrag = null; save(); recordHistory(); syncInputs(); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   })();
 
@@ -620,7 +633,8 @@
       const gLead = c.createGain(); gLead.connect(songGain);
       curve(gLead.gain, lf.lead, from, lf.D);
       const s2 = c.createBufferSource(); s2.buffer = A.buffer; s2.connect(gLead);
-      s2.start(when + (from - fromT), Math.max(0, S.start - (lf.D - from))); s2.stop(when + (lf.D - fromT) + 0.005);
+      const off2 = S.start - (lf.D - from);             // before the song's own start there is nothing: that part is silence
+      s2.start(when + (from - fromT) + Math.max(0, -off2), Math.max(0, off2)); s2.stop(when + (lf.D - fromT) + 0.005);
       nodes.push(s2);
     }
     return nodes;
@@ -1489,8 +1503,7 @@
     $('outLoopOut').textContent = lo === 0 ? 'cut' : secs(lo);
     $('outLoopOutEnd').textContent = loe === 0 ? 'at the reset' : secs(loe) + ' before the reset';
     $('outLoopIn').textContent = li === 0 ? 'none (full at once)' : secs(li);
-    const room = leadRoom() * 1000;
-    $('outLoopEarly').textContent = (le === 0 ? 'at the reset' : secs(Math.min(le, room)) + ' before the reset') + (le > room + 1 ? ' (song has no more lead-in)' : '');
+    $('outLoopEarly').textContent = (le === 0 ? 'at the reset' : secs(le) + ' before the reset') + (le / 1000 > S.start + 0.01 ? ' (silent until the song starts)' : '');
     requestAnimationFrame(drawFade);
     $('loopFadeRow').hidden = !S.loop;
     $('outFlashDelay').textContent = (S.feel.flashDelay || 0) === 0 ? 'none' : ((S.feel.flashDelay > 0 ? '+' : '') + S.feel.flashDelay + ' ms' + (S.feel.flashDelay > 0 ? ' (later)' : ' (earlier)'));

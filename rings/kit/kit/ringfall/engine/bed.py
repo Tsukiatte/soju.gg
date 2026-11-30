@@ -159,14 +159,17 @@ def build(path, reel, ep):
             out_end = float(lp.get('fade_out_end_ms', 300)) / 1000.0
             fin = float(lp.get('fade_in_ms', 1500)) / 1000.0
             Dn = len(sg) / float(SR)
-            early = max(0.0, min(float(lp.get('fade_in_early_ms', 300)) / 1000.0, st, Dn / 2))
+            early = max(0.0, min(float(lp.get('fade_in_early_ms', 300)) / 1000.0, Dn / 2))
             n_lead = int(round(early * SR))
             inc = np.zeros((n_lead, 2))
-            if n_lead:
-                raw_in = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', '%.6f' % (st - early), '-t', '%.6f' % (early + 0.1),
+            have = min(early, st)
+            n_have = int(round(have * SR))
+            if n_have:
+                raw_in = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', '%.6f' % (st - have), '-t', '%.6f' % (have + 0.1),
                                          '-i', song_file, '-f', 's16le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout
                 got = np.frombuffer(raw_in, np.int16).astype(np.float64).reshape(-1, 2) / 32768
-                inc[:min(n_lead, len(got))] = got[:n_lead]
+                k = min(n_have, len(got))
+                inc[n_lead - n_have:n_lead - n_have + k] = got[:k]
             t = np.arange(len(sg)) / float(SR)
             def start_g(x):
                 if fin <= 0.01:
