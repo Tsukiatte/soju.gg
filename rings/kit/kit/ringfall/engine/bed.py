@@ -1,0 +1,201 @@
+# ringfall engine (soju.gg/rings render pack)
+pass
+import os
+import subprocess
+import wave
+import numpy as np
+from scipy.signal import butter, lfilter
+from sfx import SR, hz, midi
+PROG = [(-3, 0, 4, 7), (-7, -3, 0, 4), (0, 4, 7, 11), (-5, -1, 2, 5)]
+ROOT = midi('C4')
+KICK_IN_BAR = 4
+def lp(x, fc, order=2):
+    b, a = butter(order, fc / (SR / 2))
+    return lfilter(b, a, x)
+def hp(x, fc, order=2):
+    b, a = butter(order, fc / (SR / 2), 'high')
+    return lfilter(b, a, x)
+def t_(dur):
+    return np.arange(int(dur * SR)) / SR
+class Mix:
+    def __init__(self, dur):
+        self.n = int(round(dur * SR))
+        self.L = np.zeros(self.n)
+        self.R = np.zeros(self.n)
+    def add(self, sig, t0, gain=1.0, pan=0.0):
+        o = int(round(t0 * SR))
+        if o >= self.n or o + len(sig) <= 0:
+            return
+        if o < 0:
+            sig, o = sig[-o:], 0
+        e = min(self.n, o + len(sig))
+        s = sig[:e - o] * gain
+        self.L[o:e] += s * (1 - max(0, pan))
+        self.R[o:e] += s * (1 + min(0, pan))
+def pad(notes, dur, vol):
+    t = t_(dur)
+    s = sum(np.sin(2 * np.pi * hz(m) * d * t + d * 3) for m in notes for d in (0.996, 1.0, 1.004))
+    env = np.minimum(1, t / 1.2) * np.minimum(1, (dur - t) / 1.4)
+    return lp(s, 1400) * env * vol
+def bell(m, dur=2.4, vol=0.1):
+    t = t_(dur)
+    f = hz(m)
+    s = np.sin(2 * np.pi * f * t) + 0.4 * np.sin(2 * np.pi * f * 2.0 * t) * np.exp(-t * 3) + 0.2 * np.sin(2 * np.pi * f * 3.01 * t) * np.exp(-t * 6)
+    return s * np.exp(-t * 2.2) * np.minimum(1, t / 0.003) * vol
+def kick(vol):
+    t = t_(0.35)
+    f = 48 + 95 * np.exp(-t * 28)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 9) * vol
+def snap(vol, seed):
+    t = t_(0.22)
+    n = np.random.RandomState(seed).uniform(-1, 1, len(t))
+    return hp(lp(n, 6000), 900) * np.exp(-t * 22) * vol
+def hat(vol, seed):
+    t = t_(0.06)
+    n = np.random.RandomState(seed).uniform(-1, 1, len(t))
+    return hp(n, 7000) * np.exp(-t * 70) * vol
+def bass(m, dur, vol):
+    t = t_(dur)
+    s = np.sin(2 * np.pi * hz(m) * t) + 0.25 * np.sin(2 * np.pi * hz(m) * 2 * t)
+    return s * np.minimum(1, t / 0.01) * np.minimum(1, (dur - t) / 0.08) * vol
+def tick(m, vol):
+    t = t_(0.5)
+    f = hz(m)
+    s = np.sin(2 * np.pi * f * t) + 0.5 * np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t * 18)
+    return s * np.exp(-t * 9) * np.minimum(1, t / 0.001) * vol
+def swell(dur, vol, seed=3):
+    t = t_(dur)
+    n = np.random.RandomState(seed).uniform(-1, 1, len(t))
+    s = lp(n, 2500) * (0.25 + 0.75 * (t / dur) ** 1.6)
+    return s * vol
+def build(path, reel, ep):
+    D = reel.duration
+    finish = reel.finish
+    fps = reel.p.fps
+    s = reel.s
+    mix = Mix(D)
+    grid = reel.grid
+    BEAT = grid.beat_len
+    BAR = 4 * BEAT
+    lines = [t for t, pos in zip(grid.beats, grid.bar) if pos == 0]
+    song_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', ep.get('music', {}).get('file', '') or 'none')
+    has_song = os.path.isfile(song_file)
+    pent = [0, 2, 4, 7, 9]
+    for b, t0 in enumerate(lines):
+        if has_song:
+            break
+        if t0 >= finish + 0.2:
+            break
+        ch = PROG[b % len(PROG)]
+        mix.add(pad([ROOT + c - 12 for c in ch] + [ROOT + ch[1]], BAR + 1.4, 0.022 if b < KICK_IN_BAR else 0.04), t0 - 0.2)
+        for i in range(8):
+            if i in (5, 7) and b % 2 == 0:
+                continue
+            m = ROOT + 12 + ch[(i * 2 + b) % 4] + (12 if i == 6 else 0)
+            mix.add(bell(m, vol=0.026 if b < KICK_IN_BAR else 0.08), t0 + i * BEAT / 2, pan=0.35 * (1 if i % 2 else -1))
+        if b >= KICK_IN_BAR:
+            for q in range(4):
+                tb = t0 + q * BEAT
+                if tb >= finish:
+                    break
+                if q in (0, 2):
+                    mix.add(kick(0.8), tb)
+                if q in (1, 3):
+                    mix.add(snap(0.24, b * 4 + q), tb)
+                for h in range(2):
+                    mix.add(hat(0.05 if h else 0.035, b * 8 + q * 2 + h), tb + h * BEAT / 2, pan=0.3)
+            for q in range(2):
+                mix.add(bass(ROOT - 24 + ch[0] % 12, BEAT * 2 - 0.05, 0.24), t0 + q * 2 * BEAT)
+    if not has_song:
+        for m in (ROOT + 12, ROOT + 19, ROOT + 24):
+            mix.add(bell(m, dur=2.4, vol=0.05), 0.0)
+    r = np.random.RandomState(11)
+    for i in np.flatnonzero(s['bounce'] > 0):
+        mix.add(tick(midi('C5') + pent[r.randint(5)], 0.016), i / fps, pan=float(np.clip(s['x'][i] / 300, -0.6, 0.6)))
+    esc = np.flatnonzero(s['escape'] > 0)
+    cat = list(np.flatnonzero(s['catch'] > 0)) + [int(round(finish * fps))]
+    for n_, i in enumerate(esc):
+        t0 = i / fps
+        t1 = min(finish, cat[n_] / fps) if n_ < len(cat) else finish
+        mix.add(bell(ROOT + 24, dur=0.9, vol=0.05), t0)
+        mix.add(bell(ROOT + 31, dur=0.9, vol=0.04), t0 + 0.07)
+        dur = max(0.15, t1 - t0)
+        tt = t_(dur)
+        sh = hp(np.random.RandomState(100 + n_).uniform(-1, 1, len(tt)), 5500) * (0.6 + 0.4 * np.sin(2 * np.pi * 15 * tt))
+        sh *= np.minimum(1, tt / 0.06) * np.minimum(1, (dur - tt) / 0.08) * 0.018
+        mix.add(sh, t0)
+        for j in range(i, int(round(t1 * fps)), 6):
+            prog = s['k'][min(j, len(s['k']) - 1)] / reel.N
+            m = midi('C6') + pent[int(prog * 20) % 5] + 12 * (int(prog * 20) // 5 % 2)
+            mix.add(tick(m, 0.03), j / fps, pan=float(np.clip(s['x'][min(j, len(s['x']) - 1)] / 400, -0.6, 0.6)))
+        if t1 < finish:
+            mix.add(kick(0.55), t1)
+            mix.add(snap(0.22, 500 + n_), t1)
+            mix.add(bell(ROOT + 12, dur=0.6, vol=0.05), t1)
+    if getattr(reel, 'loop', None):
+        t_in = reel.f_rw / float(fps) + 0.22 * (D - reel.f_rw / float(fps))
+        for tb in reel.pre.bounces(t_in - D):
+            if D + tb < D - 0.02:
+                mix.add(tick(midi('C5') + pent[r.randint(5)], 0.016), D + tb)
+        rise = swell(1.5, 0.10, seed=7)
+        mix.add(rise * np.minimum(1, t_(1.5) / 0.4), D - 1.5)
+    mix.add(kick(0.9), finish)
+    mix.add(swell(0.5, 0.25)[::-1] * np.linspace(1, 0, int(0.5 * SR)), finish)
+    if not has_song:
+        for j, m in enumerate((ROOT + 12, ROOT + 16, ROOT + 19, ROOT + 24, ROOT + 28)):
+            mix.add(bell(m, dur=D - finish, vol=0.09), finish + j * 0.03)
+        mix.add(kick(0.7), finish)
+        mix.add(pad([ROOT - 12, ROOT - 5, ROOT + 4], D - finish, 0.05), finish)
+    else:
+        st = float(ep['music'].get('start', 0.0))
+        raw_song = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', str(st), '-t', str(D), '-i', song_file,
+                                   '-f', 's16le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout
+        sg = np.frombuffer(raw_song, np.int16).astype(np.float64).reshape(-1, 2) / 32768
+        sg = sg[:mix.n].copy()
+        loop = getattr(reel, 'loop', None)
+        if loop:
+            i0 = int(round(finish * SR))
+            n_tail = len(sg) - i0
+            lead = n_tail / float(SR)
+            inc = np.zeros((n_tail, 2))
+            if st - lead >= 0:
+                raw_in = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-ss', '%.6f' % (st - lead), '-t', '%.6f' % (lead + 0.1),
+                                         '-i', song_file, '-f', 's16le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True).stdout
+                got = np.frombuffer(raw_in, np.int16).astype(np.float64).reshape(-1, 2) / 32768
+                inc[:min(n_tail, len(got))] = got[:n_tail]
+            x = np.linspace(0, 1, n_tail)
+            th = np.clip((x - 0.10) / 0.60, 0, 1) * (np.pi / 2)
+            sg[i0:] = sg[i0:] * np.cos(th)[:, None] + inc * np.sin(th)[:, None]
+        else:
+            fin = int(0.03 * SR)
+            sg[:fin] *= np.linspace(0, 1, fin)[:, None]
+        fx_peak = max(np.max(np.abs(mix.L)), np.max(np.abs(mix.R)), 1e-9)
+        sp = max(np.max(np.abs(sg)), 1e-9)
+        k_fx = 0.16 * sp / fx_peak
+        mix.L *= k_fx
+        mix.R *= k_fx
+        mix.L[:len(sg)] += sg[:, 0]
+        mix.R[:len(sg)] += sg[:, 1]
+    if not getattr(reel, 'loop', None):
+        fade = int(0.35 * SR)
+        for chn in (mix.L, mix.R):
+            chn[-fade:] *= np.linspace(1, 0, fade)
+    x = np.stack([mix.L, mix.R], 1)
+    x = x / (np.max(np.abs(x)) + 1e-9) * 0.9
+    x = np.tanh(x * 1.3) / np.tanh(1.3)
+    raw = path + '.raw.wav'
+    with wave.open(raw, 'wb') as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
+    import json
+    import re
+    m = subprocess.run(['ffmpeg', '-hide_banner', '-i', raw, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json',
+                        '-f', 'null', '-'], capture_output=True, text=True).stderr
+    js = json.loads(re.findall(r'\{[^{}]*\}', m)[-1])
+    af = ('loudnorm=I=-16:TP=-1.5:LRA=11:linear=true:measured_I={input_i}:measured_TP={input_tp}:'
+          'measured_LRA={input_lra}:measured_thresh={input_thresh}:offset={target_offset}').format(**js)
+    subprocess.run(['ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-i', raw, '-af', af, '-ar', str(SR), path], check=True)
+    os.remove(raw)
+    return path

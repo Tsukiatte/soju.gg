@@ -1,0 +1,12 @@
+# ringfall render pack: Python 3.10 to 3.13, Windows / macOS / Linux, 64-bit.
+# Every package with compiled code is pinned to a release that ships ready-made wheels for all of those.
+numpy==2.2.6
+scipy==1.15.3
+numba==0.61.2
+llvmlite==0.44.0
+librosa==0.11.0
+scikit-learn==1.6.1
+soxr==0.5.0.post1
+soundfile==0.13.1
+pillow==11.3.0
+imageio-ffmpeg==0.6.0

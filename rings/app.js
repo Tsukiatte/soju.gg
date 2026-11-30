@@ -490,7 +490,7 @@
       showVeil('Finding the drums');
       try { an.drums = await self.RingDrums.detect(mono, SR, (fr) => showVeil('Finding the drums ' + Math.round(fr * 100) + '%')); }
       catch (e) { an.drums = []; toast('Drum detection failed; beat-grid sync still works.'); }
-      an.buffer = buffer; an.name = file.name; an.duration = buffer.duration;
+      an.buffer = buffer; an.name = file.name; an.duration = buffer.duration; an.file = file;
       const same = S.song && (S.song.name === file.name || Math.abs(S.song.duration - buffer.duration) < 0.3);
       pause();
       A = an;
@@ -1299,7 +1299,73 @@
     zoom = +e.target.value; layoutTL(); drawTL();
     sc.scrollLeft = centre * ppb + PAD - sc.clientWidth / 2;
   };
-  $('btnExport').onclick = () => {
+  /* ------------------------------------------------------------------ the render pack: one zip, double-click to render */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  /* A plain (stored) zip. Unix permissions are set on the Mac/Linux launchers so they open with a double-click. */
+  function makeZip(entries) {
+    const enc = new TextEncoder(), parts = [], central = [];
+    const d = new Date(), dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    let offset = 0;
+    for (const e of entries) {
+      const name = enc.encode(e.path), data = e.data, crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+      lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), name, data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, e.exec ? 0x0314 : 0x0014, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true); ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true);
+      ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+      ch.setUint32(38, e.exec ? ((0o100755 << 16) >>> 0) : 0, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + data.length;
+    }
+    const cSize = central.reduce((a, x) => a + x.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, cSize, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+  }
+  async function downloadPack() {
+    if (!S.sections.length) { toast('Add at least one section first.'); return; }
+    const withSong = !!(A && A.file);                         // without the song loaded, the pack says which file to add
+    const btn = $('btnPack'); btn.disabled = true;
+    try {
+      $('packNote').textContent = 'Putting the pack together…';
+      const man = await (await fetch('kit/manifest.json?v=' + VER)).json();
+      const root = 'ringfall-' + S.id + '/', entries = [];
+      for (const f of man.files) {
+        const r = await fetch('kit/' + f.path.split('/').map(encodeURIComponent).join('/') + '?v=' + VER);
+        if (!r.ok) throw new Error('missing ' + f.path);
+        entries.push({ path: root + f.path, data: new Uint8Array(await r.arrayBuffer()), exec: !!f.exec });
+      }
+      const ep = episodeFile(), want = S.song ? S.song.name : 'your song (mp3 or wav)';
+      const songName = (withSong ? A.file.name : want).replace(/[\/:*?"<>|]/g, '_');
+      ep.music.file = songName;
+      entries.push({ path: root + S.id + '.json', data: new TextEncoder().encode(JSON.stringify(ep, null, 1)) });
+      if (withSong) entries.push({ path: root + songName, data: new Uint8Array(await A.file.arrayBuffer()) });
+      else entries.push({ path: root + 'PUT THE SONG HERE.txt', data: new TextEncoder().encode(
+        'Put the song in this folder before you double-click Render reel: ' + want + '.' + String.fromCharCode(13, 10) +
+        'It must be the same recording the reel was timed to in the ring studio.' + String.fromCharCode(13, 10)) });
+      const zip = makeZip(entries);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(zip); a.download = 'ringfall-' + S.id + '.zip';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      $('packNote').textContent = 'Saved ringfall-' + S.id + '.zip (' + (zip.size / 1e6).toFixed(1) + ' MB). Unzip it and double-click Render reel.' +
+        (withSong ? '' : ' The song was not loaded here, so add it to that folder first.');
+      toast(withSong ? 'Render pack saved: unzip it and double-click Render reel' : 'Render pack saved. Add the song to its folder before rendering.');
+    } catch (err) {
+      $('packNote').textContent = 'The pack could not be made: ' + (err.message || err);
+    }
+    btn.disabled = false;
+  }
+  $('btnPack').onclick = downloadPack;
+
+  $('btnExport').onclick = downloadPack;
+  $('btnJson').onclick = () => {
     if (!S.sections.length) { toast('Add at least one section first.'); return; }
     download(S.id + '.json', JSON.stringify(episodeFile(), null, 1));
     toast('Saved ' + S.id + '.json. It is also your project file.');

@@ -640,3 +640,10 @@ html.resizing, html.resizing * { cursor: col-resize !important; user-select: non
   .modal[open] { animation: none; }
   *, *::before, *::after { transition: none !important; }
 }
+
+/* ---- export: the render pack */
+.pack-btn { width: 100%; justify-content: center; padding: 12px 16px; font-size: 14px; }
+#packNote { margin: 8px 2px 14px; }
+details.dev { margin-top: 16px; border-top: 1px solid var(--line, rgba(255,255,255,.09)); padding-top: 12px; }
+details.dev summary { cursor: pointer; color: var(--muted, #9ba7c6); font-size: 12.5px; }
+details.dev summary:focus-visible { outline: 2px solid var(--cyan, #00d5fd); outline-offset: 2px; border-radius: 4px; }

@@ -1,0 +1,99 @@
+{
+ "files": [
+  {
+   "path": "README.txt",
+   "exec": false,
+   "bytes": 1552
+  },
+  {
+   "path": "Render reel.cmd",
+   "exec": false,
+   "bytes": 1007
+  },
+  {
+   "path": "Render reel.command",
+   "exec": true,
+   "bytes": 192
+  },
+  {
+   "path": "kit/render.ps1",
+   "exec": false,
+   "bytes": 20294
+  },
+  {
+   "path": "kit/render_unix.sh",
+   "exec": true,
+   "bytes": 12707
+  },
+  {
+   "path": "kit/requirements.txt",
+   "exec": false,
+   "bytes": 350
+  },
+  {
+   "path": "kit/ringfall/build.py",
+   "exec": false,
+   "bytes": 5421
+  },
+  {
+   "path": "kit/ringfall/engine/audit.py",
+   "exec": false,
+   "bytes": 7752
+  },
+  {
+   "path": "kit/ringfall/engine/bed.py",
+   "exec": false,
+   "bytes": 9201
+  },
+  {
+   "path": "kit/ringfall/engine/fastcore.py",
+   "exec": false,
+   "bytes": 11294
+  },
+  {
+   "path": "kit/ringfall/engine/fonts/Montserrat-Bold.ttf",
+   "exec": false,
+   "bytes": 244468
+  },
+  {
+   "path": "kit/ringfall/engine/fonts/OFL.txt",
+   "exec": false,
+   "bytes": 4400
+  },
+  {
+   "path": "kit/ringfall/engine/render.py",
+   "exec": false,
+   "bytes": 30235
+  },
+  {
+   "path": "kit/ringfall/engine/sfx.py",
+   "exec": false,
+   "bytes": 8945
+  },
+  {
+   "path": "kit/ringfall/engine/sim.py",
+   "exec": false,
+   "bytes": 35649
+  },
+  {
+   "path": "kit/ringfall/engine/song.py",
+   "exec": false,
+   "bytes": 10340
+  },
+  {
+   "path": "kit/ringfall/import_studio.py",
+   "exec": false,
+   "bytes": 1933
+  },
+  {
+   "path": "kit/run.py",
+   "exec": false,
+   "bytes": 11875
+  },
+  {
+   "path": "render.sh",
+   "exec": true,
+   "bytes": 811
+  }
+ ]
+}

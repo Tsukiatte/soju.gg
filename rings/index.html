@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3152e2c4">
+<link rel="stylesheet" href="style.css?v=b5c1dc31">
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
@@ -70,7 +70,7 @@
     <div class="top-right">
       <span class="chip" id="engineChip" data-state="load">Engine loading</span>
       <button class="btn" id="btnOpen" type="button" data-tip="Open an episode file you downloaded before"><svg><use href="#i-open"/></svg><span class="hide-sm">Open project</span><span class="show-sm">Open</span></button>
-      <button class="btn primary" id="btnExport" type="button" data-tip="Saves the beat grid, the sections and the settings. It is also your project file."><svg><use href="#i-download"/></svg><span class="hide-sm">Download episode file</span><span class="show-sm">Download</span></button>
+      <button class="btn primary" id="btnExport" type="button" data-tip="One zip with everything needed to make the video: this reel, its song and the renderer. Unzip it and double-click Render reel."><svg><use href="#i-download"/></svg><span class="hide-sm">Download render pack</span><span class="show-sm">Download</span></button>
       <button class="ibtn" id="btnHelp" type="button" aria-label="Help and keyboard shortcuts" data-tip="Help and shortcuts" data-kbd="?"><svg><use href="#i-help"/></svg></button>
       <input id="fileProject" type="file" accept=".json,application/json" hidden>
     </div>
@@ -198,13 +198,21 @@
         <section class="pane" id="paneExport" role="tabpanel" aria-labelledby="tabExport" hidden>
           <header class="pane-head"><h2 class="label" style="--dot: var(--red)">Make the reel</h2></header>
           <div class="pane-body">
+            <button class="btn primary pack-btn" id="btnPack" type="button" data-tip="One zip with this reel, its song and the renderer"><svg><use href="#i-download"/></svg>Download render pack</button>
+            <p class="note" id="packNote">Holds this reel, its song and everything needed to render it.</p>
             <ol class="steps">
-              <li><span><b>Download the episode file</b> with the <b>Download episode file</b> button in the top bar. It holds the beat grid, the sections and the settings, and it is also your project: <b>Open project</b> loads it back.</span></li>
-              <li><span>Put it in the same folder as the song file, then hand both to Claude, or run this in the <code>ringfall</code> folder:</span>
-                <pre id="cmd">python import_studio.py path\to\ep002.json path\to\song.mp3</pre>
-                <button class="btn small" id="btnCopy" type="button"><svg><use href="#i-copy"/></svg>Copy command</button></li>
-              <li><span>The full-quality render takes about 30 minutes on your PC. The ball's path is the same as in this preview; the render adds the film look, the sparks and the sound.</span></li>
+              <li><span><b>Download the render pack</b> with the button above (or the one in the top bar: it's the same).</span></li>
+              <li><span><b>Unzip it</b>: right-click the zip and choose <b>Extract All</b> (on a Mac, double-click it).</span></li>
+              <li><span>In the new folder, double-click <b>Render reel</b> (on a Mac: <b>Render reel.command</b>, right-click → Open the first time). The first run installs what's missing by itself: Python and the render tools, about 400 MB, a few minutes.</span></li>
+              <li><span>The video appears in the same folder when it's done, plus a smaller copy for your phone. A render takes about 10 minutes on a fast PC, longer on a laptop.</span></li>
             </ol>
+            <details class="dev">
+              <summary>For developers: render from the ringfall folder</summary>
+              <p class="note">The pack's <code>.json</code> is also your project file (<b>Open project</b> loads it). To get only that file: <button class="btn small" id="btnJson" type="button">Download episode file (.json)</button></p>
+              <p class="note">Then, in the <code>ringfall</code> folder:</p>
+              <pre id="cmd">python import_studio.py path	o\ep002.json path	o\song.mp3</pre>
+              <button class="btn small" id="btnCopy" type="button"><svg><use href="#i-copy"/></svg>Copy command</button>
+            </details>
           </div>
         </section>
       </div>
@@ -469,9 +477,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tip" id="uiTip" role="tooltip" hidden></div>
-<script>window.RINGS_VER = "3152e2c4";</script>
-<script src="drums.js?v=3152e2c4"></script>
-<script src="editor-ui.js?v=3152e2c4"></script>
-<script src="app.js?v=3152e2c4"></script>
+<script>window.RINGS_VER = "b5c1dc31";</script>
+<script src="drums.js?v=b5c1dc31"></script>
+<script src="editor-ui.js?v=b5c1dc31"></script>
+<script src="app.js?v=b5c1dc31"></script>
 </body>
 </html>
