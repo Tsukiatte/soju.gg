@@ -458,20 +458,16 @@
     if (playT >= endT() - 0.05) playT = 0;
     ctxT0 = c.currentTime + 0.06; wallT0 = performance.now() + 60;
     if (A) {
-      const vol = $('togSong').checked ? 0.9 : 0, fd = (S.feel.loopFade == null ? 1000 : S.feel.loopFade) / 1000;
+      const vol = $('togSong').checked ? 0.9 : 0;
       songGain.gain.cancelScheduledValues(0);
       songGain.gain.setValueAtTime(vol, ctxT0);
-      if (R && R.loop && fd > 0 && vol > 0) {                // the loop: dip into the reset, fade back in from 0
-        if (playT < fd) { songGain.gain.setValueAtTime(vol * (0.12 + 0.88 * playT / fd), ctxT0); songGain.gain.linearRampToValueAtTime(vol, ctxT0 + (fd - playT)); }
-        const endAt = R.duration - fd;
-        if (endAt > playT) { songGain.gain.setValueAtTime(vol, ctxT0 + (endAt - playT)); songGain.gain.linearRampToValueAtTime(vol * 0.12, ctxT0 + (R.duration - playT)); }
-      }
       const gOut = c.createGain(); gOut.connect(songGain);
       src = c.createBufferSource(); src.buffer = A.buffer; src.connect(gOut);
       const off = S.start + playT;
       if (off < A.buffer.duration) src.start(ctxT0, Math.max(0, off));
       if (R && R.loop && R.finish_f != null) {               // the loop: the song crossfades into the bars before the reel's start
-        const fin = R.finish_f / FPS, lead = R.duration - fin, c0 = fin + 0.1 * lead, c1 = fin + 0.7 * lead;
+        const fin = R.finish_f / FPS, lead = R.duration - fin, fdS = Math.min(lead, Math.max(0.05, (S.feel.loopFade == null ? 1000 : S.feel.loopFade) / 1000));
+        const c0 = R.duration - fdS, c1 = R.duration;              // the lead-in fades in over the last fdS seconds, full at the reset
         const mixAt = (tt) => clamp((tt - c0) / (c1 - c0), 0, 1), at = (tt) => ctxT0 + Math.max(0, tt - playT);
         gOut.gain.setValueAtTime(1 - mixAt(playT), ctxT0);
         if (playT < c1) { const a = Math.max(playT, c0); gOut.gain.setValueAtTime(1 - mixAt(a), at(a)); gOut.gain.linearRampToValueAtTime(0, at(c1)); }
@@ -1320,7 +1316,7 @@
     if (document.activeElement !== $('inFlashDelay')) $('inFlashDelay').value = S.feel.flashDelay || 0;
     const lf = S.feel.loopFade == null ? 1000 : S.feel.loopFade;
     if (document.activeElement !== $('inLoopFade')) $('inLoopFade').value = lf;
-    $('outLoopFade').textContent = lf ? (lf / 1000).toFixed(2) + ' s' : 'none';
+    $('outLoopFade').textContent = (Math.max(50, lf) / 1000).toFixed(2) + ' s before the reset';
     $('loopFadeRow').hidden = !S.loop;
     $('outFlashDelay').textContent = (S.feel.flashDelay || 0) === 0 ? 'none' : ((S.feel.flashDelay > 0 ? '+' : '') + S.feel.flashDelay + ' ms' + (S.feel.flashDelay > 0 ? ' (later)' : ' (earlier)'));
     const pxs = (v) => Math.round(v / 10) * 10;

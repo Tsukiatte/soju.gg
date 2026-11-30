@@ -43,7 +43,7 @@
   {
    "path": "kit/ringfall/engine/bed.py",
    "exec": false,
-   "bytes": 9602
+   "bytes": 9369
   },
   {
    "path": "kit/ringfall/engine/fastcore.py",

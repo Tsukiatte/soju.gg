@@ -164,16 +164,10 @@ def build(path, reel, ep):
                 got = np.frombuffer(raw_in, np.int16).astype(np.float64).reshape(-1, 2) / 32768
                 inc[:min(n_tail, len(got))] = got[:n_tail]
             x = np.linspace(0, 1, n_tail)
-            th = np.clip((x - 0.10) / 0.60, 0, 1) * (np.pi / 2)
+            fade_s = max(0.05, float(loop.get('fade_ms', 1000)) / 1000.0) if isinstance(loop, dict) else 1.0
+            fade_s = min(fade_s, lead)
+            th = np.clip((x * lead - (lead - fade_s)) / fade_s, 0, 1) * (np.pi / 2)
             sg[i0:] = sg[i0:] * np.cos(th)[:, None] + inc * np.sin(th)[:, None]
-            fade = int(float(loop.get('fade_ms', 1000)) / 1000.0 * SR) if isinstance(loop, dict) else 0
-            if fade > 0:
-                fade = min(fade, len(sg) // 4)
-                low = 0.12
-                x = np.linspace(0.0, 1.0, fade)
-                up = low + (1 - low) * (x * x * (3 - 2 * x))
-                sg[:fade] *= up[:, None]
-                sg[-fade:] *= up[::-1][:, None]
         else:
             fin = int(0.03 * SR)
             sg[:fin] *= np.linspace(0, 1, fin)[:, None]
