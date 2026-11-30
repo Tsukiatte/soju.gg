@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9dc61a61">
+<link rel="stylesheet" href="style.css?v=54741d04">
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
@@ -207,7 +207,12 @@
               </div>
             </div>
             <div id="loopFadeRow">
+              <div class="fade-viz">
+                <canvas id="fadeViz" aria-label="Loop transition: the song's ending fading out and its start fading back in around the loop point. Drag the dots to change it."></canvas>
+                <div class="fade-key"><span class="k-out">Ending</span><span class="k-in">Start (comes back in)</span><span class="k-hint">Drag the dots</span></div>
+              </div>
               <label class="slider prop"><span class="prop-top">Song fade-out <output id="outLoopOut"></output></span><input id="inLoopOut" type="range" min="0" max="3000" step="50" value="600"></label>
+              <label class="slider prop"><span class="prop-top">Fade-out ends <output id="outLoopOutEnd"></output></span><input id="inLoopOutEnd" type="range" min="0" max="2000" step="50" value="300"></label>
               <label class="slider prop"><span class="prop-top">Song fade-in <output id="outLoopIn"></output></span><input id="inLoopIn" type="range" min="0" max="3000" step="50" value="1500"></label>
               <label class="slider prop"><span class="prop-top">Fade-in starts <output id="outLoopEarly"></output></span><input id="inLoopEarly" type="range" min="0" max="2000" step="50" value="300"></label>
             </div>
@@ -563,9 +568,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tip" id="uiTip" role="tooltip" hidden></div>
-<script>window.RINGS_VER = "9dc61a61";</script>
-<script src="drums.js?v=9dc61a61"></script>
-<script src="editor-ui.js?v=9dc61a61"></script>
-<script src="app.js?v=9dc61a61"></script>
+<script>window.RINGS_VER = "54741d04";</script>
+<script src="drums.js?v=54741d04"></script>
+<script src="editor-ui.js?v=54741d04"></script>
+<script src="app.js?v=54741d04"></script>
 </body>
 </html>

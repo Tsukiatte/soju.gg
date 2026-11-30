@@ -657,3 +657,13 @@ details.dev summary:focus-visible { outline: 2px solid var(--cyan, #00d5fd); out
 /* ---- latch buttons wrap onto two lines */
 .seg-wrap { flex-wrap: wrap; }
 .seg-wrap .btn { flex: 0 0 auto; }
+
+/* loop transition diagram (app.js drawFade) */
+.fade-viz { margin: 4px 0 10px; }
+#fadeViz { display: block; width: 100%; height: 132px; border-radius: var(--rc); background: var(--well); border: 1px solid var(--line); touch-action: none; }
+.fade-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.fade-key span::before { content: ""; display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.fade-key .k-out::before { background: var(--pink); }
+.fade-key .k-in::before { background: var(--cyan); }
+.fade-key .k-hint { margin-left: auto; color: var(--faint); }
+.fade-key .k-hint::before { display: none; }

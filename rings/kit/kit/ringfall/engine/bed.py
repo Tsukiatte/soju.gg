@@ -165,19 +165,19 @@ def build(path, reel, ep):
                 inc[:min(n_tail, len(got))] = got[:n_tail]
             lp = loop if isinstance(loop, dict) else {}
             out = float(lp.get('fade_out_ms', 600)) / 1000.0
+            out_end = float(lp.get('fade_out_end_ms', 300)) / 1000.0
             fin = float(lp.get('fade_in_ms', 1500)) / 1000.0
             early = min(float(lp.get('fade_in_early_ms', 300)) / 1000.0, lead, st)
             Dn = len(sg) / float(SR)
             t = np.arange(len(sg)) / float(SR)
-            E = Dn - early
-            g = np.ones(len(sg))
-            if fin > 0.01:
-                g = np.minimum(g, np.minimum(1, (t + early) / fin) ** 2)
-            if out > 0.01:
-                g = np.where(t > E - out, np.minimum(g, np.clip((E - t) / out, 0, 1) ** 2), g)
-            g[t >= E] = 0
-            tl = t[i0:]
-            g_lead = np.where(tl < E, 0.0, np.minimum(1, (tl - E) / fin) ** 2 if fin > 0.01 else 1.0)
+            def start_g(x):
+                if fin <= 0.01:
+                    return (x >= -early).astype(float)
+                return np.where(x < -early, 0.0, np.minimum(1, (x + early) / fin) ** 2)
+            xe = t - Dn
+            ending_g = np.where(xe >= -out_end, 0.0, np.where((out > 0.01) & (xe > -out_end - out), (np.clip((-out_end - xe) / max(out, 1e-6), 0, 1)) ** 2, 1.0))
+            g = np.minimum(start_g(t), ending_g)
+            g_lead = start_g(t[i0:] - Dn)
             sg = sg * g[:, None]
             sg[i0:] += inc * g_lead[:, None]
         else:

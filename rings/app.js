@@ -451,25 +451,149 @@
   const endT = () => (R ? R.duration : Math.max(reelLength(), Math.min(S.length, 20)));
   const now = () => (playing ? playT + (actx ? actx.currentTime - ctxT0 : (performance.now() - wallT0) / 1000) : playT);
 
-  /* The loop transition, in reel seconds. The song fades out (fade-out s, ending `early` s before the reset), then fades
-     back in from silence over fade-in s, starting `early` s before the reset (that part is the song's own lead-in, the
-     bars just before the reel's start) and carrying on past the reset into the reel's first seconds. Same as engine/bed.py. */
+  /* The loop transition, in seconds relative to the loop point (the reset). The ending fades out over `out` s and is
+     silent from `outEnd` s before the reset; the start fades in from silence over `fin` s, beginning `early` s before the
+     reset (that part is the song's own lead-in, the bars just before the reel's start) and carrying on past the reset.
+     The two may overlap (early > outEnd) or leave a gap (early < outEnd). Same as engine/bed.py. */
+  const FADE_DEF = { loopOut: 600, loopOutEnd: 300, loopIn: 1500, loopEarly: 300 };
+  const FADE_MAX = { loopOut: 3000, loopOutEnd: 2000, loopIn: 3000, loopEarly: 2000 };
+  const fadeMs = (k) => (S.feel[k] == null ? FADE_DEF[k] : S.feel[k]);
+  const leadRoom = () => (R && R.finish_f != null ? Math.min(Math.max(0, S.start), R.duration - R.finish_f / FPS) : Math.max(0, S.start));
+  function fadeSpec() {
+    const out = fadeMs('loopOut') / 1000, outEnd = fadeMs('loopOutEnd') / 1000, fin = fadeMs('loopIn') / 1000;
+    const early = Math.min(fadeMs('loopEarly') / 1000, leadRoom());
+    const ending = (x) => (x >= -outEnd ? 0 : out > 0.01 && x > -outEnd - out ? ((-outEnd - x) / out) ** 2 : 1);   // x <= 0
+    const start = (x) => (x < -early ? 0 : fin > 0.01 ? Math.min(1, (x + early) / fin) ** 2 : 1);              // any x
+    return { out, outEnd, fin, early, ending, start };
+  }
   function loopFade() {
     if (!(R && R.loop && R.finish_f != null)) return null;
-    const ms = (k, d) => (S.feel[k] == null ? d : S.feel[k]) / 1000;
-    const out = ms('loopOut', 600), fin = ms('loopIn', 1500);
-    const early = Math.min(ms('loopEarly', 300), Math.max(0, S.start), R.duration - R.finish_f / FPS);
-    const D = R.duration, E = D - early;
-    const main = (t) => {                        // the reel's own song (the cut that starts at S.start)
-      let g = 1;
-      if (fin > 0.01) g = Math.min(g, Math.min(1, (t + early) / fin) ** 2);
-      if (t >= E) return 0;
-      if (out > 0.01 && t > E - out) g = Math.min(g, ((E - t) / out) ** 2);
-      return g;
-    };
-    const lead = (t) => (t < E ? 0 : fin > 0.01 ? Math.min(1, (t - E) / fin) ** 2 : 1);   // the lead-in before the reset
-    return { D, E, early, out, fin, main, lead };
+    const f = fadeSpec(), D = R.duration;
+    // main = the reel's own song (the cut that starts at S.start): the start's fade-in near t = 0, the ending's fade-out near D
+    const main = (t) => Math.min(f.start(t), f.ending(t - D));
+    const lead = (t) => f.start(t - D);                                 // the song's lead-in, played over the reel's last seconds
+    return { D, E: D - f.early, early: f.early, main, lead };
   }
+
+  /* The loop transition drawn around the loop point: the song's real waveform scaled by each fade, the two gain curves,
+     and four dots to drag (fade-out start/end, fade-in start/end). */
+  let fadeDrag = null, fadePeaks = null;
+  function fadeView() {
+    if (fadeDrag) return fadeDrag.view;
+    const f = fadeSpec();
+    return { a: -Math.max(1, f.out + f.outEnd, f.early) - 0.6, b: Math.max(1, f.fin - f.early) + 0.6 };
+  }
+  function drawFade() {
+    const cv = $('fadeViz');
+    if (!cv || !cv.offsetWidth) return;
+    const dpr = window.devicePixelRatio || 1, W = cv.offsetWidth, H = cv.offsetHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const css = getComputedStyle(document.documentElement), col = (n) => css.getPropertyValue(n).trim();
+    const f = fadeSpec(), v = fadeView(), top = 18, bot = H - 20, mid = (top + bot) / 2;
+    const X = (x) => ((x - v.a) / (v.b - v.a)) * W, Y = (gn) => bot - gn * (bot - top), Xi = (px) => v.a + (px / W) * (v.b - v.a);
+    // seconds grid
+    g.font = '10px ' + col('--mono'); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    for (let s0 = Math.ceil(v.a); s0 <= Math.floor(v.b); s0++) {
+      g.fillStyle = col('--line'); g.fillRect(Math.round(X(s0)), top, 1, bot - top);
+      g.fillStyle = col('--faint'); g.fillText(s0 === 0 ? '0' : (s0 > 0 ? '+' : '') + s0 + ' s', X(s0), H - 6);
+    }
+    // overlap band (both audible at once)
+    const ovA = -f.early, ovB = -f.outEnd;
+    if (ovB > ovA + 0.01) { g.fillStyle = 'rgba(140, 92, 255, .16)'; g.fillRect(X(ovA), top, X(ovB) - X(ovA), bot - top); g.fillStyle = col('--violet'); g.textAlign = 'center'; g.fillText('overlap', (X(ovA) + X(ovB)) / 2, top - 6); }
+    // the song's waveform, scaled by the fades (peaks of the real audio around the loop point)
+    if (A && A.buffer) {
+      const key = [S.start, v.a, v.b, W, R ? R.duration : 0, A.buffer.length].join('|');
+      if (!fadePeaks || fadePeaks.key !== key) {
+        const d = A.buffer.getChannelData(0), sr = A.buffer.sampleRate, D = R ? R.duration : 0;
+        const pk = (t0, t1) => { let m = 0; const i0 = Math.max(0, Math.floor(t0 * sr)), i1 = Math.min(d.length, Math.ceil(t1 * sr)); for (let i = i0; i < i1; i += 4) { const q = Math.abs(d[i]); if (q > m) m = q; } return m; };
+        const end = [], st = [];
+        for (let px = 0; px < W; px++) {
+          const x0 = Xi(px), x1 = Xi(px + 1);
+          end.push(x0 < 0 && D ? pk(S.start + D + x0, S.start + D + Math.min(0, x1)) : 0);   // the reel's own song, before the reset
+          st.push(pk(S.start + x0, S.start + x1));                                       // the song from the reel's start point
+        }
+        fadePeaks = { key, end, st };
+      }
+      const wave = (arr, gain, color) => {
+        g.fillStyle = color; g.beginPath();
+        for (let px = 0; px < W; px++) { const a = arr[px] * gain(Xi(px + 0.5)) * (bot - top) * 0.48; g.rect(px, mid - a, 1, Math.max(0.5, 2 * a)); }
+        g.fill();
+      };
+      g.globalAlpha = 0.28;
+      wave(fadePeaks.end, (x) => (x < 0 ? f.ending(x) : 0), col('--pink'));
+      wave(fadePeaks.st, (x) => f.start(x), col('--cyan'));
+      g.globalAlpha = 1;
+    }
+    // the loop point
+    g.fillStyle = col('--ink'); g.fillRect(Math.round(X(0)) - 1, top - 4, 2, bot - top + 4);
+    g.textAlign = 'left'; g.fillStyle = col('--muted'); g.fillText('loop point', X(0) + 5, top + 8);
+    // gain curves
+    const curve = (fn, x0, x1, color) => {
+      g.strokeStyle = color; g.lineWidth = 2; g.beginPath();
+      for (let i = 0; i <= 120; i++) { const x = x0 + (x1 - x0) * i / 120, px = X(x), py = Y(fn(x)); if (i) g.lineTo(px, py); else g.moveTo(px, py); }
+      g.stroke();
+    };
+    curve(f.ending, v.a, 0, col('--pink'));
+    curve(f.start, v.a, v.b, col('--cyan'));
+    // the playhead, when it is near the loop point
+    if (R && R.loop && playing) {
+      const t = now(), D = R.duration, x = t > D / 2 ? t - D : t;
+      if (x >= v.a && x <= v.b) { g.fillStyle = col('--amber'); g.fillRect(Math.round(X(x)), top, 2, bot - top); }
+    }
+    // the handles
+    for (const h of fadeHandles(f)) {
+      g.beginPath(); g.arc(X(h.x), Y(h.y), h === (fadeDrag && fadeDrag.h) || fadeDrag?.hover === h.id ? 7 : 5.5, 0, Math.PI * 2);
+      g.fillStyle = col('--bg'); g.fill(); g.lineWidth = 2; g.strokeStyle = h.c === 'out' ? col('--pink') : col('--cyan'); g.stroke();
+    }
+    if (!R || !R.loop) { g.fillStyle = 'rgba(5, 8, 18, .55)'; g.fillRect(0, 0, W, H); }
+  }
+  function fadeHandles(f) {
+    return [
+      { id: 0, c: 'out', x: -f.outEnd - f.out, y: 1, tip: 'fade-out starts' },
+      { id: 1, c: 'out', x: -f.outEnd, y: 0, tip: 'fade-out ends' },
+      { id: 2, c: 'in', x: -f.early, y: 0, tip: 'fade-in starts' },
+      { id: 3, c: 'in', x: f.fin - f.early, y: 1, tip: 'fade-in ends' },
+    ];
+  }
+  (() => {
+    const cv = $('fadeViz');
+    if (!cv) return;
+    const pos = (e) => { const r = cv.getBoundingClientRect(), v = fadeView(); return { px: e.clientX - r.left, py: e.clientY - r.top, x: v.a + ((e.clientX - r.left) / r.width) * (v.b - v.a), W: r.width, H: r.height, v }; };
+    const hit = (p) => {
+      const f = fadeSpec(), top = 18, bot = p.H - 20;
+      let best = null, bd = 14;
+      const hs = fadeHandles(f).map((h) => Object.assign(h, { d: Math.hypot(((h.x - p.v.a) / (p.v.b - p.v.a)) * p.W - p.px, bot - h.y * (bot - top) - p.py) }));
+      for (const h of hs) if (h.d < bd) { bd = h.d; best = h; }
+      // the fade-out's end and the fade-in's start often sit on the same spot: the first move decides (left = fade-in start, right = fade-out end)
+      if (best && (best.id === 1 || best.id === 2) && Math.abs(hs[1].x - hs[2].x) < 0.06) best = Object.assign({}, best, { pair: [hs[1], hs[2]] });
+      return best;
+    };
+    const q = (sec, k) => Math.round(clamp(sec * 1000, 0, FADE_MAX[k]) / 50) * 50;
+    cv.addEventListener('pointerdown', (e) => {
+      const p = pos(e), h = hit(p);
+      if (!h) return;
+      const f = fadeSpec();
+      fadeDrag = { h, px0: p.px, view: p.v, f0: { outStart: -f.outEnd - f.out, inEnd: f.fin - f.early } };
+      cv.setPointerCapture(e.pointerId); e.preventDefault(); drawFade();
+    });
+    cv.addEventListener('pointermove', (e) => {
+      const p = pos(e);
+      if (!fadeDrag) { const h = hit(p); cv.style.cursor = h ? 'ew-resize' : 'default'; cv.title = h ? h.tip : ''; return; }
+      const x = p.x, F = S.feel, f0 = fadeDrag.f0;
+      if (fadeDrag.h.pair) {
+        if (Math.abs(p.px - fadeDrag.px0) < 3) return;
+        fadeDrag.h = p.px < fadeDrag.px0 ? fadeDrag.h.pair[1] : fadeDrag.h.pair[0];
+      }
+      if (fadeDrag.h.id === 0) F.loopOut = q(-x - fadeMs('loopOutEnd') / 1000, 'loopOut');
+      if (fadeDrag.h.id === 1) { F.loopOutEnd = q(-x, 'loopOutEnd'); F.loopOut = q(-f0.outStart - F.loopOutEnd / 1000, 'loopOut'); }
+      if (fadeDrag.h.id === 2) { F.loopEarly = Math.min(q(-x, 'loopEarly'), Math.floor(leadRoom() * 20) * 50); F.loopIn = q(f0.inEnd + F.loopEarly / 1000, 'loopIn'); }
+      if (fadeDrag.h.id === 3) F.loopIn = q(x + Math.min(fadeMs('loopEarly') / 1000, leadRoom()), 'loopIn');
+      syncInputs();
+    });
+    const up = () => { if (!fadeDrag) return; fadeDrag = null; save(); recordHistory(); syncInputs(); };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  })();
 
   /* One pass through the reel's sound from reel time fromT, starting at audio-clock time `when`. Returns the sources,
      so a pass can be stopped, or the next pass queued to start the instant this one ends (no gap). */
@@ -1358,11 +1482,14 @@
     $('outFlash').textContent = (S.feel.flashStrength == null ? 1 : S.feel.flashStrength).toFixed(2) + '×';
     if (document.activeElement !== $('inFlashDelay')) $('inFlashDelay').value = S.feel.flashDelay || 0;
     const secs = (v) => (v / 1000).toFixed(2) + ' s';
-    const lo = S.feel.loopOut == null ? 600 : S.feel.loopOut, li = S.feel.loopIn == null ? 1500 : S.feel.loopIn, le = S.feel.loopEarly == null ? 300 : S.feel.loopEarly;
-    for (const [id, v] of [['LoopOut', lo], ['LoopIn', li], ['LoopEarly', le]]) if (document.activeElement !== $('in' + id)) $('in' + id).value = v;
+    const lo = fadeMs('loopOut'), loe = fadeMs('loopOutEnd'), li = fadeMs('loopIn'), le = fadeMs('loopEarly');
+    for (const [id, v] of [['LoopOut', lo], ['LoopOutEnd', loe], ['LoopIn', li], ['LoopEarly', le]]) if (document.activeElement !== $('in' + id)) $('in' + id).value = v;
     $('outLoopOut').textContent = lo === 0 ? 'cut' : secs(lo);
+    $('outLoopOutEnd').textContent = loe === 0 ? 'at the reset' : secs(loe) + ' before the reset';
     $('outLoopIn').textContent = li === 0 ? 'none (full at once)' : secs(li);
-    $('outLoopEarly').textContent = le === 0 ? 'at the reset' : secs(le) + ' before the reset';
+    const room = leadRoom() * 1000;
+    $('outLoopEarly').textContent = (le === 0 ? 'at the reset' : secs(Math.min(le, room)) + ' before the reset') + (le > room + 1 ? ' (song has no more lead-in)' : '');
+    requestAnimationFrame(drawFade);
     $('loopFadeRow').hidden = !S.loop;
     $('outFlashDelay').textContent = (S.feel.flashDelay || 0) === 0 ? 'none' : ((S.feel.flashDelay > 0 ? '+' : '') + S.feel.flashDelay + ' ms' + (S.feel.flashDelay > 0 ? ' (later)' : ' (earlier)'));
     const pxs = (v) => Math.round(v / 10) * 10;
@@ -1446,7 +1573,7 @@
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
       look: Object.assign({ follow: 0.5, cam_speed: 2.5, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? 1 : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0,
         latch: S.feel.flashLatch || 'bass_level',
-        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail(), fade_out_ms: S.feel.loopOut == null ? 600 : S.feel.loopOut, fade_in_ms: S.feel.loopIn == null ? 1500 : S.feel.loopIn, fade_in_early_ms: S.feel.loopEarly == null ? 300 : S.feel.loopEarly } } : {}),
+        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail(), fade_out_ms: fadeMs('loopOut'), fade_out_end_ms: fadeMs('loopOutEnd'), fade_in_ms: fadeMs('loopIn'), fade_in_early_ms: fadeMs('loopEarly') } } : {}),
       studio: projectState(),
     };
   }
@@ -1538,7 +1665,7 @@
   }
   document.querySelectorAll('#segFlash .btn').forEach((b) => (b.onclick = () => { S.feel.flash = +b.dataset.every; S.feel.flashLatch = 'grid'; syncInputs(); reflash(); save(); recordHistory(); }));
   document.querySelectorAll('#segFlashLatch .btn').forEach((b) => (b.onclick = () => { S.feel.flashLatch = b.dataset.latch; if (S.feel.flashLatch === 'grid' && !S.feel.flash) S.feel.flash = 1; syncInputs(); reflash(); save(); recordHistory(); }));
-  for (const id of ['LoopOut', 'LoopIn', 'LoopEarly']) $('in' + id).addEventListener('input', (e) => { S.feel['loop' + id.slice(4)] = +e.target.value; syncInputs(); save(); recordHistory(); });
+  for (const id of ['LoopOut', 'LoopOutEnd', 'LoopIn', 'LoopEarly']) $('in' + id).addEventListener('input', (e) => { S.feel['loop' + id.slice(4)] = +e.target.value; syncInputs(); save(); recordHistory(); });
   $('inFlashDelay').addEventListener('input', (e) => { S.feel.flashDelay = +e.target.value; syncInputs(); reflash(); save(); recordHistory(); });
   document.querySelectorAll('#segZoneLatch .btn').forEach((b) => (b.onclick = () => {
     const z = S.zones[selZone]; if (!z) return;
@@ -1745,11 +1872,11 @@
   });
 
   let resizeTimer = 0;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { layoutTL(); drawTL(); drawShape(); }, 120); });
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { layoutTL(); drawTL(); drawShape(); drawFade(); }, 120); });
 
   function tick() {
     const t = now();
-    if (playing || tick.last !== t || tick.r !== R) { drawView(t); tick.last = t; tick.r = R; placeHead(); $('clockNow').textContent = fmt(t); }
+    if (playing || tick.last !== t || tick.r !== R) { drawView(t); if (S.loop) drawFade(); tick.last = t; tick.r = R; placeHead(); $('clockNow').textContent = fmt(t); }
     if (playing) {
       const sc = $('tlScroll'), x = xOfBeat(t / T());
       if (x > sc.scrollLeft + sc.clientWidth - 40 || x < sc.scrollLeft) sc.scrollLeft = x - 60;
