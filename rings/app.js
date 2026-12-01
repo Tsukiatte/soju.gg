@@ -101,8 +101,12 @@
   const barOf = (i) => (((startIdx() + i) % 4) + 4) % 4;
   const finishBeat = () => (S.sections.length ? S.sections[S.sections.length - 1].b + S.sections[S.sections.length - 1].n : 0);
   // A looping reel must end on the bar position it starts on, so its tail is 6 to 9 beats: a short hold, then 5 beats of return.
-  const loopTail = () => { const fb = finishBeat(); let n = 6; while ((fb + n) % 4) n++; return n; };
-  const tailSeconds = () => (S.loop ? loopTail() * T() : TAIL);
+  // Hold (owner 2026-11-30): whole bars added after the last smash, so the song plays on at full level before it fades
+  // (loop: before the return and the loop fade; fade-out ending: before the fade). Whole bars keep the loop on its bar.
+  const HOLD_MAX = 16;
+  const holdBars = () => clamp(Math.round(S.feel.endHold || 0), 0, HOLD_MAX);
+  const loopTail = () => { const fb = finishBeat(); let n = 6; while ((fb + n) % 4) n++; return n + 4 * holdBars(); };
+  const tailSeconds = () => (S.loop ? loopTail() * T() : TAIL + 4 * holdBars() * T());
   const reelLength = () => (S.sections.length ? finishBeat() * T() + tailSeconds() : 0);
   const sstep = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
   const ringsIn = (s) => Math.round(s.rate * 60 * T() * s.n);
@@ -205,7 +209,7 @@
     setChip('busy', 'Calculating');
     const song = songDict();
     const snap = { T: T(), i0: (4 - barOf(0)) % 4, energy: song.energy, bar0: barOf(0), w: S.feel.spin * DEG, flashStrength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength,
-      loop: S.loop ? { hold: loopTail() - 5, beats: loopTail() } : null };
+      loop: S.loop ? { hold: loopTail() - 5, beats: loopTail() } : null, tail: tailSeconds() };
     try {
       const res = await call('run', { song: JSON.stringify(song), params: JSON.stringify(engineParams(true)) });
       R = prepare(res.result, snap);
@@ -243,7 +247,7 @@
     r.camx = camx; r.camy = camy;
     // colours: the centre's colour changes on every bar and travels outward
     const finS = r.finish_f == null ? null : r.finish_f / FPS;
-    r.total = finS == null ? n : Math.round((finS + (r.loop ? r.loop.beats * r.T : TAIL)) * FPS);
+    r.total = finS == null ? n : Math.round((finS + (r.loop ? r.loop.beats * r.T : (r.tail || TAIL))) * FPS);
     r.f_rw = r.loop && finS != null ? Math.round((finS + r.loop.hold * r.T) * FPS) : Infinity;
     r.duration = r.total / FPS;
     r.pre = r.loop && finS != null ? preroll(r.shot) : null;
@@ -416,7 +420,7 @@
     }
     vc.globalAlpha = 1;
     if (R.finish_f != null && !R.loop) {                     // fade out over the last 0.6 s
-      const te = t - (R.finish_f / FPS + TAIL - 0.6);
+      const te = t - (R.duration - 0.6);
       if (te > 0) { vc.fillStyle = 'rgba(6,5,11,' + clamp(te / 0.6, 0, 1) + ')'; vc.fillRect(0, 0, 1080, 1920); }
     }
   }
@@ -1605,6 +1609,9 @@
     $('outMuffleHz').textContent = mhz.toLocaleString('en-US') + ' Hz' + (mhz <= 300 ? ' (very muffled)' : mhz <= 900 ? ' (next room)' : mhz <= 3000 ? ' (dull)' : ' (slight)');
     $('outMuffleRise').textContent = mfv('muffleRise') === 0 ? 'instant, on the escape' : secs(mfv('muffleRise')) + ' before the escape';
     $('outMuffleFall').textContent = mfv('muffleFall') === 0 ? 'instant' : secs(mfv('muffleFall'));
+    if (document.activeElement !== $('inEndHold')) $('inEndHold').value = holdBars();
+    { const hb = holdBars(), tl = Math.max(0, tailSeconds() - (S.loop ? (fadeMs('loopOutEnd') + fadeMs('loopOut')) / 1000 : 0.6));
+      $('outEndHold').textContent = (hb === 0 ? 'none' : '+' + hb + (hb === 1 ? ' bar' : ' bars')) + ': fade starts ' + tl.toFixed(1) + ' s after the last smash'; }
     $('outFlashDelay').textContent = (S.feel.flashDelay || 0) === 0 ? 'none' : ((S.feel.flashDelay > 0 ? '+' : '') + S.feel.flashDelay + ' ms' + (S.feel.flashDelay > 0 ? ' (later)' : ' (earlier)'));
     const pxs = (v) => Math.round(v / 10) * 10;
     $('feelNote').innerHTML = (S.feel.sync === 'drums' ? 'Bouncing on the drums: each wall bounce lands on a drum hit when one is in reach, otherwise on the grid below. ' : '') + 'The ball meets the wall <b>' + S.feel.div + '</b> time' + (S.feel.div > 1 ? 's' : '') + ' a beat, so it flies at about <b>' + pxs(speed).toLocaleString('en-US') + ' px/s</b>' + (Math.abs(speed - 1800) < 150 ? ', about the speed of the reels we studied.' : ' (the reels we studied: about 1,800).') + (bestDiv !== S.feel.div ? ' At this tempo <b>' + bestDiv + ' a beat</b> is closest to that.' : '');
@@ -1687,7 +1694,7 @@
       caption: 'One ball. ' + nRings.toLocaleString('en-US') + ' rings. 🌙\n\n' + (S.title || S.artist ? '🎵 ' + [S.artist, S.title].filter(Boolean).join(' – ') + '\n\n' : '') + 'Which song should the ball escape to next?\n\n' + tags.slice(0, 5).join(' '),
       look: Object.assign({ follow: 0.5, cam_speed: 2.5, muffle: { on: !!mfv('muffle'), cutoff_hz: mfv('muffleHz'), rise_ms: mfv('muffleRise'), fall_ms: mfv('muffleFall') }, flash: { every: S.feel.flash === 'bass' || S.feel.flash == null ? 1 : S.feel.flash, strength: S.feel.flashStrength == null ? 1 : S.feel.flashStrength, delay_ms: S.feel.flashDelay || 0,
         latch: S.feel.flashLatch || 'bass_level',
-        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail(), fade_out_ms: fadeMs('loopOut'), fade_out_end_ms: fadeMs('loopOutEnd'), fade_in_ms: fadeMs('loopIn'), fade_in_early_ms: fadeMs('loopEarly') } } : {}),
+        zones: S.zones.map((z) => ({ start: +(z.b * T()).toFixed(4), end: +((z.b + z.n) * T()).toFixed(4), latch: z.latch || 'grid', every: z.every === 'bass' ? null : z.every, strength: z.strength, offset_ms: z.offset || 0 })) } }, S.loop ? { loop: { hold: loopTail() - 5, beats: loopTail(), fade_out_ms: fadeMs('loopOut'), fade_out_end_ms: fadeMs('loopOutEnd'), fade_in_ms: fadeMs('loopIn'), fade_in_early_ms: fadeMs('loopEarly'), hold_bars: holdBars() } } : { tail_s: +tailSeconds().toFixed(4), hold_bars: holdBars() }),
       studio: projectState(),
     };
   }
@@ -1804,6 +1811,12 @@
   $('inMuffleFall').addEventListener('input', (e) => { S.feel.muffleFall = +e.target.value; syncInputs(); });
   for (const id of ['inMuffleHz', 'inMuffleRise', 'inMuffleFall']) $(id).addEventListener('change', muffleChanged);
   document.querySelectorAll('#segLoop .btn').forEach((b) => (b.onclick = () => { S.loop = b.dataset.loop === '1'; syncInputs(); requestSim(0); }));
+  $('inEndHold').addEventListener('input', (e) => { S.feel.endHold = +e.target.value; syncInputs(); });
+  $('inEndHold').addEventListener('change', () => {          // the window on the song strip grows to cover the longer reel
+    const total = A ? A.duration : 1e9;
+    S.length = Math.max(S.length, Math.min(Math.ceil(reelLength() / T()) * T(), Math.max(LEN_MIN, total - S.start)));
+    syncInputs(); drawTL(); requestSim(0);
+  });
   $('btnShuffle').onclick = () => { S.feel.seed = S.feel.seed % 999 + 1; syncInputs(); requestSim(0); };
   document.querySelectorAll('#segRate .btn').forEach((b) => (b.onclick = () => { if (S.sections[sel]) { S.sections[sel].rate = +b.dataset.rate; updateSel(); drawTL(); requestSim(); } }));
   const deleteSel = () => { if (S.sections[sel]) { S.sections.splice(sel, 1); sel = -1; updateSel(); drawTL(); requestSim(); } };

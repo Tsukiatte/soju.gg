@@ -238,7 +238,7 @@ class Reel:
             self.loop_spin = float(self.loop.get('spin_turns', 1.25)) * sim.TAU
             self.pre = Preroll(s['shot'])
         else:
-            self.duration = round(self.finish + TAIL, 2)
+            self.duration = round(self.finish + float(look.get('tail_s', TAIL)), 2)
             self.n_frames = n = int(round(self.duration * FPS))
         self.counter = Counter()
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)

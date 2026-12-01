@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7179434d">
+<link rel="stylesheet" href="style.css?v=5be284f7">
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
@@ -218,6 +218,7 @@
                 <button class="btn small" data-loop="0" type="button">Fade out</button>
               </div>
             </div>
+            <label class="slider prop" data-tip="Extra bars after the last ring smashes. The song keeps playing at full volume, then fades. Makes the reel longer."><span class="prop-top">Hold before the fade-out <output id="outEndHold"></output></span><input id="inEndHold" type="range" min="0" max="16" step="1" value="0"></label>
             <div id="loopFadeRow">
               <div class="fade-viz">
                 <canvas id="fadeViz" aria-label="Loop transition: the song's ending fading out and its start fading back in around the loop point. Drag the dots to change it."></canvas>
@@ -580,9 +581,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="tip" id="uiTip" role="tooltip" hidden></div>
-<script>window.RINGS_VER = "7179434d";</script>
-<script src="drums.js?v=7179434d"></script>
-<script src="editor-ui.js?v=7179434d"></script>
-<script src="app.js?v=7179434d"></script>
+<script>window.RINGS_VER = "5be284f7";</script>
+<script src="drums.js?v=5be284f7"></script>
+<script src="editor-ui.js?v=5be284f7"></script>
+<script src="app.js?v=5be284f7"></script>
 </body>
 </html>
