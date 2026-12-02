@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0d0b1a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Animle Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230d0b1a'/%3E%3Crect x='2' y='2' width='12' height='12' fill='%23ff4d94' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="boot">
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- passphrase gate: this page holds no backend data; it only decrypts data.enc.json in the browser -->
+<section id="gate" aria-labelledby="gate-title">
+  <form id="gate-form" class="gate-card" autocomplete="off" novalidate>
+    <div class="gate-mark" aria-hidden="true">
+      <span class="gm-1">A</span><span class="gm-2">N</span><span class="gm-3">I</span><span class="gm-4">M</span><span class="gm-5">L</span><span class="gm-6">E</span>
+    </div>
+    <h1 id="gate-title">Operator console</h1>
+    <p class="gate-sub">Enter the passphrase to open the console.</p>
+    <label class="gate-label" for="gate-pass">Passphrase</label>
+    <div class="gate-field">
+      <input id="gate-pass" name="passphrase" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="gate-err" required>
+      <button type="button" id="gate-eye" class="btn sm" aria-pressed="false" aria-label="Show passphrase">SHOW</button>
+    </div>
+    <p id="gate-err" class="gate-err" role="alert" aria-live="assertive"></p>
+    <button type="submit" id="gate-go" class="btn go">UNLOCK</button>
+  </form>
+</section>
+
+<div id="app">
+  <header class="top">
+    <div class="top-in">
+      <div class="brand">
+        <span class="wordmark">ANIMLE</span>
+        <span class="tag">OPS</span>
+      </div>
+      <div class="top-meta">
+        <button type="button" id="health-chip" class="hchip" aria-label="Health status"></button>
+        <span id="built" class="built"></span>
+        <span id="plain-flag" class="flag" hidden>PLAIN DATA</span>
+        <button type="button" id="lock-btn" class="btn sm">LOCK</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <div class="tabs-in" role="tablist" aria-label="Console sections">
+      <button type="button" role="tab" id="t-overview" aria-controls="p-overview" data-tab="overview">OVERVIEW</button>
+      <button type="button" role="tab" id="t-schedule" aria-controls="p-schedule" data-tab="schedule">SCHEDULE</button>
+      <button type="button" role="tab" id="t-prompts" aria-controls="p-prompts" data-tab="prompts">PROMPTS</button>
+      <button type="button" role="tab" id="t-data" aria-controls="p-data" data-tab="data">DATA</button>
+      <button type="button" role="tab" id="t-health" aria-controls="p-health" data-tab="health">HEALTH<span id="health-count" class="tcount" hidden></span></button>
+      <button type="button" role="tab" id="t-ops" aria-controls="p-ops" data-tab="ops">OPS</button>
+    </div>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <section id="p-overview" class="view" role="tabpanel" aria-labelledby="t-overview" tabindex="-1" hidden></section>
+    <section id="p-schedule" class="view" role="tabpanel" aria-labelledby="t-schedule" tabindex="-1" hidden></section>
+    <section id="p-prompts" class="view" role="tabpanel" aria-labelledby="t-prompts" tabindex="-1" hidden></section>
+    <section id="p-data" class="view" role="tabpanel" aria-labelledby="t-data" tabindex="-1" hidden></section>
+    <section id="p-health" class="view" role="tabpanel" aria-labelledby="t-health" tabindex="-1" hidden></section>
+    <section id="p-ops" class="view" role="tabpanel" aria-labelledby="t-ops" tabindex="-1" hidden></section>
+  </main>
+</div>
+
+<dialog id="drawer" class="drawer" aria-labelledby="drawer-title">
+  <div class="drawer-head">
+    <button type="button" id="drawer-back" class="btn sm" hidden>BACK</button>
+    <div class="drawer-titles">
+      <div id="drawer-kicker" class="kicker"></div>
+      <h2 id="drawer-title"></h2>
+    </div>
+    <button type="button" id="drawer-close" class="btn sm">CLOSE</button>
+  </div>
+  <div id="drawer-body" class="drawer-body"></div>
+</dialog>
+
+<noscript><p class="noscript">This console needs JavaScript to unlock and render its data.</p></noscript>
+<script src="app.js" defer></script>
+</body>
+</html>
