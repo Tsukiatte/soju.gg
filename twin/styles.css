@@ -196,3 +196,8 @@ input:focus, select:focus { outline: 0; border-color: var(--green); }
 
 .hero-title { text-transform: uppercase; font-size: clamp(3rem, 9vw, 7.5rem); line-height: 0.92; }
 .neighbours-lede { margin-top: 1.2rem; }
+
+/* no text highlighting or drag-select; form fields stay typeable */
+body { -webkit-user-select: none; user-select: none; }
+input, select, textarea { -webkit-user-select: text; user-select: text; }
+img, a, canvas { -webkit-user-drag: none; }
