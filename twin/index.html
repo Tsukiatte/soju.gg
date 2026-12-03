@@ -73,6 +73,7 @@
 
     <!-- ───────── App ───────── -->
     <section id="app" hidden>
+      <div id="wizard" class="wizard" hidden></div>
       <div class="app-head">
         <h1 id="hello"></h1>
         <div id="tasteChips" class="chips"></div>
@@ -132,6 +133,12 @@
             <button class="btn primary" type="submit" data-sfx="primary">Save twin card</button>
           </form>
         </div>
+        <form id="emailForm" class="card form email-form" novalidate>
+          <h2>Email alerts</h2>
+          <p class="fine">Get an email when your twin shows up. Leave blank for none.</p>
+          <label>Email<input name="email" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com"></label>
+          <button class="btn primary" type="submit" data-sfx="primary">Save email</button>
+        </form>
         <div class="danger">
           <button id="deleteBtn" class="btn ghost small" type="button">Delete my account and data</button>
         </div>

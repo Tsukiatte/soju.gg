@@ -202,3 +202,23 @@ body { -webkit-user-select: none; user-select: none; }
 input, select, textarea { -webkit-user-select: text; user-select: text; }
 img, a, canvas { -webkit-user-drag: none; }
 .scan-row { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+
+/* guided setup */
+#app.setup > .app-head, #app.setup > .tabs, #app.setup > .panel { display: none; }
+.wizard { min-height: 62vh; display: grid; place-items: center; }
+.wz-card { width: min(560px, 100%); background: var(--surface); border-radius: 28px; padding: clamp(1.5rem, 5vw, 2.6rem); }
+.wz-card h2 { font-size: clamp(1.7rem, 4.5vw, 2.5rem); margin-bottom: .6rem; }
+.wz-hint { min-height: 1.3em; }
+.wz-body { margin: 1.4rem 0 .4rem; }
+.wz-body input { font-size: 1.25rem; padding: 1rem 1.1rem; }
+.wz-dots { display: flex; gap: 6px; margin-bottom: 1.4rem; }
+.wz-dots i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-2); transition: background .3s; }
+.wz-dots i.on { background: var(--green); }
+.wz-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6rem; }
+.wz-grid.years { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
+.pick { background: var(--surface-2); color: var(--text); border: 1.5px solid transparent; border-radius: 14px; padding: .7rem .5rem; font: 600 1rem var(--font); cursor: pointer; transition: transform .18s var(--ease), border-color .18s, background .18s; }
+.pick.big { padding: 1.15rem .8rem; font-size: 1.05rem; }
+.pick:hover { transform: translateY(-2px); border-color: #55556a; }
+.pick.on { background: var(--green); color: #05130a; }
+.wz-body + .cta-row { margin-top: 1.4rem; }
+.email-form { margin-top: 1.2rem; max-width: 520px; }
