@@ -229,8 +229,8 @@ function wizardSteps(d) {
       body: () => picks('joinedYear', years, d.joinedYear, 'years'), read: () => { if (!d.joinedYear) return 'Pick a year.'; } },
     { title: 'When do you mostly listen?', hint: '',
       body: () => picks('listenTime', times, d.listenTime), read: () => { if (!d.listenTime) return 'Pick one.'; } },
-    { title: 'Your top artists', hint: 'Copy them from the Top Artists slide in your Wrapped. One is enough, five is better.',
-      body: () => `<div class="wz-stack">${[0, 1, 2, 3, 4].map((n) => `<input ${n ? '' : 'id="wzInput"'} data-artist="${n}" maxlength="60" placeholder="Artist ${n + 1}" value="${esc(d.artists[n] || '')}">`).join('')}</div>`,
+    { title: 'Your top artists', hint: 'From the Top Artists slide in your Wrapped. Start typing and pick from the list.',
+      body: () => `<div class="wz-stack">${[0, 1, 2, 3, 4].map((n) => `<input ${n ? '' : 'id="wzInput"'} data-artist="${n}" data-suggest="artist" autocomplete="off" maxlength="60" placeholder="Artist ${n + 1}" value="${esc(d.artists[n] || '')}">`).join('')}</div>`,
       read: () => { d.artists = $$('[data-artist]').map((el) => el.value.trim()); if (!d.artists.some(Boolean)) return 'Add at least one artist.'; } },
     { title: 'Got an Audio Twin?', hint: '',
       body: () => `<ol class="how"><li>Open Spotify on your phone.</li><li>Open your 2026 Wrapped.</li><li>Swipe to the slide called <b>Audio Twin</b>.</li><li>Screenshot it, so you can copy from it next.</li></ol>${picks('hasCard', [['yes', 'I have it'], ['no', 'No twin this year']], d.hasCard)}`,
@@ -251,8 +251,8 @@ function wizardSteps(d) {
         body: () => withArt(c, 'listenTime', picks('card.listenTime', times, c.listenTime)), read: () => { if (!c.listenTime) return 'Pick one.'; } },
       { title: 'What year did they join?', hint: '',
         body: () => withArt(c, 'joinedYear', picks('card.joinedYear', years, c.joinedYear, 'years')), read: () => { if (!c.joinedYear) return 'Pick a year.'; } },
-      { title: 'The song on the card?', hint: 'Title only. Skip it if you are not sure.',
-        body: () => withArt(c, 'song', field('maxlength="120" placeholder="Song title"', c.song)), read: (v) => { c.song = v; } },
+      { title: 'The song on the card?', hint: 'Start typing and pick from the list. Skip it if you are not sure.',
+        body: () => withArt(c, 'song', field('maxlength="120" placeholder="Song title" data-suggest="track" autocomplete="off"', c.song)), read: (v) => { c.song = v; } },
     );
   }
   steps.push(
@@ -341,6 +341,7 @@ async function saveArtists(e) {
   try {
     await api('/api/me/artists', { method: 'PUT', body: { artists: Object.values(formData(e.target)).filter(Boolean) } });
     state.me = await api('/api/me');
+    fillForm(e.target, Object.fromEntries([0, 1, 2, 3, 4].map((n) => ['a' + n, state.me.topArtists[n]?.name || ''])));
     paintHead(); play('saved'); toast('Artists saved.');
   } catch (err) { toast(err.message, true); }
 }
@@ -353,6 +354,55 @@ async function logIn(e) {
     play('saved');
     await showApp();
   } catch (err) { toast(err.message, true); }
+}
+
+// ───────── name suggestions: artists and songs get the catalogue's spelling ─────────
+const sg = { box: null, input: null, items: [], active: -1, timer: 0, seq: 0 };
+function closeSuggest() { if (sg.box) sg.box.hidden = true; sg.items = []; sg.active = -1; }
+function paintSuggest() {
+  if (!sg.box) { sg.box = Object.assign(document.createElement('div'), { className: 'suggest' }); sg.box.setAttribute('role', 'listbox'); document.body.append(sg.box); }
+  const r = sg.input.getBoundingClientRect();
+  Object.assign(sg.box.style, { top: r.bottom + scrollY + 4 + 'px', left: r.left + scrollX + 'px', width: r.width + 'px' });
+  sg.box.innerHTML = sg.items.map((it, n) => `<button type="button" role="option" class="${n === sg.active ? 'on' : ''}" data-sg="${n}"><b>${esc(it.name)}</b>${it.artist ? `<span>${esc(it.artist)}</span>` : ''}</button>`).join('');
+  sg.box.hidden = false;
+}
+function pickSuggest(n) {
+  const it = sg.items[n], input = sg.input;
+  if (!it || !input) return;
+  input.value = it.name;
+  sg.seq++;
+  closeSuggest();
+  play('tap');
+  input.focus();
+}
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (!t.dataset?.suggest) return;
+  clearTimeout(sg.timer);
+  const text = t.value.trim(), seq = ++sg.seq;
+  if (text.length < 2) return closeSuggest();
+  sg.timer = setTimeout(async () => {
+    try {
+      const { items } = await api(`/api/suggest?type=${t.dataset.suggest}&q=${encodeURIComponent(text)}`);
+      if (seq !== sg.seq || document.activeElement !== t) return;
+      sg.input = t; sg.items = items; sg.active = -1;
+      if (items.length) paintSuggest(); else closeSuggest();
+    } catch { closeSuggest(); }
+  }, 180);
+});
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-sg]'); if (b) { e.preventDefault(); pickSuggest(Number(b.dataset.sg)); } });
+document.addEventListener('focusout', (e) => { if (e.target.dataset?.suggest) setTimeout(() => { if (document.activeElement !== sg.input) closeSuggest(); }, 150); });
+// Returns true when the key was used by the suggestion list.
+function suggestKey(e) {
+  if (!sg.items.length || e.target !== sg.input) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    sg.active = (sg.active + (e.key === 'ArrowDown' ? 1 : -1) + sg.items.length + (sg.active < 0 && e.key === 'ArrowUp' ? 1 : 0)) % sg.items.length;
+    paintSuggest(); e.preventDefault(); return true;
+  }
+  if (e.key === 'Enter' && sg.active >= 0) { pickSuggest(sg.active); e.preventDefault(); return true; }
+  if (e.key === 'Escape') { closeSuggest(); return true; }
+  if (e.key === 'Enter') closeSuggest();
+  return false;
 }
 
 // ───────── chat ─────────
@@ -549,6 +599,7 @@ $('#loginForm').addEventListener('submit', logIn);
 $('#chatForm').addEventListener('submit', sendMsg);
 $('#scrim').addEventListener('click', closeChat);
 addEventListener('keydown', (e) => {
+  if (suggestKey(e)) return;
   if (e.key === 'Escape') closeChat();
   if (e.key === 'Enter' && state.wz && e.target.closest('#wizard') && e.target.tagName === 'INPUT') wizardNext();
 });

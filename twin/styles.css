@@ -242,3 +242,11 @@ img, a, canvas { -webkit-user-drag: none; }
 @media (max-width: 560px) { .wz-split { grid-template-columns: 1fr; } }
 .wz-card:has(.wz-split) { width: min(740px, 100%); }
 .wz-split > div { min-width: 0; }
+
+/* name suggestions */
+.suggest { position: absolute; z-index: 70; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 4px; box-shadow: 0 18px 40px rgba(0, 0, 0, .5); display: grid; }
+.suggest button { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; background: none; border: 0; color: var(--text); font: 400 1rem var(--font); text-align: left; padding: .6rem .75rem; border-radius: 10px; cursor: pointer; }
+.suggest button b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggest button span { color: var(--muted); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.suggest button:hover, .suggest button.on { background: var(--green); color: #05130a; }
+.suggest button:hover span, .suggest button.on span { color: #05130a; }

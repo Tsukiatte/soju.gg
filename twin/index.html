@@ -126,18 +126,18 @@
               <label>Their star sign<select name="zodiac" required></select></label>
               <label>When they listen<select name="listenTime" required></select></label>
             </div>
-            <label>The song of theirs Wrapped showed you<input name="song" maxlength="120" placeholder="Song title"></label>
+            <label>The song of theirs Wrapped showed you<input name="song" maxlength="120" data-suggest="track" autocomplete="off" placeholder="Song title"></label>
             <button class="btn primary" type="submit" data-sfx="primary">Save twin card</button>
           </form>
         </div>
         <form id="artistsForm" class="card form email-form" novalidate>
           <h2>Your top artists</h2>
           <p class="fine">From your Wrapped. Used for taste matches.</p>
-          <input name="a0" maxlength="60" placeholder="Artist 1" aria-label="Artist 1">
-          <input name="a1" maxlength="60" placeholder="Artist 2" aria-label="Artist 2">
-          <input name="a2" maxlength="60" placeholder="Artist 3" aria-label="Artist 3">
-          <input name="a3" maxlength="60" placeholder="Artist 4" aria-label="Artist 4">
-          <input name="a4" maxlength="60" placeholder="Artist 5" aria-label="Artist 5">
+          <input name="a0" maxlength="60" data-suggest="artist" autocomplete="off" placeholder="Artist 1" aria-label="Artist 1">
+          <input name="a1" maxlength="60" data-suggest="artist" autocomplete="off" placeholder="Artist 2" aria-label="Artist 2">
+          <input name="a2" maxlength="60" data-suggest="artist" autocomplete="off" placeholder="Artist 3" aria-label="Artist 3">
+          <input name="a3" maxlength="60" data-suggest="artist" autocomplete="off" placeholder="Artist 4" aria-label="Artist 4">
+          <input name="a4" maxlength="60" data-suggest="artist" autocomplete="off" placeholder="Artist 5" aria-label="Artist 5">
           <button class="btn primary" type="submit" data-sfx="primary">Save artists</button>
         </form>
         <form id="emailForm" class="card form email-form" novalidate>
