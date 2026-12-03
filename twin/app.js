@@ -304,12 +304,13 @@ async function scanCard(file) {
     if (!file) return;
     say('Reading…');
     const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+    if (bmp.height / bmp.width < 1.3 || bmp.height / bmp.width > 2.6) throw new Error('Use a full phone screenshot of the card.');
+    const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bmp.width * scale);
     canvas.height = Math.round(bmp.height * scale);
     canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const image = canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
+    const image = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
     const { card } = await api('/api/twin-card/scan', { method: 'POST', body: { image, mediaType: 'image/jpeg' } });
     const found = Object.fromEntries(Object.entries(card).filter(([, v]) => v !== null && v !== ''));
     fillForm($('#cardForm'), found);
