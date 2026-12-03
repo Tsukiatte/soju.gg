@@ -162,14 +162,11 @@ const formData = (form) => {
 async function saveProfile(e) {
   e.preventDefault();
   try {
-    const first = !state.me.profile;
     await api('/api/me/profile', { method: 'PUT', body: formData(e.target) });
     state.me = await api('/api/me');
     paintHead();
     play('saved');
     toast('Saved.');
-    if (first && !state.me.card && $('#cardForm').elements.age.value === '') $('#cardForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    else if (first) showTab('twin', { silent: true });
   } catch (err) { toast(err.message, true); }
 }
 async function saveCard(e) {
@@ -183,7 +180,7 @@ async function saveCard(e) {
   } catch (err) { toast(err.message, true); }
 }
 
-// ───────── guided setup: one question at a time ─────────
+// ───────── guided setup: one question at a time, account made at the end ─────────
 const SIGNS = [['Capricorn', 1, 19], ['Aquarius', 2, 18], ['Pisces', 3, 20], ['Aries', 4, 19], ['Taurus', 5, 20], ['Gemini', 6, 20], ['Cancer', 7, 22], ['Leo', 8, 22], ['Virgo', 9, 22], ['Libra', 10, 22], ['Scorpio', 11, 21], ['Sagittarius', 12, 21], ['Capricorn', 12, 31]];
 function fromBirthday(v) {
   const [y, m, d] = String(v).split('-').map(Number);
@@ -193,99 +190,143 @@ function fromBirthday(v) {
   if (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d)) age--;
   return { age, zodiac: SIGNS.find(([, mm, dd]) => m < mm || (m === mm && d <= dd))[0] };
 }
-const hourBucket = (h) => (h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : h >= 17 && h < 22 ? 'evening' : 'night');
-function guessListen(hoursUtc) {
-  if (!hoursUtc) return '';
-  const shift = Math.round(-new Date().getTimezoneOffset() / 60);
-  const tally = {};
-  hoursUtc.forEach((n, h) => { const b = hourBucket((h + shift + 24) % 24); tally[b] = (tally[b] || 0) + n; });
-  return Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0];
-}
 function guessPlace() {
   let city = '';
   try { city = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').split('/').pop().replace(/_/g, ' '); } catch { /* no guess */ }
   if (/^(UTC|GMT|Etc)/i.test(city)) city = '';
   return { city, country: ((navigator.language || '').split('-')[1] || '').toUpperCase().slice(0, 2) };
 }
+const YEARS = Array.from({ length: new Date().getFullYear() - 2007 }, (_, i) => new Date().getFullYear() - i);
+const picks = (key, options, value, cls = '') => `<div class="wz-grid ${cls}">${options.map(([v, label]) => `<button type="button" class="pick ${cls === 'years' ? '' : 'big'} ${String(value) === String(v) ? 'on' : ''}" data-pick="${key}" data-value="${esc(v)}">${esc(label)}</button>`).join('')}</div>`;
+const field = (attrs, value) => `<input id="wzInput" ${attrs} value="${esc(value ?? '')}">`;
 
-const WZ_STEPS = [
-  { title: 'When is your birthday?', hint: 'Gives us your age and star sign. The date is not saved.',
-    body: (d) => `<input id="wzInput" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${esc(d.birthday || '')}">`,
-    read: (d, v) => { const b = fromBirthday(v); if (!b || b.age < 0 || b.age > 110) return 'Pick your birthday.'; Object.assign(d, { birthday: v }, b); } },
-  { title: 'Where do you live?', hint: 'City only.',
-    body: (d) => `<input id="wzInput" maxlength="80" autocomplete="address-level2" placeholder="City" value="${esc(d.city || '')}">`,
-    read: (d, v) => { if (!v) return 'Type your city.'; d.city = v; } },
-  { title: 'What year did you join Spotify?', hint: 'A guess is fine. You can fix it later.',
-    body: (d) => `<div class="wz-grid years">${Array.from({ length: new Date().getFullYear() - 2007 }, (_, i) => new Date().getFullYear() - i).map((y) => `<button type="button" class="pick ${d.joinedYear === y ? 'on' : ''}" data-pick="joinedYear" data-value="${y}">${y}</button>`).join('')}</div>`,
-    read: (d) => { if (!d.joinedYear) return 'Pick a year.'; } },
-  { title: 'When do you mostly listen?', hint: (d) => (d.listenGuessed ? 'Picked from your recent plays. Change it if it looks wrong.' : ''),
-    body: (d) => `<div class="wz-grid">${state.config.listenTimes.map((t) => `<button type="button" class="pick big ${d.listenTime === t ? 'on' : ''}" data-pick="listenTime" data-value="${t}">${cap(t)}</button>`).join('')}</div>`,
-    read: (d) => { if (!d.listenTime) return 'Pick one.'; } },
-  { title: 'Got an Audio Twin card?', hint: 'It is the Audio Twin slide in your Wrapped.',
-    body: (d) => `<div class="wz-grid">
-        ${state.config.scan ? `<button type="button" class="pick big ${d.cardMode === 'scan' ? 'on' : ''}" data-wzscan>Upload a screenshot</button>` : ''}
-        <button type="button" class="pick big ${d.cardMode === 'type' ? 'on' : ''}" data-pick="cardMode" data-value="type">Type it in</button>
-        <button type="button" class="pick big ${d.cardMode === 'skip' ? 'on' : ''}" data-pick="cardMode" data-value="skip">No twin this year</button>
-      </div><p id="wzNote" class="fine">${esc(d.cardNote || '')}</p>`,
-    read: (d) => { if (!d.cardMode) return 'Pick one.'; } },
-  { title: 'Want an email when your twin shows up?', hint: 'Optional. Only used for twin and message alerts.',
-    body: (d) => `<input id="wzInput" type="email" maxlength="254" autocomplete="email" placeholder="you@example.com" value="${esc(d.email || '')}">`,
-    read: (d, v) => { if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'That email does not look right.'; d.email = v; } },
-];
+// A drawing of what the Audio Twin card tells you, with the detail being asked for lit up.
+const CARD_ROWS = [['age', 'Age'], ['city', 'City'], ['zodiac', 'Star sign'], ['listenTime', 'Listens'], ['joinedYear', 'Joined Spotify'], ['song', 'A song of theirs']];
+function cardArt(c, hot) {
+  return `<figure class="card-art" aria-hidden="true">
+    <figcaption>Your Audio Twin</figcaption>
+    ${CARD_ROWS.map(([k, label]) => `<div class="${k === hot ? 'hot' : ''}"><span>${label}</span><b>${c[k] ? esc(k === 'listenTime' ? cap(c[k]) : c[k]) : k === hot ? 'this one' : '···'}</b></div>`).join('')}
+    <small>A sketch, not the real slide. Yours shows these six things.</small>
+  </figure>`;
+}
+const withArt = (c, hot, inner) => `<div class="wz-split">${cardArt(c, hot)}<div>${inner}</div></div>`;
+
+function wizardSteps(d) {
+  const signs = state.config.zodiac.map((z) => [z, z]);
+  const times = state.config.listenTimes.map((t) => [t, cap(t)]);
+  const years = YEARS.map((y) => [y, y]);
+  const steps = [
+    { title: 'Pick a name', hint: 'You log in with it, and people see it.',
+      body: () => field('maxlength="24" autocomplete="username" placeholder="Name"', d.name),
+      read: async (v) => { const r = await api('/api/name-available?name=' + encodeURIComponent(v)); if (!r.ok) return r.error; d.name = v; } },
+    { title: 'When is your birthday?', hint: 'Gives us your age and star sign. The date is not saved.',
+      body: () => field(`type="date" max="${new Date().toISOString().slice(0, 10)}"`, d.birthday),
+      read: (v) => { const b = fromBirthday(v); if (!b || b.age < 0 || b.age > 110) return 'Pick your birthday.'; Object.assign(d, { birthday: v }, b); } },
+    { title: 'Where do you live?', hint: 'City only.',
+      body: () => field('maxlength="80" autocomplete="address-level2" placeholder="City"', d.city),
+      read: (v) => { if (!v) return 'Type your city.'; d.city = v; } },
+    { title: 'What year did you join Spotify?', hint: 'Your twin’s card shows this, so try to get it right. Tip: search your email for your oldest Spotify message.',
+      body: () => picks('joinedYear', years, d.joinedYear, 'years'), read: () => { if (!d.joinedYear) return 'Pick a year.'; } },
+    { title: 'When do you mostly listen?', hint: '',
+      body: () => picks('listenTime', times, d.listenTime), read: () => { if (!d.listenTime) return 'Pick one.'; } },
+    { title: 'Your top artists', hint: 'Copy them from the Top Artists slide in your Wrapped. One is enough, five is better.',
+      body: () => `<div class="wz-stack">${[0, 1, 2, 3, 4].map((n) => `<input ${n ? '' : 'id="wzInput"'} data-artist="${n}" maxlength="60" placeholder="Artist ${n + 1}" value="${esc(d.artists[n] || '')}">`).join('')}</div>`,
+      read: () => { d.artists = $$('[data-artist]').map((el) => el.value.trim()); if (!d.artists.some(Boolean)) return 'Add at least one artist.'; } },
+    { title: 'Got an Audio Twin?', hint: '',
+      body: () => `<ol class="how"><li>Open Spotify on your phone.</li><li>Open your 2026 Wrapped.</li><li>Swipe to the slide called <b>Audio Twin</b>.</li><li>Screenshot it, so you can copy from it next.</li></ol>${picks('hasCard', [['yes', 'I have it'], ['no', 'No twin this year']], d.hasCard)}`,
+      read: () => { if (!d.hasCard) return 'Pick one.'; } },
+  ];
+  if (d.hasCard === 'yes') {
+    const c = d.card;
+    steps.push(
+      { title: 'How old is your twin?', hint: 'The age on the card.',
+        body: () => withArt(c, 'age', field('type="number" min="18" max="110" inputmode="numeric" placeholder="Age"', c.age)),
+        read: (v) => { const n = Number(v); if (!(n >= 18 && n <= 110)) return 'Type the age on the card.'; c.age = n; } },
+      { title: 'Which city are they in?', hint: 'City only, as the card spells it.',
+        body: () => withArt(c, 'city', field('maxlength="80" placeholder="City"', c.city)),
+        read: (v) => { if (!v) return 'Type the city on the card.'; c.city = v; } },
+      { title: 'Their star sign?', hint: '',
+        body: () => withArt(c, 'zodiac', picks('card.zodiac', signs, c.zodiac, 'signs')), read: () => { if (!c.zodiac) return 'Pick one.'; } },
+      { title: 'When do they listen?', hint: 'Pick the closest to what the card says.',
+        body: () => withArt(c, 'listenTime', picks('card.listenTime', times, c.listenTime)), read: () => { if (!c.listenTime) return 'Pick one.'; } },
+      { title: 'What year did they join?', hint: '',
+        body: () => withArt(c, 'joinedYear', picks('card.joinedYear', years, c.joinedYear, 'years')), read: () => { if (!c.joinedYear) return 'Pick a year.'; } },
+      { title: 'The song on the card?', hint: 'Title only. Skip it if you are not sure.',
+        body: () => withArt(c, 'song', field('maxlength="120" placeholder="Song title"', c.song)), read: (v) => { c.song = v; } },
+    );
+  }
+  steps.push(
+    { title: 'Email you when your twin shows up?', hint: 'Optional.',
+      body: () => field('type="email" maxlength="254" autocomplete="email" placeholder="you@example.com"', d.email),
+      read: (v) => { if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'That email does not look right.'; d.email = v; } },
+    { title: 'Last one: set a password', hint: 'At least 8 characters. You need it to log back in.',
+      body: () => field('type="password" maxlength="200" autocomplete="new-password" placeholder="Password"', ''),
+      read: (v, raw) => { if (raw.length < 8) return 'Use at least 8 characters.'; d.password = raw; } },
+  );
+  return steps;
+}
 
 function startWizard() {
-  const me = state.me, sug = me.suggest?.profile || {}, place = guessPlace();
-  const listen = guessListen(me.hoursUtc);
-  state.wz = { i: 0, d: {
-    city: sug.city || place.city, country: sug.country || place.country,
-    joinedYear: sug.joinedYear || null, listenTime: listen || sug.listenTime || '', listenGuessed: !!listen,
-    email: me.email || '', cardMode: '',
-  } };
+  const place = guessPlace();
+  state.wz = { i: 0, d: { name: '', city: '', country: place.country, joinedYear: null, listenTime: '', artists: [], hasCard: '', card: {}, email: '' } };
+  $('#landing').hidden = true;
+  $('#app').hidden = false;
   $('#app').classList.add('setup');
   $('#wizard').hidden = false;
+  scrollTo({ top: 0 });
   renderWizard();
 }
 function renderWizard() {
-  const { i, d } = state.wz, step = WZ_STEPS[i], last = i === WZ_STEPS.length - 1;
-  const hint = typeof step.hint === 'function' ? step.hint(d) : step.hint;
+  const { i, d } = state.wz, steps = wizardSteps(d), step = steps[i], last = i === steps.length - 1;
   $('#wizard').innerHTML = `<div class="wz-card pop">
-    <div class="wz-dots" aria-hidden="true">${WZ_STEPS.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>
-    <p class="kicker">Step ${i + 1} of ${WZ_STEPS.length}</p>
+    <div class="wz-dots" aria-hidden="true">${steps.map((_, n) => `<i class="${n <= i ? 'on' : ''}"></i>`).join('')}</div>
+    <p class="kicker">Step ${i + 1} of ${steps.length}</p>
     <h2>${step.title}</h2>
-    <p class="fine wz-hint">${esc(hint)}</p>
-    <div class="wz-body">${step.body(d)}</div>
+    <p class="fine wz-hint">${esc(step.hint)}</p>
+    <div class="wz-body">${step.body()}</div>
     <div class="cta-row">
-      ${i ? '<button id="wzBack" class="btn ghost" type="button">Back</button>' : ''}
+      <button id="wzBack" class="btn ghost" type="button">${i ? 'Back' : 'Cancel'}</button>
       <button id="wzNext" class="btn primary" type="button">${last ? 'Finish' : 'Next'}</button>
     </div>
   </div>`;
   $('#wzInput')?.focus();
 }
+let wizardBusy = false;
 async function wizardNext() {
-  const { i, d } = state.wz;
-  const err = WZ_STEPS[i].read(d, ($('#wzInput')?.value || '').trim());
-  if (err) return toast(err, true);
-  if (i < WZ_STEPS.length - 1) { state.wz.i++; play('tab'); return renderWizard(); }
-  await api('/api/me/profile', { method: 'PUT', body: { name: state.me.name, age: d.age, city: d.city, country: d.country, zodiac: d.zodiac, listenTime: d.listenTime, joinedYear: d.joinedYear } });
-  if (d.email !== (state.me.email || '')) await api('/api/me/email', { method: 'PUT', body: { email: d.email } });
-  let cardSaved = false;
-  if (d.cardMode === 'scan') {
-    try { await api('/api/me/twin-card', { method: 'PUT', body: formData($('#cardForm')) }); cardSaved = true; } catch { /* some details missing: finish them by hand */ }
-  }
-  state.me = await api('/api/me');
+  if (wizardBusy) return;
+  wizardBusy = true;
+  try {
+    const { i, d } = state.wz, steps = wizardSteps(d), raw = $('#wzInput')?.value || '';
+    const err = await steps[i].read(raw.trim(), raw);
+    if (err) return toast(err, true);
+    if (i < wizardSteps(d).length - 1) { state.wz.i++; play('tab'); return renderWizard(); }
+    await api('/api/signup', { method: 'POST', body: {
+      name: d.name, password: d.password, email: d.email, artists: d.artists.filter(Boolean),
+      profile: { age: d.age, city: d.city, country: d.country, zodiac: d.zodiac, listenTime: d.listenTime, joinedYear: d.joinedYear },
+      card: d.hasCard === 'yes' ? d.card : null,
+    } });
+    state.wz = null;
+    state.me = await api('/api/me');
+    $('#wizard').hidden = true;
+    $('#app').classList.remove('setup');
+    play('saved');
+    await showApp(d.hasCard === 'yes' ? 'twin' : 'taste');
+  } catch (err) { toast(err.message, true); } finally { wizardBusy = false; }
+}
+function wizardBack() {
+  play('tab');
+  if (state.wz.i > 0) { state.wz.i--; return renderWizard(); }
   state.wz = null;
   $('#wizard').hidden = true;
   $('#app').classList.remove('setup');
-  paintHead();
-  fillForm($('#profileForm'), { name: state.me.name, ...state.me.profile });
-  fillForm($('#emailForm'), { email: state.me.email });
-  play('saved');
-  if (d.cardMode !== 'skip' && !cardSaved) {
-    await showTab('details', { silent: true });
-    $('#cardForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return toast('Last bit: add your twin card.');
-  }
-  showTab(d.cardMode === 'skip' ? 'taste' : 'twin', { silent: true });
+  showLanding();
+}
+function wizardPick(key, value) {
+  const d = state.wz.d, target = key.startsWith('card.') ? d.card : d, k = key.replace('card.', '');
+  target[k] = k === 'joinedYear' ? Number(value) : value;
+  play('tap');
+  renderWizard();
+  return wizardNext();
 }
 async function saveEmail(e) {
   e.preventDefault();
@@ -295,33 +336,23 @@ async function saveEmail(e) {
     play('saved'); toast(state.me.email ? 'Email saved.' : 'Email removed.');
   } catch (err) { toast(err.message, true); }
 }
-
-// Shrinks the screenshot in the browser, sends it to be read, and fills the form for the person to check.
-async function scanCard(file) {
-  const note = state.wz ? $('#wzNote') : $('#scanNote');
-  const say = (t) => { if (state.wz) { state.wz.d.cardNote = t; } const el = state.wz ? $('#wzNote') : note; if (el) el.textContent = t; };
+async function saveArtists(e) {
+  e.preventDefault();
   try {
-    if (!file) return;
-    say('Reading…');
-    const bmp = await createImageBitmap(file);
-    if (bmp.height / bmp.width < 1.3 || bmp.height / bmp.width > 2.6) throw new Error('Use a full phone screenshot of the card.');
-    const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const image = canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
-    const { card } = await api('/api/twin-card/scan', { method: 'POST', body: { image, mediaType: 'image/jpeg' } });
-    const found = Object.fromEntries(Object.entries(card).filter(([, v]) => v !== null && v !== ''));
-    fillForm($('#cardForm'), found);
-    const missing = Object.keys(card).length - Object.keys(found).length;
-    if (state.wz) { state.wz.d.cardMode = 'scan'; state.wz.d.cardNote = missing ? `Got ${Object.keys(found).length} of 6 details. You can add the rest after.` : `Got it: ${[found.age, found.city, found.zodiac].filter(Boolean).join(', ')}.`; renderWizard(); }
-    else say(missing ? `Filled ${Object.keys(found).length} of 6. Add the rest, then save.` : 'Filled. Check it, then save.');
+    await api('/api/me/artists', { method: 'PUT', body: { artists: Object.values(formData(e.target)).filter(Boolean) } });
+    state.me = await api('/api/me');
+    paintHead(); play('saved'); toast('Artists saved.');
+  } catch (err) { toast(err.message, true); }
+}
+async function logIn(e) {
+  e.preventDefault();
+  try {
+    await api('/api/login', { method: 'POST', body: formData(e.target) });
+    state.me = await api('/api/me');
+    e.target.reset();
     play('saved');
-  } catch (err) {
-    say('');
-    toast(err.message || 'Could not read that image.', true);
-  } finally { $('#scanFile').value = ''; }
+    await showApp();
+  } catch (err) { toast(err.message, true); }
 }
 
 // ───────── chat ─────────
@@ -433,35 +464,24 @@ function showLanding() {
   $('#landing').hidden = false;
   $('#app').hidden = true;
   $('#navUser').hidden = true;
-  const { spotify, demo } = state.config;
-  $('#loginBtn').href = API + '/auth/login';
-  $('#demoBtn').hidden = !demo;
-  $('#loginBtn').classList.toggle('disabled', !spotify);
-  if (!spotify) $('#loginBtn').setAttribute('aria-disabled', 'true');
-  const err = new URLSearchParams(location.search).get('error');
-  const messages = {
-    spotify_denied: 'Spotify sign-in was cancelled.', bad_state: 'That sign-in link expired. Try again.',
-    spotify_failed: 'Spotify did not let us in. If this app is still in development mode, your account has to be on its allowlist.',
-    spotify_not_configured: 'Spotify sign-in is not set up on this server yet.',
-  };
-  $('#landingNote').textContent = state.offline ? 'Server unreachable. Try again soon.' : messages[err] || (spotify ? 'Free.' : 'Spotify sign-in is not set up yet.');
-  if (err) history.replaceState(null, '', './');
+  $('#demoBtn').hidden = !state.config.demo;
+  $('#landingNote').textContent = state.offline ? 'Server unreachable. Try again soon.' : 'Free. No Spotify login needed.';
   heroRings($('#heroFx'));
 }
 
-async function showApp() {
+async function showApp(tab = 'twin') {
   $('#landing').hidden = true;
   $('#app').hidden = false;
   $('#navUser').hidden = false;
   paintHead();
   const me = state.me;
-  fillForm($('#profileForm'), { name: me.name, ...(me.profile || me.suggest?.profile || {}) });
-  fillForm($('#cardForm'), me.card || me.suggest?.card);
-  $('#scanRow').hidden = !state.config.scan;
-  connectSocket();
+  fillForm($('#profileForm'), me.profile);
+  fillForm($('#cardForm'), me.card);
   fillForm($('#emailForm'), { email: me.email });
-  if (!me.profile) return startWizard();
-  await showTab('twin', { silent: true });
+  fillForm($('#artistsForm'), Object.fromEntries(me.topArtists.slice(0, 5).map((x, n) => ['a' + n, x.name])));
+  if (!state.ws || state.ws.readyState > 1) connectSocket();
+  scrollTo({ top: 0 });
+  await showTab(tab, { silent: true });
 }
 
 document.addEventListener('click', async (e) => {
@@ -476,19 +496,12 @@ document.addEventListener('click', async (e) => {
       return openChat(await api('/api/conversations', { method: 'POST', body: { userId: t.dataset.chat, kind: t.dataset.kind } }));
     }
     if (t.dataset.open) return openChat({ id: t.dataset.open, kind: t.dataset.kind, with: { id: t.dataset.uid, name: t.dataset.name, avatar: t.dataset.avatar || null } });
-    if (t.id === 'scanBtn' || t.hasAttribute('data-wzscan')) return $('#scanFile').click();
+    if (t.id === 'startBtn') return startWizard();
+    if (t.id === 'showLoginBtn') { const f = $('#loginForm'); f.hidden = !f.hidden; f.classList.add('in'); return f.hidden || f.elements.name.focus(); }
     if (t.id === 'wzNext') return await wizardNext();
-    if (t.id === 'wzBack') { state.wz.i--; play('tab'); return renderWizard(); }
-    if (t.dataset.pick && state.wz) {
-      const v = t.dataset.value;
-      state.wz.d[t.dataset.pick] = t.dataset.pick === 'joinedYear' ? Number(v) : v;
-      if (t.dataset.pick === 'listenTime') state.wz.d.listenGuessed = false;
-      play('tap'); renderWizard();
-      if (t.dataset.pick !== 'cardMode') return await wizardNext();
-      return;
-    }
+    if (t.id === 'wzBack') return wizardBack();
+    if (t.dataset.pick && state.wz) return await wizardPick(t.dataset.pick, t.dataset.value);
     if (t.id === 'shareBtn') { await navigator.clipboard.writeText(new URL('./', location.href).href); play('saved'); return toast('Invite link copied.'); }
-    if (t.id === 'loginBtn' && t.classList.contains('disabled')) { e.preventDefault(); return toast('Spotify sign-in is not set up yet. Try the demo.', true); }
     if (t.id === 'demoBtn') { await api('/api/demo/login', { method: 'POST' }); state.me = await api('/api/me'); return showApp(); }
     if (t.id === 'logoutBtn') { play('tap'); await api('/api/logout', { method: 'POST' }); return location.assign('./'); }
     if (t.id === 'closeChat') return closeChat();
@@ -523,7 +536,6 @@ document.addEventListener('change', async (e) => {
       state.me.localOptIn = t.checked; if (!t.checked) state.me.hasLocation = false;
       return renderLocal();
     }
-    if (t.id === 'scanFile') return scanCard(t.files[0]);
     if (t.id === 'radiusSel') { $('#panel-local').dataset.radius = t.value; play('tap'); return renderLocal(); }
     if (t.matches('[data-sfx-toggle]')) play(t.checked ? 'toggleOn' : 'toggleOff');
   } catch (err) { toast(err.message, true); }
@@ -532,11 +544,13 @@ document.addEventListener('change', async (e) => {
 $('#profileForm').addEventListener('submit', saveProfile);
 $('#cardForm').addEventListener('submit', saveCard);
 $('#emailForm').addEventListener('submit', saveEmail);
+$('#artistsForm').addEventListener('submit', saveArtists);
+$('#loginForm').addEventListener('submit', logIn);
 $('#chatForm').addEventListener('submit', sendMsg);
 $('#scrim').addEventListener('click', closeChat);
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeChat();
-  if (e.key === 'Enter' && state.wz && e.target.id === 'wzInput') wizardNext().catch((err) => toast(err.message, true));
+  if (e.key === 'Enter' && state.wz && e.target.closest('#wizard') && e.target.tagName === 'INPUT') wizardNext();
 });
 
 const soundBtn = $('#soundBtn');

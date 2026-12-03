@@ -37,12 +37,15 @@
           <h1 class="reveal hero-title">Find ur<br>Wrapped <em>twin</em></h1>
           <p class="lede reveal">Someone out there listens exactly like you.</p>
           <div class="cta-row reveal">
-            <a id="loginBtn" class="btn primary" href="auth/login" data-sfx="primary">
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M6.6 9.3c3.6-1 7.9-.7 11 1.1M7.3 12.4c3-.8 6.4-.5 9 1M8 15.3c2.300-.6 4.800-.4 6.800.8" fill="none" stroke="#0a0a0d" stroke-width="1.7" stroke-linecap="round"/></svg>
-              Connect with Spotify
-            </a>
+            <button id="startBtn" class="btn primary" type="button" data-sfx="primary">Get started</button>
+            <button id="showLoginBtn" class="btn ghost" type="button" data-sfx="tap">Log in</button>
             <button id="demoBtn" class="btn ghost" type="button" data-sfx="tap" hidden>Try the demo</button>
           </div>
+          <form id="loginForm" class="login-form reveal" hidden novalidate>
+            <input name="name" maxlength="24" placeholder="Name" autocomplete="username" aria-label="Name">
+            <input name="password" type="password" maxlength="200" placeholder="Password" autocomplete="current-password" aria-label="Password">
+            <button class="btn primary small" type="submit">Log in</button>
+          </form>
           <p id="landingNote" class="fine reveal"></p>
         </div>
       </div>
@@ -57,7 +60,7 @@
       <section class="band">
         <h2 class="reveal">How it works</h2>
         <div class="steps">
-          <article class="step s1 reveal"><span class="num">1</span><h3>Connect</h3><p>Sign in with Spotify.</p></article>
+          <article class="step s1 reveal"><span class="num">1</span><h3>Connect</h3><p>Make an account. Two minutes.</p></article>
           <article class="step s2 reveal"><span class="num">2</span><h3>Describe your twin</h3><p>Copy your Audio Twin card.</p></article>
           <article class="step s3 reveal"><span class="num">3</span><h3>Meet</h3><p>Match, then chat.</p></article>
         </div>
@@ -96,7 +99,6 @@
           <form id="profileForm" class="card form" novalidate>
             <h2>About you</h2>
             <p class="fine">How your twin finds you.</p>
-            <label>Display name<input name="name" maxlength="40" autocomplete="nickname"></label>
             <div class="row">
               <label>Age<input name="age" type="number" min="18" max="110" inputmode="numeric" required></label>
               <label>Year you joined Spotify<input name="joinedYear" type="number" min="2008" max="2026" inputmode="numeric" required></label>
@@ -115,11 +117,6 @@
           <form id="cardForm" class="card form twin-card" novalidate>
             <h2>Your Audio Twin card</h2>
             <p class="fine">From your Wrapped. Optional.</p>
-            <div id="scanRow" class="scan-row" hidden>
-              <button id="scanBtn" class="btn ghost small" type="button" data-sfx="tap">Upload card screenshot</button>
-              <input id="scanFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-              <span id="scanNote" class="fine"></span>
-            </div>
             <div class="row">
               <label>Their age<input name="age" type="number" min="18" max="110" inputmode="numeric" required></label>
               <label>Year they joined<input name="joinedYear" type="number" min="2008" max="2026" inputmode="numeric" required></label>
@@ -133,6 +130,16 @@
             <button class="btn primary" type="submit" data-sfx="primary">Save twin card</button>
           </form>
         </div>
+        <form id="artistsForm" class="card form email-form" novalidate>
+          <h2>Your top artists</h2>
+          <p class="fine">From your Wrapped. Used for taste matches.</p>
+          <input name="a0" maxlength="60" placeholder="Artist 1" aria-label="Artist 1">
+          <input name="a1" maxlength="60" placeholder="Artist 2" aria-label="Artist 2">
+          <input name="a2" maxlength="60" placeholder="Artist 3" aria-label="Artist 3">
+          <input name="a3" maxlength="60" placeholder="Artist 4" aria-label="Artist 4">
+          <input name="a4" maxlength="60" placeholder="Artist 5" aria-label="Artist 5">
+          <button class="btn primary" type="submit" data-sfx="primary">Save artists</button>
+        </form>
         <form id="emailForm" class="card form email-form" novalidate>
           <h2>Email alerts</h2>
           <p class="fine">Get an email when your twin shows up. Leave blank for none.</p>
@@ -148,7 +155,7 @@
 
   <footer class="footer">
     <div id="socialLinks" class="socials" hidden></div>
-    <p>Twin Signal is an independent project. It is not affiliated with, sponsored or endorsed by Spotify. Music data provided by Spotify.</p>
+    <p>Twin Signal is an independent project. It is not affiliated with, sponsored or endorsed by Spotify.</p>
   </footer>
 
   <!-- ───────── Chat drawer ───────── -->
