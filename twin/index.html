@@ -35,7 +35,7 @@
         <div class="hero-copy">
           <p class="kicker reveal">Wrapped 2026 · Audio Twin</p>
           <h1 class="reveal">Somewhere, someone<br>listens <em>exactly</em><br>like you.</h1>
-          <p class="lede reveal">Wrapped showed you your Audio Twin, then left you with no way to say hi. Connect your Spotify, add the details from your twin card, and when your twin does the same we open a chat for you both.</p>
+          <p class="lede reveal">Find your Audio Twin and say hi.</p>
           <div class="cta-row reveal">
             <a id="loginBtn" class="btn primary" href="auth/login" data-sfx="primary">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M6.6 9.3c3.6-1 7.9-.7 11 1.1M7.3 12.4c3-.8 6.4-.5 9 1M8 15.3c2.300-.6 4.800-.4 6.800.8" fill="none" stroke="#0a0a0d" stroke-width="1.7" stroke-linecap="round"/></svg>
@@ -55,25 +55,12 @@
       </div>
 
       <section class="band">
-        <h2 class="reveal">Three steps. One twin.</h2>
+        <h2 class="reveal">How it works</h2>
         <div class="steps">
-          <article class="step s1 reveal"><span class="num">1</span><h3>Connect</h3><p>Sign in with Spotify. We read your top artists and tracks once, to map your taste. We never see your password and we cannot change anything in your account.</p></article>
-          <article class="step s2 reveal"><span class="num">2</span><h3>Describe your twin</h3><p>Copy the details from your Audio Twin card: age, city, star sign, listening time, the year they joined, and the song Wrapped recommended.</p></article>
-          <article class="step s3 reveal"><span class="num">3</span><h3>Meet</h3><p>When your card describes them and their card describes you, that is a mutual match. We open a chat. No twin card? We still match you by taste, worldwide or nearby.</p></article>
+          <article class="step s1 reveal"><span class="num">1</span><h3>Connect</h3><p>Sign in with Spotify.</p></article>
+          <article class="step s2 reveal"><span class="num">2</span><h3>Describe your twin</h3><p>Copy your Audio Twin card.</p></article>
+          <article class="step s3 reveal"><span class="num">3</span><h3>Meet</h3><p>Match, then chat.</p></article>
         </div>
-      </section>
-
-      <section class="band split">
-        <div class="reveal">
-          <h2>Not just twins.<br>Neighbours too.</h2>
-          <p class="lede">Switch on Nearby to see people in your area who share your artists. It is off until you turn it on, both people have to opt in, and nobody ever sees your location, only a rough distance.</p>
-        </div>
-        <ul class="promises reveal">
-          <li><b>18+ only.</b> Same rule Spotify uses for Audio Twins.</li>
-          <li><b>Read-only.</b> One permission: your top artists and tracks.</li>
-          <li><b>Your call.</b> Block or report anyone. Delete your account and everything goes with it.</li>
-          <li><b>No tokens kept.</b> We read your taste at sign-in and throw the Spotify key away.</li>
-        </ul>
       </section>
     </section>
 
@@ -100,7 +87,7 @@
         <div class="forms">
           <form id="profileForm" class="card form" novalidate>
             <h2>About you</h2>
-            <p class="fine">This is what your twin's card says about you, so it is how they find you. Use what Spotify would know.</p>
+            <p class="fine">How your twin finds you.</p>
             <label>Display name<input name="name" maxlength="40" autocomplete="nickname"></label>
             <div class="row">
               <label>Age<input name="age" type="number" min="18" max="110" inputmode="numeric" required></label>
@@ -120,7 +107,7 @@
 
           <form id="cardForm" class="card form twin-card" novalidate>
             <h2>Your Audio Twin card</h2>
-            <p class="fine">Copy these from the Audio Twin slide in your Wrapped. No twin this year? Skip this and use taste matching.</p>
+            <p class="fine">From your Wrapped. Optional.</p>
             <div class="row">
               <label>Their age<input name="age" type="number" min="18" max="110" inputmode="numeric" required></label>
               <label>Year they joined<input name="joinedYear" type="number" min="2008" max="2026" inputmode="numeric" required></label>

@@ -62,15 +62,15 @@ async function renderTwin() {
   const panel = $('#panel-twin');
   const { hasCard, matches } = await api('/api/matches/twin');
   if (!hasCard) {
-    return mount(panel, empty('Add your Audio Twin card', 'Copy the details from the Audio Twin slide in your Wrapped and we will look for the person it describes.', '<button class="btn primary" type="button" data-goto="details">Add twin card</button>'));
+    return mount(panel, empty('Add your Audio Twin card', 'Copy it from your Wrapped.', '<button class="btn primary" type="button" data-goto="details">Add twin card</button>'));
   }
   if (!matches.length) {
-    return mount(panel, empty('No twin here yet', 'Your card is saved. The moment someone who fits it signs up, they appear here. The more people who join, the faster that happens.', '<button class="btn primary" type="button" id="shareBtn">Copy invite link</button> <button class="btn ghost" type="button" data-goto="taste">See taste matches</button>'));
+    return mount(panel, empty('No twin here yet', 'They will show up here when they join.', '<button class="btn primary" type="button" id="shareBtn">Copy invite link</button> <button class="btn ghost" type="button" data-goto="taste">See taste matches</button>'));
   }
   const [top, ...rest] = matches;
   const verdict = top.mutual
-    ? 'Mutual match. Your card describes them, and theirs describes you.'
-    : `Likely twin. ${top.hits} of 5 details on your card fit${top.songMatch ? ', and that song is in their top tracks' : ''}. Confirmed once they add their card.`;
+    ? 'Mutual match.'
+    : `Likely twin. ${top.hits} of 5 details fit.`;
   mount(panel, `
     <div class="twin-reveal ${top.mutual ? 'mutual' : ''}">
       <div class="twin-art pop"><div class="orb a">${avatar({ name: state.me.name, avatar: state.me.avatar })}</div><div class="orb b">${avatar(top)}</div></div>
@@ -96,8 +96,8 @@ async function renderTwin() {
 async function renderTaste() {
   const { matches } = await api('/api/matches/taste');
   mount($('#panel-taste'), matches.length
-    ? `<p class="lede panel-intro">People anywhere in the world whose top artists and genres line up with yours.</p><div class="list">${matches.map((m) => matchCard(m, 'taste')).join('')}</div>`
-    : empty('Nobody close enough yet', 'As more people connect, your closest matches show up here.', '<button class="btn primary" type="button" id="shareBtn">Copy invite link</button>'));
+    ? `<p class="lede panel-intro">People who listen like you.</p><div class="list">${matches.map((m) => matchCard(m, 'taste')).join('')}</div>`
+    : empty('Nobody close enough yet', 'Matches appear as people join.', '<button class="btn primary" type="button" id="shareBtn">Copy invite link</button>'));
 }
 
 async function renderLocal() {
@@ -108,11 +108,11 @@ async function renderLocal() {
       <label class="switch"><input id="localToggle" type="checkbox" ${optedIn ? 'checked' : ''}><span></span> Show me to people nearby</label>
       ${optedIn ? `<button id="geoBtn" class="btn ghost small" type="button">${state.me.hasLocation ? 'Update my location' : 'Use my location'}</button>
       <label class="inline">Within <select id="radiusSel">${[10, 25, 50, 100].map((r) => `<option ${String(r) === radius ? 'selected' : ''}>${r}</option>`).join('')}</select> km</label>` : ''}
-      <p class="fine">Off by default. Both people must opt in. Others only ever see a rough distance, never where you are. Without location we match on the city in your details.</p>
+      <p class="fine">Others only see a rough distance.</p>
     </div>`;
   const body = !optedIn ? ''
     : matches.length ? `<div class="list">${matches.map((m) => matchCard(m, 'local')).join('')}</div>`
-    : empty('Quiet around here', 'Nobody nearby with your taste has opted in yet. Try a wider radius, or invite your scene.', '<button class="btn primary" type="button" id="shareBtn">Copy invite link</button>');
+    : empty('Quiet around here', 'Try a wider radius.', '<button class="btn primary" type="button" id="shareBtn">Copy invite link</button>');
   mount(panel, controls + body);
 }
 
@@ -125,7 +125,7 @@ async function renderChats() {
           <div class="grow"><h3>${esc(c.with.name)} <span class="chip alt">${esc(c.kind)}</span></h3>
           <p class="fine">${c.last ? esc((c.last.body.length > 80 ? c.last.body.slice(0, 80) + '…' : c.last.body)) : 'No messages yet. Say hi.'}</p></div>
         </button>`).join('')}</div>`
-    : empty('No chats yet', 'Open one from your twin, a taste match, or someone nearby.', '<button class="btn primary" type="button" data-goto="taste">Find people</button>'));
+    : empty('No chats yet', 'Say hi to a match.', '<button class="btn primary" type="button" data-goto="taste">Find people</button>'));
 }
 
 const renderers = { twin: renderTwin, taste: renderTaste, local: renderLocal, chats: renderChats, details: async () => {} };
@@ -303,7 +303,7 @@ function showLanding() {
     spotify_failed: 'Spotify did not let us in. If this app is still in development mode, your account has to be on its allowlist.',
     spotify_not_configured: 'Spotify sign-in is not set up on this server yet.',
   };
-  $('#landingNote').textContent = state.offline ? 'The server is not reachable right now. Try again in a few minutes.' : messages[err] || (spotify ? 'Free. 18+ only. We ask Spotify for one read-only permission.' : 'Spotify sign-in is not set up on this server yet. The demo shows how it works.');
+  $('#landingNote').textContent = state.offline ? 'Server unreachable. Try again soon.' : messages[err] || (spotify ? 'Free. 18+ only.' : 'Spotify sign-in is not set up yet.');
   if (err) history.replaceState(null, '', './');
   heroRings($('#heroFx'));
 }
