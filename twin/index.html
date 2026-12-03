@@ -108,13 +108,17 @@
               <label>Star sign<select name="zodiac" required></select></label>
               <label>When you mostly listen<select name="listenTime" required></select></label>
             </div>
-            <label class="check"><input name="adult" type="checkbox" data-sfx-toggle> I am 18 or older</label>
             <button class="btn primary" type="submit" data-sfx="primary">Save</button>
           </form>
 
           <form id="cardForm" class="card form twin-card" novalidate>
             <h2>Your Audio Twin card</h2>
             <p class="fine">From your Wrapped. Optional.</p>
+            <div id="scanRow" class="scan-row" hidden>
+              <button id="scanBtn" class="btn ghost small" type="button" data-sfx="tap">Upload card screenshot</button>
+              <input id="scanFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+              <span id="scanNote" class="fine"></span>
+            </div>
             <div class="row">
               <label>Their age<input name="age" type="number" min="18" max="110" inputmode="numeric" required></label>
               <label>Year they joined<input name="joinedYear" type="number" min="2008" max="2026" inputmode="numeric" required></label>

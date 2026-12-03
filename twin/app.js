@@ -183,6 +183,31 @@ async function saveCard(e) {
   } catch (err) { toast(err.message, true); }
 }
 
+// Shrinks the screenshot in the browser, sends it to be read, and fills the form for the person to check.
+async function scanCard(file) {
+  const note = $('#scanNote');
+  try {
+    if (!file) return;
+    note.textContent = 'Reading…';
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const image = canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
+    const { card } = await api('/api/twin-card/scan', { method: 'POST', body: { image, mediaType: 'image/jpeg' } });
+    const found = Object.fromEntries(Object.entries(card).filter(([, v]) => v !== null && v !== ''));
+    fillForm($('#cardForm'), found);
+    const missing = Object.keys(card).length - Object.keys(found).length;
+    note.textContent = missing ? `Filled ${Object.keys(found).length} of 6. Add the rest, then save.` : 'Filled. Check it, then save.';
+    play('saved');
+  } catch (err) {
+    note.textContent = '';
+    toast(err.message || 'Could not read that image.', true);
+  } finally { $('#scanFile').value = ''; }
+}
+
 // ───────── chat ─────────
 function bubble(m) {
   const d = document.createElement('div');
@@ -303,7 +328,7 @@ function showLanding() {
     spotify_failed: 'Spotify did not let us in. If this app is still in development mode, your account has to be on its allowlist.',
     spotify_not_configured: 'Spotify sign-in is not set up on this server yet.',
   };
-  $('#landingNote').textContent = state.offline ? 'Server unreachable. Try again soon.' : messages[err] || (spotify ? 'Free. 18+ only.' : 'Spotify sign-in is not set up yet.');
+  $('#landingNote').textContent = state.offline ? 'Server unreachable. Try again soon.' : messages[err] || (spotify ? 'Free.' : 'Spotify sign-in is not set up yet.');
   if (err) history.replaceState(null, '', './');
   heroRings($('#heroFx'));
 }
@@ -316,6 +341,7 @@ async function showApp() {
   const me = state.me;
   fillForm($('#profileForm'), { name: me.name, ...(me.profile || me.suggest?.profile || {}) });
   fillForm($('#cardForm'), me.card || me.suggest?.card);
+  $('#scanRow').hidden = !state.config.scan;
   connectSocket();
   await showTab(me.profile ? 'twin' : 'details', { silent: true });
 }
@@ -332,6 +358,7 @@ document.addEventListener('click', async (e) => {
       return openChat(await api('/api/conversations', { method: 'POST', body: { userId: t.dataset.chat, kind: t.dataset.kind } }));
     }
     if (t.dataset.open) return openChat({ id: t.dataset.open, kind: t.dataset.kind, with: { id: t.dataset.uid, name: t.dataset.name, avatar: t.dataset.avatar || null } });
+    if (t.id === 'scanBtn') return $('#scanFile').click();
     if (t.id === 'shareBtn') { await navigator.clipboard.writeText(new URL('./', location.href).href); play('saved'); return toast('Invite link copied.'); }
     if (t.id === 'loginBtn' && t.classList.contains('disabled')) { e.preventDefault(); return toast('Spotify sign-in is not set up yet. Try the demo.', true); }
     if (t.id === 'demoBtn') { await api('/api/demo/login', { method: 'POST' }); state.me = await api('/api/me'); return showApp(); }
@@ -368,6 +395,7 @@ document.addEventListener('change', async (e) => {
       state.me.localOptIn = t.checked; if (!t.checked) state.me.hasLocation = false;
       return renderLocal();
     }
+    if (t.id === 'scanFile') return scanCard(t.files[0]);
     if (t.id === 'radiusSel') { $('#panel-local').dataset.radius = t.value; play('tap'); return renderLocal(); }
     if (t.matches('[data-sfx-toggle]')) play(t.checked ? 'toggleOn' : 'toggleOff');
   } catch (err) { toast(err.message, true); }

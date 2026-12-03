@@ -201,3 +201,4 @@ input:focus, select:focus { outline: 0; border-color: var(--green); }
 body { -webkit-user-select: none; user-select: none; }
 input, select, textarea { -webkit-user-select: text; user-select: text; }
 img, a, canvas { -webkit-user-drag: none; }
+.scan-row { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
