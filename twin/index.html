@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Twin Signal: find your Audio Twin</title>
+  <meta name="description" content="Wrapped told you that you have an Audio Twin. Twin Signal helps the two of you find each other, and finds people nearby with your taste.">
+  <meta name="theme-color" content="#0a0a0d">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="nav">
+    <a class="logo" href="./" aria-label="Twin Signal home">
+      <span class="logo-mark" aria-hidden="true"><i></i><i></i></span>twin signal
+    </a>
+    <div class="nav-right">
+      <button id="soundBtn" class="icon-btn" type="button" aria-pressed="true" title="Sound on or off">
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="sr">Sound</span>
+      </button>
+      <div id="navUser" class="nav-user" hidden>
+        <span id="navName"></span>
+        <button id="logoutBtn" class="btn ghost small" type="button">Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ───────── Landing ───────── -->
+    <section id="landing" hidden>
+      <div class="hero">
+        <canvas id="heroFx" aria-hidden="true"></canvas>
+        <div class="hero-copy">
+          <p class="kicker reveal">Wrapped 2026 · Audio Twin</p>
+          <h1 class="reveal">Somewhere, someone<br>listens <em>exactly</em><br>like you.</h1>
+          <p class="lede reveal">Wrapped showed you your Audio Twin, then left you with no way to say hi. Connect your Spotify, add the details from your twin card, and when your twin does the same we open a chat for you both.</p>
+          <div class="cta-row reveal">
+            <a id="loginBtn" class="btn primary" href="auth/login" data-sfx="primary">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M6.6 9.3c3.6-1 7.9-.7 11 1.1M7.3 12.4c3-.8 6.4-.5 9 1M8 15.3c2.300-.6 4.800-.4 6.800.8" fill="none" stroke="#0a0a0d" stroke-width="1.7" stroke-linecap="round"/></svg>
+              Connect with Spotify
+            </a>
+            <button id="demoBtn" class="btn ghost" type="button" data-sfx="tap" hidden>Try the demo</button>
+          </div>
+          <p id="landingNote" class="fine reveal"></p>
+        </div>
+      </div>
+
+      <div class="marquee" aria-hidden="true">
+        <div class="marquee-track">
+          <span>same artists</span><b>✦</b><span>same 2 a.m. playlists</span><b>✦</b><span>different cities</span><b>✦</b><span>finally in one chat</span><b>✦</b>
+          <span>same artists</span><b>✦</b><span>same 2 a.m. playlists</span><b>✦</b><span>different cities</span><b>✦</b><span>finally in one chat</span><b>✦</b>
+        </div>
+      </div>
+
+      <section class="band">
+        <h2 class="reveal">Three steps. One twin.</h2>
+        <div class="steps">
+          <article class="step s1 reveal"><span class="num">1</span><h3>Connect</h3><p>Sign in with Spotify. We read your top artists and tracks once, to map your taste. We never see your password and we cannot change anything in your account.</p></article>
+          <article class="step s2 reveal"><span class="num">2</span><h3>Describe your twin</h3><p>Copy the details from your Audio Twin card: age, city, star sign, listening time, the year they joined, and the song Wrapped recommended.</p></article>
+          <article class="step s3 reveal"><span class="num">3</span><h3>Meet</h3><p>When your card describes them and their card describes you, that is a mutual match. We open a chat. No twin card? We still match you by taste, worldwide or nearby.</p></article>
+        </div>
+      </section>
+
+      <section class="band split">
+        <div class="reveal">
+          <h2>Not just twins.<br>Neighbours too.</h2>
+          <p class="lede">Switch on Nearby to see people in your area who share your artists. It is off until you turn it on, both people have to opt in, and nobody ever sees your location, only a rough distance.</p>
+        </div>
+        <ul class="promises reveal">
+          <li><b>18+ only.</b> Same rule Spotify uses for Audio Twins.</li>
+          <li><b>Read-only.</b> One permission: your top artists and tracks.</li>
+          <li><b>Your call.</b> Block or report anyone. Delete your account and everything goes with it.</li>
+          <li><b>No tokens kept.</b> We read your taste at sign-in and throw the Spotify key away.</li>
+        </ul>
+      </section>
+    </section>
+
+    <!-- ───────── App ───────── -->
+    <section id="app" hidden>
+      <div class="app-head">
+        <h1 id="hello"></h1>
+        <div id="tasteChips" class="chips"></div>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button role="tab" data-tab="twin" aria-selected="true">Twin</button>
+        <button role="tab" data-tab="taste">Taste matches</button>
+        <button role="tab" data-tab="local">Nearby</button>
+        <button role="tab" data-tab="chats">Chats <span id="chatBadge" class="badge" hidden></span></button>
+        <button role="tab" data-tab="details">Your details</button>
+      </nav>
+
+      <div id="panel-twin" class="panel" role="tabpanel"></div>
+      <div id="panel-taste" class="panel" role="tabpanel" hidden></div>
+      <div id="panel-local" class="panel" role="tabpanel" hidden></div>
+      <div id="panel-chats" class="panel" role="tabpanel" hidden></div>
+
+      <div id="panel-details" class="panel" role="tabpanel" hidden>
+        <div class="forms">
+          <form id="profileForm" class="card form" novalidate>
+            <h2>About you</h2>
+            <p class="fine">This is what your twin's card says about you, so it is how they find you. Use what Spotify would know.</p>
+            <label>Display name<input name="name" maxlength="40" autocomplete="nickname"></label>
+            <div class="row">
+              <label>Age<input name="age" type="number" min="18" max="110" inputmode="numeric" required></label>
+              <label>Year you joined Spotify<input name="joinedYear" type="number" min="2008" max="2026" inputmode="numeric" required></label>
+            </div>
+            <div class="row">
+              <label>City<input name="city" maxlength="80" autocomplete="address-level2" required></label>
+              <label>Country code<input name="country" maxlength="2" placeholder="GB" autocomplete="country"></label>
+            </div>
+            <div class="row">
+              <label>Star sign<select name="zodiac" required></select></label>
+              <label>When you mostly listen<select name="listenTime" required></select></label>
+            </div>
+            <label class="check"><input name="adult" type="checkbox" data-sfx-toggle> I am 18 or older</label>
+            <button class="btn primary" type="submit" data-sfx="primary">Save</button>
+          </form>
+
+          <form id="cardForm" class="card form twin-card" novalidate>
+            <h2>Your Audio Twin card</h2>
+            <p class="fine">Copy these from the Audio Twin slide in your Wrapped. No twin this year? Skip this and use taste matching.</p>
+            <div class="row">
+              <label>Their age<input name="age" type="number" min="18" max="110" inputmode="numeric" required></label>
+              <label>Year they joined<input name="joinedYear" type="number" min="2008" max="2026" inputmode="numeric" required></label>
+            </div>
+            <label>Their city<input name="city" maxlength="80" required></label>
+            <div class="row">
+              <label>Their star sign<select name="zodiac" required></select></label>
+              <label>When they listen<select name="listenTime" required></select></label>
+            </div>
+            <label>The song of theirs Wrapped showed you<input name="song" maxlength="120" placeholder="Song title"></label>
+            <button class="btn primary" type="submit" data-sfx="primary">Save twin card</button>
+          </form>
+        </div>
+        <div class="danger">
+          <button id="deleteBtn" class="btn ghost small" type="button">Delete my account and data</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div id="socialLinks" class="socials" hidden></div>
+    <p>Twin Signal is an independent project. It is not affiliated with, sponsored or endorsed by Spotify. Music data provided by Spotify.</p>
+  </footer>
+
+  <!-- ───────── Chat drawer ───────── -->
+  <aside id="drawer" class="drawer" aria-hidden="true" aria-label="Chat">
+    <header>
+      <div id="chatAvatar" class="avatar"></div>
+      <div class="grow"><strong id="chatName"></strong><span id="chatKind" class="fine"></span></div>
+      <button id="reportBtn" class="btn ghost small" type="button">Report</button>
+      <button id="blockBtn" class="btn ghost small" type="button">Block</button>
+      <button id="closeChat" class="icon-btn" type="button" aria-label="Close chat">✕</button>
+    </header>
+    <div id="chatLog" class="chat-log" aria-live="polite"></div>
+    <form id="chatForm" class="chat-form">
+      <input id="chatInput" maxlength="1000" placeholder="Say hi" autocomplete="off" aria-label="Message">
+      <button class="btn primary" type="submit">Send</button>
+    </form>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

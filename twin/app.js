@@ -1,0 +1,396 @@
+import { loadSounds, play, soundOn, setSound } from './sfx.js';
+import { heroRings, confetti, revealOnScroll, countUp } from './fx.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Where the server lives. Empty in config.js means: same place as this page.
+const API = (window.TWIN_API || new URL('.', location.href).href).replace(/\/$/, '');
+
+const state = { config: null, me: null, tab: 'twin', chat: null, unread: new Set(), celebrated: false, ws: null };
+
+async function api(path, { method = 'GET', body } = {}) {
+  const r = await fetch(API + path, { method, credentials: 'include', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || 'Something went wrong.'), { status: r.status });
+  return data;
+}
+
+let toastTimer;
+function toast(msg, bad = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = 'toast'; }, 3200);
+  if (bad) play('error');
+}
+
+// ───────── shared bits ─────────
+function avatar(u) {
+  return u.avatar
+    ? `<div class="avatar"><img src="${esc(u.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`
+    : `<div class="avatar hue${(u.name.codePointAt(0) || 0) % 4}">${esc([...u.name][0] || '?').toUpperCase()}</div>`;
+}
+const pct = (score) => Math.round(score * 100);
+const chips = (list, cls = '') => list.map((x) => `<span class="chip ${cls}">${esc(x)}</span>`).join('');
+
+function matchCard(m, kind) {
+  const meta = [m.where, m.country, m.isDemo ? 'demo profile' : ''].filter(Boolean).join(' · ');
+  const shared = m.sharedArtists.length
+    ? `<p class="fine">You both play</p><div class="chips">${chips(m.sharedArtists.map((a) => a.name))}</div>`
+    : `<p class="fine">Shared genres</p><div class="chips">${chips(m.sharedGenres)}</div>`;
+  return `<article class="match pop">
+    ${avatar(m)}
+    <div class="grow"><h3>${esc(m.name)}</h3><p class="fine">${esc(meta)}</p>${shared}</div>
+    <div class="score"><span class="n" data-count="${pct(m.score)}">0</span><span class="u">% match</span></div>
+    <button class="btn primary small" type="button" data-chat="${esc(m.id)}" data-kind="${kind}">Say hi</button>
+  </article>`;
+}
+
+function mount(panel, html) {
+  panel.innerHTML = html;
+  $$('.pop', panel).forEach((el, i) => el.style.setProperty('--i', i));
+  $$('[data-count]', panel).forEach((el) => countUp(el, Number(el.dataset.count)));
+}
+const empty = (title, body, extra = '') => `<div class="empty pop"><h2>${title}</h2><p class="lede">${body}</p>${extra}</div>`;
+
+// ───────── panels ─────────
+async function renderTwin() {
+  const panel = $('#panel-twin');
+  const { hasCard, matches } = await api('/api/matches/twin');
+  if (!hasCard) {
+    return mount(panel, empty('Add your Audio Twin card', 'Copy the details from the Audio Twin slide in your Wrapped and we will look for the person it describes.', '<button class="btn primary" type="button" data-goto="details">Add twin card</button>'));
+  }
+  if (!matches.length) {
+    return mount(panel, empty('No twin here yet', 'Your card is saved. The moment someone who fits it signs up, they appear here. The more people who join, the faster that happens.', '<button class="btn primary" type="button" id="shareBtn">Copy invite link</button> <button class="btn ghost" type="button" data-goto="taste">See taste matches</button>'));
+  }
+  const [top, ...rest] = matches;
+  const verdict = top.mutual
+    ? 'Mutual match. Your card describes them, and theirs describes you.'
+    : `Likely twin. ${top.hits} of 5 details on your card fit${top.songMatch ? ', and that song is in their top tracks' : ''}. Confirmed once they add their card.`;
+  mount(panel, `
+    <div class="twin-reveal ${top.mutual ? 'mutual' : ''}">
+      <div class="twin-art pop"><div class="orb a">${avatar({ name: state.me.name, avatar: state.me.avatar })}</div><div class="orb b">${avatar(top)}</div></div>
+      <div class="pop">
+        <p class="kicker">${top.mutual ? 'Twin found' : 'Possible twin'}</p>
+        <h2>${esc(top.name)}<small>${esc([top.city, top.country].filter(Boolean).join(', '))}</small></h2>
+        <p class="lede">${esc(verdict)}</p>
+        <div class="chips">${chips(top.sharedArtists.map((a) => a.name))}${chips(top.sharedGenres, 'alt')}</div>
+        <div class="cta-row">
+          <button class="btn primary" type="button" data-chat="${esc(top.id)}" data-kind="twin">Open chat</button>
+          <div class="score inline"><span class="n" data-count="${pct(top.score)}">0</span><span class="u">% taste overlap</span></div>
+        </div>
+      </div>
+    </div>
+    ${rest.length ? `<h3 class="sub">Others who fit your card</h3><div class="list">${rest.map((m) => matchCard(m, 'twin')).join('')}</div>` : ''}`);
+  if (!state.celebrated) {
+    state.celebrated = true;
+    play(top.mutual ? 'twinMutual' : 'twinLikely');
+    if (top.mutual) confetti($('#confetti'));
+  }
+}
+
+async function renderTaste() {
+  const { matches } = await api('/api/matches/taste');
+  mount($('#panel-taste'), matches.length
+    ? `<p class="lede panel-intro">People anywhere in the world whose top artists and genres line up with yours.</p><div class="list">${matches.map((m) => matchCard(m, 'taste')).join('')}</div>`
+    : empty('Nobody close enough yet', 'As more people connect, your closest matches show up here.', '<button class="btn primary" type="button" id="shareBtn">Copy invite link</button>'));
+}
+
+async function renderLocal() {
+  const panel = $('#panel-local');
+  const radius = panel.dataset.radius || '25';
+  const { optedIn, matches } = await api('/api/matches/local?radius=' + radius);
+  const controls = `<div class="card local-bar pop">
+      <label class="switch"><input id="localToggle" type="checkbox" ${optedIn ? 'checked' : ''}><span></span> Show me to people nearby</label>
+      ${optedIn ? `<button id="geoBtn" class="btn ghost small" type="button">${state.me.hasLocation ? 'Update my location' : 'Use my location'}</button>
+      <label class="inline">Within <select id="radiusSel">${[10, 25, 50, 100].map((r) => `<option ${String(r) === radius ? 'selected' : ''}>${r}</option>`).join('')}</select> km</label>` : ''}
+      <p class="fine">Off by default. Both people must opt in. Others only ever see a rough distance, never where you are. Without location we match on the city in your details.</p>
+    </div>`;
+  const body = !optedIn ? ''
+    : matches.length ? `<div class="list">${matches.map((m) => matchCard(m, 'local')).join('')}</div>`
+    : empty('Quiet around here', 'Nobody nearby with your taste has opted in yet. Try a wider radius, or invite your scene.', '<button class="btn primary" type="button" id="shareBtn">Copy invite link</button>');
+  mount(panel, controls + body);
+}
+
+async function renderChats() {
+  const { conversations } = await api('/api/conversations');
+  mount($('#panel-chats'), conversations.length
+    ? `<div class="list">${conversations.map((c) => `
+        <button class="match convo pop ${state.unread.has(c.id) ? 'unread' : ''}" type="button" data-open="${esc(c.id)}" data-name="${esc(c.with.name)}" data-uid="${esc(c.with.id)}" data-kind="${esc(c.kind)}" data-avatar="${esc(c.with.avatar || '')}">
+          ${avatar(c.with)}
+          <div class="grow"><h3>${esc(c.with.name)} <span class="chip alt">${esc(c.kind)}</span></h3>
+          <p class="fine">${c.last ? esc((c.last.body.length > 80 ? c.last.body.slice(0, 80) + '…' : c.last.body)) : 'No messages yet. Say hi.'}</p></div>
+        </button>`).join('')}</div>`
+    : empty('No chats yet', 'Open one from your twin, a taste match, or someone nearby.', '<button class="btn primary" type="button" data-goto="taste">Find people</button>'));
+}
+
+const renderers = { twin: renderTwin, taste: renderTaste, local: renderLocal, chats: renderChats, details: async () => {} };
+
+async function showTab(tab, { silent = false } = {}) {
+  if (!state.me.profile && tab !== 'details') { tab = 'details'; toast('Fill in your details first.'); }
+  state.tab = tab;
+  $$('.tabs [role=tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  $$('.panel').forEach((p) => { p.hidden = p.id !== 'panel-' + tab; });
+  if (!silent) play('tab');
+  if ($('#app').getBoundingClientRect().top < 0) scrollTo({ top: 0 });
+  try { await renderers[tab](); } catch (e) { toast(e.message, true); }
+}
+
+// ───────── forms ─────────
+function fillSelects() {
+  for (const sel of $$('select[name=zodiac]')) sel.innerHTML = '<option value="">Choose</option>' + state.config.zodiac.map((z) => `<option>${z}</option>`).join('');
+  for (const sel of $$('select[name=listenTime]')) sel.innerHTML = '<option value="">Choose</option>' + state.config.listenTimes.map((t) => `<option value="${t}">${cap(t)}</option>`).join('');
+}
+function fillForm(form, data) {
+  if (!data) return;
+  for (const [k, v] of Object.entries(data)) {
+    const el = form.elements[k];
+    if (!el) continue;
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
+  }
+}
+const formData = (form) => {
+  const o = {};
+  for (const el of form.elements) if (el.name) o[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+  return o;
+};
+
+async function saveProfile(e) {
+  e.preventDefault();
+  try {
+    const first = !state.me.profile;
+    await api('/api/me/profile', { method: 'PUT', body: formData(e.target) });
+    state.me = await api('/api/me');
+    paintHead();
+    play('saved');
+    toast('Saved.');
+    if (first && !state.me.card && $('#cardForm').elements.age.value === '') $('#cardForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    else if (first) showTab('twin', { silent: true });
+  } catch (err) { toast(err.message, true); }
+}
+async function saveCard(e) {
+  e.preventDefault();
+  try {
+    await api('/api/me/twin-card', { method: 'PUT', body: formData(e.target) });
+    state.me = await api('/api/me');
+    state.celebrated = false;
+    play('saved');
+    if (state.me.profile) showTab('twin', { silent: true }); else toast('Twin card saved. Now fill in the part about you.');
+  } catch (err) { toast(err.message, true); }
+}
+
+// ───────── chat ─────────
+function bubble(m) {
+  const d = document.createElement('div');
+  d.className = 'bubble ' + (m.mine ? 'mine' : 'theirs');
+  d.textContent = m.body;
+  d.title = new Date(m.at).toLocaleString();
+  return d;
+}
+function appendMsg(m) {
+  const log = $('#chatLog');
+  if (log.querySelector(`[data-id="${m.id}"]`)) return;
+  const b = bubble(m);
+  b.dataset.id = m.id;
+  log.append(b);
+  log.scrollTop = log.scrollHeight;
+}
+function setBadge() {
+  const b = $('#chatBadge');
+  b.hidden = state.unread.size === 0;
+  b.textContent = state.unread.size;
+}
+async function openChat(conv) {
+  state.chat = conv;
+  state.unread.delete(conv.id);
+  setBadge();
+  $('#chatName').textContent = conv.with.name;
+  $('#chatKind').textContent = conv.kind === 'twin' ? 'Audio Twin' : conv.kind === 'local' ? 'Nearby' : 'Taste match';
+  $('#chatAvatar').outerHTML = avatar(conv.with).replace('class="avatar', 'id="chatAvatar" class="avatar');
+  $('#chatLog').innerHTML = '';
+  $('#drawer').classList.add('open');
+  $('#drawer').setAttribute('aria-hidden', 'false');
+  $('#scrim').hidden = false;
+  play('chatOpen');
+  try {
+    const { messages } = await api(`/api/conversations/${conv.id}/messages`);
+    if (!messages.length) $('#chatLog').innerHTML = '<p class="fine center">You matched on music. Start there.</p>';
+    messages.forEach(appendMsg);
+  } catch (e) { toast(e.message, true); }
+  $('#chatInput').focus();
+}
+function closeChat() {
+  if (!state.chat) return;
+  state.chat = null;
+  $('#drawer').classList.remove('open');
+  $('#drawer').setAttribute('aria-hidden', 'true');
+  $('#scrim').hidden = true;
+  play('chatClose');
+  if (state.tab === 'chats') renderChats();
+}
+async function sendMsg(e) {
+  e.preventDefault();
+  const input = $('#chatInput');
+  const body = input.value.trim();
+  if (!body || !state.chat) return;
+  input.value = '';
+  try {
+    const { message } = await api(`/api/conversations/${state.chat.id}/messages`, { method: 'POST', body: { body } });
+    $('#chatLog .center')?.remove();
+    appendMsg(message);
+    play('sent');
+  } catch (err) { input.value = body; toast(err.message, true); }
+}
+function connectSocket() {
+  const ws = new WebSocket(API.replace(/^http/, 'ws') + '/ws');
+  state.ws = ws;
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data);
+    if (m.type !== 'message') return;
+    if (state.chat?.id === m.convId) {
+      $('#chatLog .center')?.remove();
+      appendMsg(m);
+      if (!m.mine) play('received');
+    } else if (!m.mine) {
+      state.unread.add(m.convId);
+      setBadge();
+      play('received');
+      if (state.tab === 'chats') renderChats();
+    }
+  };
+  ws.onclose = () => { if (state.me) setTimeout(connectSocket, 3000); };
+}
+
+// ───────── page ─────────
+function paintHead() {
+  const me = state.me;
+  $('#hello').textContent = `Hey, ${me.name}.`;
+  $('#navName').textContent = me.name;
+  $('#tasteChips').innerHTML = chips(me.topArtists.slice(0, 5).map((a) => a.name)) + chips(me.topGenres.slice(0, 3), 'alt');
+}
+
+const ICONS = {
+  discord: '<path d="M7 7.5c3.200-1.300 6.800-1.300 10 0 1.500 2.400 2.300 5 2.500 8-1.400 1.100-2.800 1.800-4.300 2.200l-.9-1.600M7 7.500c-1.500 2.400-2.300 5-2.500 8 1.400 1.100 2.800 1.800 4.300 2.200l.9-1.600m-1.200-.5c2.300 1 4.700 1 7 0"/><circle cx="9.500" cy="12.500" r="1.100" fill="currentColor"/><circle cx="14.500" cy="12.500" r="1.100" fill="currentColor"/>',
+  instagram: '<rect x="4.500" y="4.500" width="15" height="15" rx="4.500"/><circle cx="12" cy="12" r="3.500"/><circle cx="16.400" cy="7.600" r=".9" fill="currentColor"/>',
+  tiktok: '<path d="M13 4.500v10a3.200 3.200 0 1 1-3.200-3.200M13 4.500c.4 2.300 2 3.900 4.500 4.200"/>',
+  x: '<path d="M5.500 5.500l13 13M18.500 5.500l-13 13"/>',
+};
+function paintSocial() {
+  const s = state.config.social;
+  const links = [['discord', 'Updates on Discord', s.discord], ['instagram', 'Instagram', s.instagram], ['tiktok', 'TikTok', s.tiktok], ['x', 'X', s.x]]
+    .filter(([, , url]) => /^https:\/\//.test(url));
+  $('#socialLinks').hidden = links.length === 0;
+  $('#socialLinks').innerHTML = (links.length ? '<span class="fine">Updates</span>' : '') + links.map(([id, label, url]) =>
+    `<a class="social" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-sfx="tap" title="${label}" aria-label="${label}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[id]}</svg></a>`).join('');
+}
+
+function showLanding() {
+  $('#landing').hidden = false;
+  $('#app').hidden = true;
+  $('#navUser').hidden = true;
+  const { spotify, demo } = state.config;
+  $('#loginBtn').href = API + '/auth/login';
+  $('#demoBtn').hidden = !demo;
+  $('#loginBtn').classList.toggle('disabled', !spotify);
+  if (!spotify) $('#loginBtn').setAttribute('aria-disabled', 'true');
+  const err = new URLSearchParams(location.search).get('error');
+  const messages = {
+    spotify_denied: 'Spotify sign-in was cancelled.', bad_state: 'That sign-in link expired. Try again.',
+    spotify_failed: 'Spotify did not let us in. If this app is still in development mode, your account has to be on its allowlist.',
+    spotify_not_configured: 'Spotify sign-in is not set up on this server yet.',
+  };
+  $('#landingNote').textContent = state.offline ? 'The server is not reachable right now. Try again in a few minutes.' : messages[err] || (spotify ? 'Free. 18+ only. We ask Spotify for one read-only permission.' : 'Spotify sign-in is not set up on this server yet. The demo shows how it works.');
+  if (err) history.replaceState(null, '', './');
+  heroRings($('#heroFx'));
+}
+
+async function showApp() {
+  $('#landing').hidden = true;
+  $('#app').hidden = false;
+  $('#navUser').hidden = false;
+  paintHead();
+  const me = state.me;
+  fillForm($('#profileForm'), { name: me.name, ...(me.profile || me.suggest?.profile || {}) });
+  fillForm($('#cardForm'), me.card || me.suggest?.card);
+  connectSocket();
+  await showTab(me.profile ? 'twin' : 'details', { silent: true });
+}
+
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('button, a');
+  if (!t) return;
+  if (t.dataset.sfx) play(t.dataset.sfx);
+  try {
+    if (t.matches('.tabs [role=tab]')) return showTab(t.dataset.tab);
+    if (t.dataset.goto) return showTab(t.dataset.goto);
+    if (t.dataset.chat) {
+      play('primary');
+      return openChat(await api('/api/conversations', { method: 'POST', body: { userId: t.dataset.chat, kind: t.dataset.kind } }));
+    }
+    if (t.dataset.open) return openChat({ id: t.dataset.open, kind: t.dataset.kind, with: { id: t.dataset.uid, name: t.dataset.name, avatar: t.dataset.avatar || null } });
+    if (t.id === 'shareBtn') { await navigator.clipboard.writeText(new URL('./', location.href).href); play('saved'); return toast('Invite link copied.'); }
+    if (t.id === 'loginBtn' && t.classList.contains('disabled')) { e.preventDefault(); return toast('Spotify sign-in is not set up yet. Try the demo.', true); }
+    if (t.id === 'demoBtn') { await api('/api/demo/login', { method: 'POST' }); state.me = await api('/api/me'); return showApp(); }
+    if (t.id === 'logoutBtn') { play('tap'); await api('/api/logout', { method: 'POST' }); return location.assign('./'); }
+    if (t.id === 'closeChat') return closeChat();
+    if (t.id === 'geoBtn') {
+      if (!navigator.geolocation) return toast('This browser cannot share location.', true);
+      return navigator.geolocation.getCurrentPosition(async (pos) => {
+        await api('/api/me/location', { method: 'PUT', body: { optIn: true, lat: pos.coords.latitude, lng: pos.coords.longitude } });
+        state.me.hasLocation = true; play('saved'); toast('Location saved, rounded to about 1 km.'); renderLocal();
+      }, () => toast('Location was not shared. We will match on your city instead.'), { maximumAge: 6e5, timeout: 10000 });
+    }
+    if (t.id === 'blockBtn' || t.id === 'reportBtn') {
+      const who = state.chat.with;
+      const report = t.id === 'reportBtn';
+      const reason = report ? prompt(`What is wrong with this chat with ${who.name}? Reporting also blocks them.`) : null;
+      if (report ? reason === null : !confirm(`Block ${who.name}? You will not see each other again.`)) return;
+      await api(report ? '/api/report' : '/api/block', { method: 'POST', body: { userId: who.id, reason } });
+      play('removed'); closeChat(); toast(report ? 'Reported and blocked.' : 'Blocked.'); return showTab(state.tab, { silent: true });
+    }
+    if (t.id === 'deleteBtn') {
+      if (!confirm('Delete your account, your details and all your chats? This cannot be undone.')) return;
+      await api('/api/me', { method: 'DELETE' }); play('removed'); return location.assign('./');
+    }
+  } catch (err) { toast(err.message, true); }
+});
+
+document.addEventListener('change', async (e) => {
+  const t = e.target;
+  try {
+    if (t.id === 'localToggle') {
+      play(t.checked ? 'toggleOn' : 'toggleOff');
+      await api('/api/me/location', { method: 'PUT', body: { optIn: t.checked } });
+      state.me.localOptIn = t.checked; if (!t.checked) state.me.hasLocation = false;
+      return renderLocal();
+    }
+    if (t.id === 'radiusSel') { $('#panel-local').dataset.radius = t.value; play('tap'); return renderLocal(); }
+    if (t.matches('[data-sfx-toggle]')) play(t.checked ? 'toggleOn' : 'toggleOff');
+  } catch (err) { toast(err.message, true); }
+});
+
+$('#profileForm').addEventListener('submit', saveProfile);
+$('#cardForm').addEventListener('submit', saveCard);
+$('#chatForm').addEventListener('submit', sendMsg);
+$('#scrim').addEventListener('click', closeChat);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChat(); });
+
+const soundBtn = $('#soundBtn');
+const paintSound = () => { soundBtn.setAttribute('aria-pressed', String(soundOn())); soundBtn.classList.toggle('off', !soundOn()); };
+soundBtn.addEventListener('click', () => { setSound(!soundOn()); paintSound(); play('toggleOn'); });
+
+(async function boot() {
+  paintSound();
+  loadSounds();
+  try { state.config = await api('/api/config'); }
+  catch { state.offline = true; state.config = { spotify: false, demo: false, zodiac: [], listenTimes: [], social: {} }; }
+  fillSelects();
+  paintSocial();
+  try { state.me = await api('/api/me'); } catch { state.me = null; }
+  if (state.me) await showApp(); else showLanding();
+  revealOnScroll();
+})();

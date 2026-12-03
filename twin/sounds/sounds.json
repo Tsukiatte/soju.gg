@@ -1,0 +1,17 @@
+{
+  "_readme": "Each UI event maps to one audio file in this folder. To use your own sounds, drop the .wav or .mp3 here and change the file name below. volume is 0 to 1. The .mp3 files are Visual Studio Code's interface sounds (MIT, see LICENSE-vscode-sounds.txt); the .wav clicks are from SoundWeaver (MIT), softened to match them.",
+  "primary":   { "file": "click-crisp-primary.wav",    "volume": 0.7 },
+  "tap":       { "file": "click-soft-tap.wav",         "volume": 0.6 },
+  "tab":       { "file": "tab-switch.wav",             "volume": 0.6 },
+  "saved":     { "file": "save.mp3",                   "volume": 0.8 },
+  "twinLikely":{ "file": "success.mp3",                "volume": 0.9 },
+  "twinMutual":{ "file": "taskCompleted.mp3",          "volume": 0.9 },
+  "chatOpen":  { "file": "voiceRecordingStarted.mp3",  "volume": 0.7 },
+  "chatClose": { "file": "voiceRecordingStopped.mp3",  "volume": 0.8 },
+  "sent":      { "file": "requestSent.mp3",            "volume": 0.9 },
+  "received":  { "file": "responseReceived1.mp3",      "volume": 0.9 },
+  "error":     { "file": "error.mp3",                  "volume": 0.8 },
+  "toggleOn":  { "file": "toggle-switch-on.wav",       "volume": 0.6 },
+  "toggleOff": { "file": "toggle-switch-off.wav",      "volume": 0.6 },
+  "removed":   { "file": "diffLineDeleted.mp3",        "volume": 0.8 }
+}
