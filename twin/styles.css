@@ -193,3 +193,5 @@ input:focus, select:focus { outline: 0; border-color: var(--green); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .reveal { opacity: 1; transform: none; }
 }
+
+.hero-title { text-transform: uppercase; font-size: clamp(3rem, 9vw, 7.5rem); line-height: 0.92; }
