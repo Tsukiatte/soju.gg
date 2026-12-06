@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>UBC Wander</title>
+<style>
+  :root { --ink:#10242b; --panel:rgba(14,32,38,.78); --line:rgba(255,255,255,.14); --gold:#f2c14e; --mist:#e8f1f0; --teal:#3fb6a8; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#0d1c22; color:var(--mist); font:15px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif; -webkit-user-select:none; user-select:none; }
+  canvas#view { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 8px 30px rgba(0,0,0,.25); }
+  button { font:inherit; color:inherit; cursor:pointer; border:1px solid var(--line); background:rgba(255,255,255,.08); border-radius:10px; padding:8px 12px; }
+  button:hover { background:rgba(255,255,255,.18); }
+  button.primary { background:var(--gold); color:#2a1f05; border-color:transparent; font-weight:700; }
+  button.primary:hover { background:#ffd56e; }
+  kbd { display:inline-block; min-width:22px; text-align:center; padding:1px 6px; border-radius:6px; border:1px solid var(--line); background:rgba(255,255,255,.1); font:600 12px/18px inherit; }
+  .hidden { display:none !important; }
+
+  /* title */
+  #title { position:fixed; inset:0; display:flex; align-items:flex-end; padding:5vmin; background:linear-gradient(90deg,rgba(8,22,28,.72),rgba(8,22,28,0) 62%); }
+  #title .box { max-width:430px; }
+  #title .eyebrow { letter-spacing:.22em; text-transform:uppercase; font-size:12px; color:var(--gold); }
+  #title h1 { font:700 clamp(44px,8vw,84px)/.95 Georgia,"Times New Roman",serif; margin:.15em 0 .2em; letter-spacing:-.02em; }
+  #title p { margin:0 0 18px; opacity:.9; max-width:36ch; }
+  #title .row { display:flex; gap:10px; flex-wrap:wrap; }
+  #title button { padding:12px 20px; font-size:16px; }
+  #title .step.hidden { display:none; } #title .row + .row { margin-top:10px; }
+  #title .ask { font-size:12px; letter-spacing:.16em; text-transform:uppercase; opacity:.8; margin-bottom:10px; }
+  #title button.mode { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:190px; padding:14px 18px; text-align:left; }
+  #title button.mode b { font-size:19px; } #title button.mode span { font-size:13px; opacity:.8; font-weight:400; }
+  #title button.ghost { background:transparent; opacity:.8; }
+  #title input { font:inherit; font-size:16px; padding:11px 14px; border-radius:10px; border:1px solid rgba(255,255,255,.3); background:rgba(8,22,28,.6); color:inherit; width:210px; }
+  #title #mpCode { width:110px; text-transform:uppercase; letter-spacing:.3em; font-weight:700; text-align:center; }
+  #mpMsg { min-height:1.4em; margin-top:10px; font-size:14px; color:var(--gold); }
+  #roomChip { position:fixed; top:14px; left:50%; transform:translateX(-50%); padding:7px 14px; font-size:14px; display:flex; gap:10px; align-items:center; z-index:5; }
+  #roomChip b { letter-spacing:.22em; color:var(--gold); } #roomChip button { padding:3px 9px; font-size:12px; }
+  @media (max-width:760px) { #roomChip { top:auto; bottom:8px; font-size:12px; } #title button.mode { min-width:0; flex:1; } }
+  #title small { display:block; margin-top:18px; opacity:.65; font-size:12px; }
+  #loadbar { height:4px; border-radius:2px; background:rgba(255,255,255,.15); overflow:hidden; margin:14px 0 8px; width:260px; }
+  #loadbar i { display:block; height:100%; width:10%; background:var(--gold); transition:width .3s; }
+
+  /* hud */
+  #hud > * { position:fixed; }
+  #clock { top:14px; left:14px; padding:8px 14px; display:flex; gap:12px; align-items:center; }
+  #clock b { font-size:20px; } #clock span { font-size:12px; opacity:.85; line-height:1.25; }
+  #tools { top:14px; left:14px; margin-top:58px; display:flex; gap:8px; }
+  #tools button { background:var(--panel); backdrop-filter:blur(10px); }
+  #tools button.on { background:var(--teal); color:#042622; font-weight:700; }
+  #mini { top:14px; right:14px; width:196px; padding:8px; }
+  #mini canvas { width:180px; height:180px; border-radius:10px; display:block; cursor:pointer; }
+  #mini .street { margin-top:6px; font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #mini .sub { font-size:12px; opacity:.8; display:flex; justify-content:space-between; }
+  #card { top:16px; left:50%; transform:translateX(-50%); padding:12px 22px; text-align:center; max-width:min(480px,calc(100vw - 460px)); min-width:240px; transition:opacity .4s, transform .4s; }
+  #card.off { opacity:0; transform:translate(-50%,-12px); pointer-events:none; }
+  #card .tag { font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--gold); }
+  #card h2 { margin:2px 0; font:700 24px/1.15 Georgia,serif; }
+  #card p { margin:4px 0 0; font-size:13px; opacity:.9; }
+  #hint { bottom:18px; left:50%; transform:translateX(-50%); padding:8px 16px; font-size:13px; text-align:center; max-width:calc(100vw - 28px); transition:opacity .6s; }
+  #way { bottom:64px; left:50%; transform:translateX(-50%); padding:8px 16px; display:flex; gap:12px; align-items:center; font-weight:600; }
+  #way .arrow { display:inline-block; font-size:18px; color:var(--gold); }
+  #way button { padding:2px 8px; font-size:12px; }
+  #toast { bottom:118px; left:50%; transform:translateX(-50%); padding:10px 18px; font-weight:600; transition:opacity .5s; }
+  #toast.off { opacity:0; }
+
+  /* overlays */
+  .overlay { position:fixed; inset:0; background:rgba(6,16,20,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .sheet { padding:20px; max-height:92vh; overflow:auto; }
+  .sheet h3 { margin:0 0 12px; font:700 22px Georgia,serif; }
+  .sheet .x { float:right; }
+  #mapsheet { display:flex; gap:16px; width:min(1040px,96vw); }
+  #mapsheet canvas { border-radius:10px; background:#a9cfe0; cursor:crosshair; max-height:80vh; max-width:100%; }
+  #lmlist { width:300px; flex:none; overflow:auto; max-height:80vh; }
+  #lmlist .lm { display:flex; justify-content:space-between; gap:8px; padding:7px 9px; border-radius:8px; cursor:pointer; font-size:13px; }
+  #lmlist .lm:hover { background:rgba(255,255,255,.1); }
+  #lmlist .lm.todo { opacity:.6; }
+  #lmlist .lm span:last-child { opacity:.7; white-space:nowrap; }
+  .opt { margin:0 0 14px; } .opt label { display:block; font-size:12px; letter-spacing:.1em; text-transform:uppercase; opacity:.7; margin-bottom:6px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; } .chips button.on { background:var(--teal); color:#042622; font-weight:700; border-color:transparent; }
+  .swatches { display:flex; gap:6px; flex-wrap:wrap; } .swatches i { width:28px; height:28px; border-radius:50%; cursor:pointer; border:2px solid transparent; } .swatches i.on { border-color:#fff; box-shadow:0 0 0 2px var(--teal); }
+  #stick { position:fixed; left:26px; bottom:26px; width:120px; height:120px; border-radius:50%; border:2px solid rgba(255,255,255,.3); background:rgba(255,255,255,.08); display:none; pointer-events:none; }
+  #stick i { position:absolute; left:40px; top:40px; width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,.5); }
+  #bJump { position:fixed; right:26px; bottom:38px; width:84px; height:84px; border-radius:50%; font-weight:700; font-size:15px; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.35); color:#fff; display:none; touch-action:none; }
+  #bJump:active { background:rgba(255,255,255,.34); }
+  #hud.hidden ~ #stick { display:none !important; }
+  @media (pointer:coarse) { #stick { display:block; } #bJump { display:block; } #hint { display:none; } #mini .sub span:last-child { display:none; } #tools button { padding:10px 14px; } }
+  @media (max-width:760px) { #mini { width:126px; padding:6px; } #mini canvas { width:114px; height:114px; } #mini .street { font-size:11px; } #tools { flex-wrap:wrap; max-width:calc(100vw - 170px); } #way { bottom:150px; } #toast { bottom:200px; } }
+  @media (max-width:760px) { #card { top:232px; max-width:92vw; } #mapsheet { flex-direction:column; } #lmlist { width:auto; max-height:30vh; } }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="roomChip" class="panel hidden"><span>Room <b id="roomCode"></b></span><span id="roomCount"></span><button id="roomCopy">Copy code</button><button id="roomLeave">Leave</button></div>
+<div id="hud" class="hidden">
+  <div id="clock" class="panel"><b id="time">–</b><span><span id="wx">–</span><br><span id="found">0 found</span></span></div>
+  <div id="tools">
+    <button id="bMenu" title="Settings (Esc)">Menu</button>
+    <button id="bBike" title="Bike (B)">Bike</button>
+    <button id="bLook" title="Character (C)">Look</button>
+    <button id="bDash" title="Dash challenge (R)">Dash</button>
+  </div>
+  <div id="mini" class="panel"><canvas id="minimap" width="360" height="360"></canvas><div class="street" id="street">–</div><div class="sub"><span id="near"></span><span><kbd>M</kbd> map</span></div></div>
+  <div id="card" class="panel off"><div class="tag" id="cardTag"></div><h2 id="cardName"></h2><p id="cardFact"></p></div>
+  <div id="toast" class="panel off"></div>
+  <div id="way" class="panel hidden"><span class="arrow" id="wayArrow">▲</span><span id="wayText"></span><button id="wayX">✕</button></div>
+  <button id="bJump" aria-label="Jump">Jump</button>
+  <div id="hint" class="panel"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump (clears low rails) · drag to look · <kbd>B</kbd> bike · <kbd>M</kbd> map · <kbd>R</kbd> dash</div>
+</div>
+<div id="stick"><i></i></div>
+
+<div id="title">
+  <div class="box">
+    <div class="eyebrow">Point Grey · Vancouver</div>
+    <h1>UBC Wander</h1>
+    <p id="blurb">A walkable University of British Columbia campus, drawn in code from open map data.</p>
+    <div id="loadbar"><i></i></div>
+    <div id="loadmsg">Unrolling the map…</div>
+    <div class="hidden" id="titleBtns">
+      <div class="step" data-step="mode">
+        <div class="ask">Choose a mode</div>
+        <div class="row">
+          <button class="primary mode" data-mode="wander"><b>Wander</b><span>Walk or bike the campus</span></button>
+          <button class="mode" data-mode="kart"><b>Kart racing</b><span>Race circuits past the landmarks</span></button>
+        </div>
+      </div>
+      <div class="step hidden" data-step="players">
+        <div class="ask"><span id="modeName">Wander</span> · who is playing?</div>
+        <div class="row">
+          <button class="primary" id="play">Singleplayer</button>
+          <button id="multi">Multiplayer</button>
+          <button id="custom">Character</button>
+          <button class="ghost" data-back="mode">Back</button>
+        </div>
+      </div>
+      <div class="step hidden" data-step="mp">
+        <div class="ask"><span id="modeName2">Wander</span> · multiplayer</div>
+        <div class="row"><input id="mpName" maxlength="16" placeholder="Your name" autocomplete="off" spellcheck="false"></div>
+        <div class="row">
+          <button class="primary" id="mpQuick">Join queue</button>
+          <button id="mpHost">Open a room</button>
+        </div>
+        <div class="row">
+          <input id="mpCode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button id="mpJoin">Join with code</button>
+          <button class="ghost" data-back="players">Back</button>
+        </div>
+        <div id="mpMsg"></div>
+      </div>
+    </div>
+    <small>Independent fan project, not affiliated with the University of British Columbia.<br>Data: UBC Campus + Community Planning open geodata (public domain), Natural Resources Canada LiDAR (OGL-Canada) and © OpenStreetMap contributors.</small>
+  </div>
+</div>
+
+<div id="mapOverlay" class="overlay hidden">
+  <div class="panel sheet" id="mapsheet">
+    <canvas id="bigmap"></canvas>
+    <div id="lmlist"><button class="x" data-close>✕</button><h3>Landmarks</h3><div id="lmrows"></div></div>
+  </div>
+</div>
+
+<div id="menuOverlay" class="overlay hidden">
+  <div class="panel sheet" style="width:min(440px,94vw)">
+    <button class="x" data-close>✕</button><h3>Settings</h3>
+    <div class="opt"><label>Time of day</label><div class="chips" data-set="time"><button data-v="live">Live</button><button data-v="morning">Morning</button><button data-v="midday">Midday</button><button data-v="golden">Golden hour</button><button data-v="night">Night</button></div></div>
+    <div class="opt"><label>Weather</label><div class="chips" data-set="weather"><button data-v="live">Live</button><button data-v="clear">Clear</button><button data-v="cloud">Overcast</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button></div></div>
+    <div class="opt"><label>Quality <span id="gfxnote" style="opacity:.6;font-weight:400"></span></label><div class="chips" data-set="gfx"><button data-v="auto">Auto</button><button data-v="low">Low</button><button data-v="medium">Medium</button><button data-v="high">High</button></div></div>
+    <div class="opt"><label>Graphics</label><div class="chips" data-set="shadows"><button data-v="on">Shadows on</button><button data-v="off">Shadows off</button></div></div>
+    <div class="opt"><label>Progress</label><button id="reset">Forget discovered landmarks and best times</button></div>
+    <button class="primary" data-close>Back to campus</button>
+  </div>
+</div>
+
+<div id="lookOverlay" class="overlay hidden" style="justify-content:flex-end;background:none;pointer-events:none">
+  <div class="panel sheet" style="width:300px;pointer-events:auto">
+    <button class="x" data-close>✕</button><h3>Character</h3>
+    <div class="opt"><label>Skin</label><div class="swatches" data-look="skin"></div></div>
+    <div class="opt"><label>Hair</label><div class="swatches" data-look="hair"></div></div>
+    <div class="opt"><label>Jacket</label><div class="swatches" data-look="top"></div></div>
+    <div class="opt"><label>Trousers</label><div class="swatches" data-look="legs"></div></div>
+    <div class="opt"><label>Extras</label><div class="chips" id="extras"><button data-x="toque">Toque</button><button data-x="pack">Backpack</button><button data-x="umbrella">Umbrella in rain</button></div></div>
+    <button class="primary" data-close>Done</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
