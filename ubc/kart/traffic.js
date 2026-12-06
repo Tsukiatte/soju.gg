@@ -8,7 +8,7 @@
 //
 // Drawing is a handful of instanced meshes (one per shape), whatever the density.
 import * as THREE from '../vendor/three.module.min.js';
-import { sitOn, ROAD_Y } from './track.js?v=309bb891a5';
+import { sitOn, ROAD_Y } from './track.js?v=c712557722';
 
 export const LEVELS = ['off', 'light', 'normal', 'heavy'];
 const DENSITY = { off: 0, light: 0.55, normal: 1, heavy: 1.6 };

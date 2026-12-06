@@ -5,4 +5,7 @@
 window.UBC_SERVERS = location.protocol === 'https:' || /soju\.gg$/.test(location.hostname)
   ? { wander: 'wss://ubc-wander.ubc-wander-worker.workers.dev/ws', kart: 'wss://ubc-wander.ubc-wander-worker.workers.dev/kartws' }
   : { wander: '', kart: '' }; // local copies keep using node tools/serve.mjs
+// Kart only for now: the start screen (index.html) goes straight to kart.html and kart hides its links back to Wander.
+// Set to false to bring back Wander (explore) and the mode picker.
+window.UBC_KART_ONLY = true;
 if (window.UBC_SERVERS.kart) window.UBC_KART_WS = window.UBC_SERVERS.kart;

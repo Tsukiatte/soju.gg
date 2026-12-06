@@ -1,7 +1,7 @@
 {
-  "name": "UBC Wander & UBC Kart",
-  "short_name": "UBC",
-  "start_url": "./index.html",
+  "name": "UBC Kart",
+  "short_name": "UBC Kart",
+  "start_url": "./kart.html",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",

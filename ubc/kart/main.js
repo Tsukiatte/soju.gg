@@ -1,14 +1,15 @@
 // UBC Kart: boot, menus, HUD, results and glue between the campus world, the race and the profile.
 import * as THREE from '../vendor/three.module.min.js';
-import { makeTrack, sitOn, drawOutline, makeCorridor } from './track.js?v=309bb891a5';
-import { createRace, ITEMS as RACE_ITEMS, makeParticles } from './race.js?v=309bb891a5';
-import * as A from './audio.js?v=309bb891a5';
-import * as Pf from './profile.js?v=309bb891a5';
-import { ITEMS, BY_ID, RARITY, SLOTS, DEFAULT_EQUIP, buildKart, animateKart, swatchCss, iconFor, priceOf } from './cosmetics.js?v=309bb891a5';
-import { Net, connect, send, on, setHello, SERVER_URL } from './net.js?v=309bb891a5';
-import { initInput, read as readInput, state as inputState } from './input.js?v=309bb891a5';
+import { makeTrack, sitOn, drawOutline, makeCorridor } from './track.js?v=c712557722';
+import { createRace, ITEMS as RACE_ITEMS, makeParticles } from './race.js?v=c712557722';
+import * as A from './audio.js?v=c712557722';
+import * as Pf from './profile.js?v=c712557722';
+import { ITEMS, BY_ID, RARITY, SLOTS, DEFAULT_EQUIP, buildKart, animateKart, swatchCss, iconFor, priceOf } from './cosmetics.js?v=c712557722';
+import { Net, connect, send, on, setHello, SERVER_URL } from './net.js?v=c712557722';
+import { initInput, read as readInput, state as inputState } from './input.js?v=c712557722';
 
 const $ = (id) => document.getElementById(id);
+if (window.UBC_KART_ONLY) $('modeLink')?.remove(); // kart only for now (config.js): no way back to the Wander start screen
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const frame = () => new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 60); }); // the timer keeps boot moving in a background tab
@@ -188,8 +189,8 @@ const VIEWS = {
     <p class="hint" style="margin-top:-2px">${s.quality === 'auto' ? `Auto is using <b>${level()}</b> on this device and drops a level if a race runs slowly.` : ''} Low draws the nearest 400 m of campus at 1× resolution with thicker haze; High draws the whole peninsula.<br><span style="opacity:.7">Graphics chip: ${esc(gfxInfo())}</span></p>
     <div class="set"><label>Traffic and obstacles (practice)</label><div class="seg" style="width:250px">${['off', 'light', 'normal', 'heavy'].map((q) => `<button data-act="traffic" data-id="${q}" data-snd="tab" class="${(s.traffic || 'normal') === q ? 'on' : ''}">${q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div></div>
     <p class="hint" style="margin-top:-2px">Cars, buses, parked trucks, cones, puddles, potholes and people on crossings. Ranked races pick the level from the lobby’s rating (light under Cedar, heavy from Orca); time trials are always clear.</p>
-    <h3>About</h3><p class="hint">An original kart racer set on the UBC Vancouver campus. Map data © OpenStreetMap contributors (ODbL) and UBC Campus + Community Planning open geodata. All sounds are synthesized in your browser. Game server: ${esc(SERVER_URL)}.</p>
-    <p class="hint"><a href="index.html" style="color:var(--acc2)">Walk the campus instead →</a></p>
+    <h3>About</h3><p class="hint">An original kart racer set on the UBC Vancouver campus. Map data © OpenStreetMap contributors (ODbL) and UBC Campus + Community Planning open geodata. Sound effects and music made with ElevenLabs. Game server: ${esc(SERVER_URL)}.</p>
+    ${window.UBC_KART_ONLY ? '' : '<p class="hint"><a href="index.html" style="color:var(--acc2)">Walk the campus instead →</a></p>'}
     <button class="btn sm" data-act="reset" data-snd="none" style="margin-top:8px;color:var(--bad)">Reset all progress</button>`;
   },
 };
@@ -472,7 +473,7 @@ async function boot() {
   await say('Unrolling the campus map…', 20);
   const [D, T] = await Promise.all([fetch('data/campus.json').then((r) => r.json()), fetch('kart/tracks.json').then((r) => r.json())]); G.tracks = T.tracks;
   await say('Pouring concrete, planting firs…', 55);
-  try { const W = await import('../src/world.js?v=309bb891a5'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
+  try { const W = await import('../src/world.js?v=c712557722'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
   catch (e) { console.warn('Campus world failed to build; racing on a bare ground plane.', e); const g = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: '#7b9a60' })); g.rotation.x = -Math.PI / 2; g.position.y = -0.05; scene.add(g); }
   buildSurface(); findLandmarks();
   await say('Painting kerbs, stacking barriers…', 85);

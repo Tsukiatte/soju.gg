@@ -2,10 +2,10 @@
 // One code path serves solo and online: a kart is simulated by whoever has "authority" over it
 // (your own kart; bots on the host), and every gameplay event goes through emit()/handle().
 import * as THREE from '../vendor/three.module.min.js';
-import { buildKart, animateKart, BY_ID } from './cosmetics.js?v=309bb891a5';
-import * as A from './audio.js?v=309bb891a5';
-import { makeTraffic } from './traffic.js?v=309bb891a5';
-import { ROAD_Y } from './track.js?v=309bb891a5';
+import { buildKart, animateKart, BY_ID } from './cosmetics.js?v=c712557722';
+import * as A from './audio.js?v=c712557722';
+import { makeTraffic } from './traffic.js?v=c712557722';
+import { ROAD_Y } from './track.js?v=c712557722';
 
 export const VMAX = 35;
 const ACC = 17, BRAKE = 36, KR = 1.05;
