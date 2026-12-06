@@ -772,7 +772,7 @@ export function buildWorld(D, scene, opts = {}) {
     for (let i = 0; i + 3 < p.length; i += 2) {
       const ax = p[i], az = p[i + 1], bxx = p[i + 2], bzz = p[i + 3], L = Math.hypot(bxx - ax, bzz - az); if (L < 0.05) continue;
       if (insideBuilding((ax + bxx) / 2, (az + bzz) / 2)) continue;
-      if (onCarriageway(ax, az, bxx, bzz)) { barrierCuts++; continue; }
+      if (onCarriageway(ax, az, bxx, bzz) || (opts.skipBarrier && opts.skipBarrier(ax, az, bxx, bzz, f.k))) { barrierCuts++; continue; } // opts.skipBarrier: a caller such as kart mode can clear its own course
       if (f.k === 'rail') u += fenceQuad(TFr, ax, az, bxx, bzz, h, u, 2);
       else if (f.k === 'chain') u += fenceQuad(TFc, ax, az, bxx, bzz, h, u, 3);
       else {

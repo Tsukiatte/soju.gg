@@ -1,7 +1,7 @@
 // Runtime circuit: a centreline + half-widths from kart/tracks.json give the (s, lat) track coordinates
 // everything else (walls, AI, items, traffic, lap counting) is built on. Nothing is painted on the ground:
 // the campus keeps its own road surface and markings, and the course is shown only by its borders
-// (low chevron barriers along both edges, arrow boards on the outside of corners, the start gantry).
+// (a slim low kerb along both edges, arrow boards on the outside of corners, the start gantry).
 // Everything stands on the real ground: makeTrack takes groundY(x, z) and the sim stays 2D on top of it.
 import * as THREE from '../vendor/three.module.min.js';
 
@@ -17,9 +17,8 @@ export function sitOn(d, gy, x, z, yaw, hl, hw, lift = 0) {
 function textures() {
   if (TEX) return TEX;
   TEX = {
-    road: tex(128, 256, (g, w, h) => { g.fillStyle = '#4b4f55'; g.fillRect(0, 0, w, h); let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 2600; i++) { const v = 60 + rnd() * 50 | 0; g.fillStyle = `rgba(${v},${v + 2},${v + 6},.5)`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2); } g.fillStyle = 'rgba(30,32,36,.25)'; g.fillRect(w * 0.27, 0, w * 0.12, h); g.fillRect(w * 0.61, 0, w * 0.12, h); g.fillStyle = '#e9e6dc'; g.fillRect(5, 0, 3, h); g.fillRect(w - 8, 0, 3, h); g.fillStyle = 'rgba(233,230,220,.8)'; g.fillRect(w / 2 - 1, 0, 2, h * 0.4); }),
     arrow: tex(128, 64, (g, w, h) => { g.fillStyle = '#16181d'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23d'; g.lineWidth = 4; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#ffd23d'; for (const x of [12, 46, 80]) { g.beginPath(); g.moveTo(x, 12); g.lineTo(x + 16, 12); g.lineTo(x + 34, 32); g.lineTo(x + 16, 52); g.lineTo(x, 52); g.lineTo(x + 18, 32); g.fill(); } }),
-    wall: tex(128, 32, (g, w, h) => { g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, 5); g.fillStyle = '#c9c6bd'; g.fillRect(0, h - 4, w, 4); g.fillStyle = '#1d2026'; g.beginPath(); g.moveTo(20, 8); g.lineTo(52, 8); g.lineTo(68, 16); g.lineTo(52, 24); g.lineTo(20, 24); g.lineTo(36, 16); g.fill(); g.beginPath(); g.moveTo(84, 8); g.lineTo(116, 8); g.lineTo(132, 16); g.lineTo(116, 24); g.lineTo(84, 24); g.lineTo(100, 16); g.fill(); }),
+    kerb: tex(64, 8, (g, w, h) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#dcdcdc'; g.fillRect(w / 2, 0, w / 2, h); }), // two quiet blocks, tinted with the circuit colour
     check: tex(64, 32, (g) => { for (let y = 0; y < 2; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) & 1 ? '#111' : '#fff'; g.fillRect(x * 16, y * 16, 16, 16); } }),
     pad: tex(64, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ff9d1f'); gr.addColorStop(1, '#ff4d6d'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff7d6'; g.lineWidth = 7; g.lineJoin = 'round'; for (const y of [8, 40]) { g.beginPath(); g.moveTo(10, y); g.lineTo(32, y + 18); g.lineTo(54, y); g.stroke(); } }),
     crate: tex(64, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#39d9ff'); gr.addColorStop(0.5, '#b678ff'); gr.addColorStop(1, '#ffcf4a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#fff'; g.font = '900 40px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', w / 2, h / 2 + 2); }),
@@ -76,31 +75,27 @@ export function makeTrack(def, scene, gy = () => 0) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.renderOrder = 1; m.frustumCulled = false; group.add(m); return m;
   }
-  // borders: a low chevron barrier along each edge, tinted with the track colour. On the inside of a tight corner it
+  // borders: a slim low kerb with a painted line at its foot along each edge, lightly tinted with the circuit colour.
+  // Nothing else is drawn on the ground: roads, malls and paths keep the surface and markings the campus gives them.
   // is pulled in so the strip does not fold over itself.
   // border offsets: on the inside of a bend tighter than the road is wide the border is pulled in so it cannot fold over itself, then eased along the road so it runs as one clean curve
   const EDGE = 0.7, edgeOff = [1, -1].map((sd) => { let o = new Float32Array(n); for (let k = 0; k < n; k++) { let c = 0; for (let j = -3; j <= 3; j++) { const q = kap[(k + j + n) % n]; if (Math.sign(q) === -sd) c = Math.max(c, Math.abs(q)); } o[k] = c > 0 ? Math.min(w[k] + EDGE, Math.max(1.6, 1 / c - 0.8)) : w[k] + EDGE; }
     for (let it = 0; it < 8; it++) { const p = o.slice(); for (let k = 0; k < n; k++) o[k] = Math.min(p[k], (p[(k - 1 + n) % n] + p[k] * 2 + p[(k + 1) % n]) / 4); } return o; });
   const edgeAt = (k, sd) => sd * edgeOff[sd > 0 ? 0 : 1][k];
-  // the course itself: one asphalt surface from border to border, laid over whatever the map has there (pavers, grass, verge)
-  { const NU = 6, pos = [], uv = [], idx = []; let v = 0;
-    for (let i = 0; i <= n; i++) { const k = i % n, a = edgeAt(k, -1), b = edgeAt(k, 1); for (let j = 0; j <= NU; j++) { const u = j / NU, o = a + (b - a) * u, x = px[k] + nxOf(k) * o, z = pz[k] + nzOf(k) * o; pos.push(x, gy(x, z) + ROAD_Y - 0.03, z); uv.push(u, v); } v += ds / 12;
-      if (i < n) for (let j = 0; j < NU; j++) { const q = i * (NU + 1) + j; idx.push(q, q + NU + 1, q + 1, q + 1, q + NU + 1, q + NU + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: T.road, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = -1; group.add(m); }
-  const wallMat = new THREE.MeshBasicMaterial({ map: T.wall, side: THREE.DoubleSide, color: new THREE.Color(def.theme).lerp(new THREE.Color('#ffffff'), 0.55) });
+  const kerbMat = new THREE.MeshBasicMaterial({ map: T.kerb, side: THREE.DoubleSide, color: new THREE.Color(def.theme).lerp(new THREE.Color('#ffffff'), 0.35), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   for (const sd of [-1, 1]) {
-    const pos = [], uv = [], nor = [], idx = [], H = 0.8;
-    for (let i = 0; i <= n; i++) { const k = i % n, o = edgeAt(k, sd), x = px[k] + nxOf(k) * o, z = pz[k] + nzOf(k) * o; const y = gy(x, z); pos.push(x, y - 0.5, z, x, y + H, z); uv.push(i * ds / 5 * sd, -0.4, i * ds / 5 * sd, 1); nor.push(-nxOf(k) * sd, 0.3, -nzOf(k) * sd, -nxOf(k) * sd, 0.3, -nzOf(k) * sd); if (i < n) { const q = i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, wallMat); m.frustumCulled = false; group.add(m);
+    const pos = [], uv = [], idx = [], H = 0.3, LINE = 0.3;
+    for (let i = 0; i <= n; i++) { const k = i % n, o = edgeAt(k, sd), x = px[k] + nxOf(k) * o, z = pz[k] + nzOf(k) * o, xi = x - nxOf(k) * sd * LINE, zi = z - nzOf(k) * sd * LINE, y = gy(x, z), u = i * ds / 8;
+      pos.push(xi, gy(xi, zi) + ROAD_Y + 0.02, zi, x, y + ROAD_Y + 0.02, z, x, y + H, z); uv.push(u, 0, u, 0.5, u, 1); if (i < n) { const q = i * 3; idx.push(q, q + 1, q + 3, q + 1, q + 4, q + 3, q + 1, q + 2, q + 4, q + 2, q + 5, q + 4); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, kerbMat); m.frustumCulled = false; group.add(m);
   }
   // arrow boards on the outside of every real corner, facing the racers coming into it (one instanced mesh)
   { const spots = []; let lastI = -99;
     for (let i = 0; i < n; i++) { const a = Math.abs(kap[i]); if (a < 0.03 || a < Math.abs(kap[(i - 1 + n) % n]) || a < Math.abs(kap[(i + 1) % n]) || i - lastI < 8) continue; lastI = i; const left = kap[i] > 0, side = left ? 1 : -1; // a left turn has its outside on the right (lat +)
       for (const d of [-3, 0, 3]) { const k = ((i + d) % n + n) % n, o = (w[k] + EDGE + 0.5) * side, b = ((k - 6) % n + n) % n; spots.push([px[k] + nxOf(k) * o, pz[k] + nzOf(k) * o, Math.atan2(tx[b], tz[b]), left ? -1 : 1]); } }
-    if (spots.length) { const g = new THREE.PlaneGeometry(2.6, 1.3), im = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: T.arrow, side: THREE.DoubleSide }), spots.length), d = new THREE.Object3D(); im.userData.kart = true;
-      spots.forEach(([x, z, h, dir], j) => { d.position.set(x, gy(x, z) + 1.75, z); d.rotation.set(0, h + Math.PI, 0); d.scale.set(dir > 0 ? 1 : -1, 1, 1); d.updateMatrix(); im.setMatrixAt(j, d.matrix); }); im.frustumCulled = false; group.add(im); } }
+    if (spots.length) { const g = new THREE.PlaneGeometry(1.9, 0.95), im = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: T.arrow, side: THREE.DoubleSide }), spots.length), d = new THREE.Object3D(); im.userData.kart = true;
+      spots.forEach(([x, z, h, dir], j) => { d.position.set(x, gy(x, z) + 1.2, z); d.rotation.set(0, h + Math.PI, 0); d.scale.set(dir > 0 ? 1 : -1, 1, 1); d.updateMatrix(); im.setMatrixAt(j, d.matrix); }); im.frustumCulled = false; group.add(im); } }
   // start line + gantry
   { const p = at(0), ck = T.check.clone(); ck.repeat.set(p.w / 1.2, 1); ck.needsUpdate = true; decal(p.x, p.z, p.h, p.w * 2, 1.2, ck);
     const gl = at(0, -(p.w + 1.4), {}), gr = at(0, p.w + 1.4, {}), gy0 = Math.max(gy(gl.x, gl.z), gy(gr.x, gr.z), gy(p.x, p.z));
@@ -163,4 +158,18 @@ export function drawOutline(g, def, W, H, pad = 10, o = {}) {
   g.lineJoin = 'round'; g.strokeStyle = o.edge || 'rgba(10,14,20,.85)'; g.lineWidth = (o.width || 4) + 3; g.stroke(); g.strokeStyle = o.color || '#fff'; g.lineWidth = o.width || 4; g.stroke();
   const [sx, sz] = tf(p[0], p[1]); g.fillStyle = '#fff'; g.strokeStyle = '#111'; g.lineWidth = 1.5; g.fillRect(sx - 3, sz - 3, 6, 6); g.strokeRect(sx - 3, sz - 3, 6, 6);
   return tf;
+}
+
+// "is this point on any circuit?" for a list of track definitions: true when (x, z) lies within the driving width plus pad
+// of some circuit's centreline. kart/main.js hands it to the world so fences and walls inside a course are never built.
+export function makeCorridor(defs, pad = 0.5) {
+  const C = 16, grid = new Map(), segs = [];
+  for (const d of defs) { const n = d.w.length; for (let i = 0; i < n; i++) { const j = (i + 1) % n, ax = d.pts[i * 2], az = d.pts[i * 2 + 1], bx = d.pts[j * 2], bz = d.pts[j * 2 + 1], id = segs.length; segs.push([ax, az, bx, bz, Math.max(d.w[i], d.w[j]) + pad]);
+    for (const k of new Set([Math.floor(ax / C) * 65537 + Math.floor(az / C), Math.floor(bx / C) * 65537 + Math.floor(bz / C)])) { let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(id); } } }
+  const inside = (x, z) => { const cx = Math.floor(x / C), cz = Math.floor(z / C);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const id of grid.get((cx + a) * 65537 + cz + b) || []) { const [ax, az, bx, bz, r] = segs[id], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), qx = x - ax - dx * t, qz = z - az - dz * t; if (qx * qx + qz * qz < r * r) return true; }
+    return false; };
+  // a wall or fence piece from a to b: does any of it reach into a course?
+  inside.segment = (ax, az, bx, bz) => { const l = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(l / 1.2)); for (let i = 0; i <= m; i++) if (inside(ax + (bx - ax) * i / m, az + (bz - az) * i / m)) return true; return false; };
+  return inside;
 }

@@ -1,6 +1,6 @@
 // UBC Kart: boot, menus, HUD, results and glue between the campus world, the race and the profile.
 import * as THREE from '../vendor/three.module.min.js';
-import { makeTrack, sitOn, drawOutline } from './track.js';
+import { makeTrack, sitOn, drawOutline, makeCorridor } from './track.js';
 import { createRace, ITEMS as RACE_ITEMS, makeParticles } from './race.js';
 import * as A from './audio.js';
 import * as Pf from './profile.js';
@@ -448,7 +448,7 @@ async function boot() {
   await say('Unrolling the campus map…', 20);
   const [D, T] = await Promise.all([fetch('data/campus.json').then((r) => r.json()), fetch('kart/tracks.json').then((r) => r.json())]); G.tracks = T.tracks;
   await say('Pouring concrete, planting firs…', 55);
-  try { const W = await import('../src/world.js'); world = W.buildWorld(D, scene, { terrain: true }); }
+  try { const W = await import('../src/world.js'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
   catch (e) { console.warn('Campus world failed to build; racing on a bare ground plane.', e); const g = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: '#7b9a60' })); g.rotation.x = -Math.PI / 2; g.position.y = -0.05; scene.add(g); }
   findLandmarks();
   await say('Painting kerbs, stacking barriers…', 85);
