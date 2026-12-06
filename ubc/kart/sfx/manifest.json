@@ -1,0 +1,626 @@
+{
+ "amb_campus": {
+  "files": [
+   "amb_campus.mp3"
+  ],
+  "loop": true,
+  "dur": 30.0
+ },
+ "amb_crowd": {
+  "files": [
+   "amb_crowd.mp3"
+  ],
+  "loop": true,
+  "dur": 20.0
+ },
+ "best": {
+  "files": [
+   "best.mp3"
+  ],
+  "loop": false,
+  "dur": 1.849
+ },
+ "block": {
+  "files": [
+   "block.mp3",
+   "block_2.mp3",
+   "block_3.mp3"
+  ],
+  "loop": false,
+  "dur": 1.889
+ },
+ "boost": {
+  "files": [
+   "boost.mp3"
+  ],
+  "loop": false,
+  "dur": 2.53
+ },
+ "bounce": {
+  "files": [
+   "bounce.mp3",
+   "bounce_2.mp3",
+   "bounce_3.mp3"
+  ],
+  "loop": false,
+  "dur": 0.374
+ },
+ "box": {
+  "files": [
+   "box.mp3",
+   "box_2.mp3",
+   "box_3.mp3"
+  ],
+  "loop": false,
+  "dur": 1.814
+ },
+ "bump": {
+  "files": [
+   "bump.mp3",
+   "bump_2.mp3",
+   "bump_3.mp3"
+  ],
+  "loop": false,
+  "dur": 1.664
+ },
+ "carhorn": {
+  "files": [
+   "carhorn.mp3"
+  ],
+  "loop": false,
+  "dur": 2.0
+ },
+ "charge": {
+  "files": [
+   "charge.mp3",
+   "charge_2.mp3",
+   "charge_3.mp3"
+  ],
+  "loop": false,
+  "dur": 0.486
+ },
+ "confetti": {
+  "files": [
+   "confetti.mp3"
+  ],
+  "loop": false,
+  "dur": 0.374
+ },
+ "count": {
+  "files": [
+   "count.mp3"
+  ],
+  "loop": false,
+  "dur": 0.165
+ },
+ "drop": {
+  "files": [
+   "drop.mp3",
+   "drop_2.mp3",
+   "drop_3.mp3"
+  ],
+  "loop": false,
+  "dur": 1.0
+ },
+ "eng_high": {
+  "files": [
+   "eng_high.mp3"
+  ],
+  "loop": true,
+  "dur": 15.0
+ },
+ "eng_idle": {
+  "files": [
+   "eng_idle.mp3"
+  ],
+  "loop": true,
+  "dur": 10.0
+ },
+ "eng_low": {
+  "files": [
+   "eng_low.mp3"
+  ],
+  "loop": true,
+  "dur": 10.0
+ },
+ "eng_mid": {
+  "files": [
+   "eng_mid.mp3"
+  ],
+  "loop": true,
+  "dur": 15.0
+ },
+ "eng_off": {
+  "files": [
+   "eng_off.mp3"
+  ],
+  "loop": true,
+  "dur": 8.0
+ },
+ "eng_rev": {
+  "files": [
+   "eng_rev.mp3"
+  ],
+  "loop": false,
+  "dur": 3.0
+ },
+ "eng_start": {
+  "files": [
+   "eng_start.mp3"
+  ],
+  "loop": false,
+  "dur": 5.994
+ },
+ "final": {
+  "files": [
+   "final.mp3"
+  ],
+  "loop": false,
+  "dur": 2.09
+ },
+ "finish": {
+  "files": [
+   "finish.mp3"
+  ],
+  "loop": false,
+  "dur": 3.74
+ },
+ "go": {
+  "files": [
+   "go.mp3"
+  ],
+  "loop": false,
+  "dur": 1.579
+ },
+ "got": {
+  "files": [
+   "got.mp3"
+  ],
+  "loop": false,
+  "dur": 1.025
+ },
+ "hit": {
+  "files": [
+   "hit.mp3",
+   "hit_2.mp3",
+   "hit_3.mp3"
+  ],
+  "loop": false,
+  "dur": 5.884
+ },
+ "hop": {
+  "files": [
+   "hop.mp3",
+   "hop_2.mp3",
+   "hop_3.mp3"
+  ],
+  "loop": false,
+  "dur": 1.994
+ },
+ "horn2": {
+  "files": [
+   "horn2.mp3"
+  ],
+  "loop": false,
+  "dur": 5.264
+ },
+ "kart": {
+  "files": [
+   "kart.mp3",
+   "kart_2.mp3",
+   "kart_3.mp3"
+  ],
+  "loop": false,
+  "dur": 2.764
+ },
+ "lap": {
+  "files": [
+   "lap.mp3"
+  ],
+  "loop": false,
+  "dur": 1.369
+ },
+ "lock": {
+  "files": [
+   "lock.mp3"
+  ],
+  "loop": false,
+  "dur": 1.894
+ },
+ "lose": {
+  "files": [
+   "lose.mp3"
+  ],
+  "loop": false,
+  "dur": 2.465
+ },
+ "mini": {
+  "files": [
+   "mini.mp3",
+   "mini_2.mp3",
+   "mini_3.mp3"
+  ],
+  "loop": false,
+  "dur": 1.565
+ },
+ "o_air": {
+  "files": [
+   "o_air.mp3"
+  ],
+  "loop": false,
+  "dur": 2.049
+ },
+ "o_beep": {
+  "files": [
+   "o_beep.mp3"
+  ],
+  "loop": false,
+  "dur": 1.874
+ },
+ "o_bell": {
+  "files": [
+   "o_bell.mp3"
+  ],
+  "loop": false,
+  "dur": 1.27
+ },
+ "o_choir": {
+  "files": [
+   "o_choir.mp3"
+  ],
+  "loop": false,
+  "dur": 2.5
+ },
+ "o_duck": {
+  "files": [
+   "o_duck.mp3"
+  ],
+  "loop": false,
+  "dur": 0.934
+ },
+ "o_ferry": {
+  "files": [
+   "o_ferry.mp3"
+  ],
+  "loop": false,
+  "dur": 4.934
+ },
+ "o_laser": {
+  "files": [
+   "o_laser.mp3"
+  ],
+  "loop": false,
+  "dur": 1.249
+ },
+ "o_slide": {
+  "files": [
+   "o_slide.mp3"
+  ],
+  "loop": false,
+  "dur": 2.494
+ },
+ "o_tune": {
+  "files": [
+   "o_tune.mp3"
+  ],
+  "loop": false,
+  "dur": 4.0
+ },
+ "pad": {
+  "files": [
+   "pad.mp3"
+  ],
+  "loop": false,
+  "dur": 2.275
+ },
+ "posDown": {
+  "files": [
+   "posDown.mp3"
+  ],
+  "loop": false,
+  "dur": 0.295
+ },
+ "posUp": {
+  "files": [
+   "posUp.mp3"
+  ],
+  "loop": false,
+  "dur": 0.135
+ },
+ "roul": {
+  "files": [
+   "roul.mp3",
+   "roul_2.mp3",
+   "roul_3.mp3"
+  ],
+  "loop": false,
+  "dur": 0.415
+ },
+ "shield": {
+  "files": [
+   "shield.mp3"
+  ],
+  "loop": false,
+  "dur": 2.569
+ },
+ "slip": {
+  "files": [
+   "slip.mp3"
+  ],
+  "loop": false,
+  "dur": 2.984
+ },
+ "splash": {
+  "files": [
+   "splash.mp3",
+   "splash_2.mp3",
+   "splash_3.mp3"
+  ],
+  "loop": false,
+  "dur": 3.824
+ },
+ "stall": {
+  "files": [
+   "stall.mp3"
+  ],
+  "loop": false,
+  "dur": 4.0
+ },
+ "storm": {
+  "files": [
+   "storm.mp3"
+  ],
+  "loop": false,
+  "dur": 4.255
+ },
+ "throw": {
+  "files": [
+   "throw.mp3",
+   "throw_2.mp3",
+   "throw_3.mp3"
+  ],
+  "loop": false,
+  "dur": 1.004
+ },
+ "tyre_grass": {
+  "files": [
+   "tyre_grass.mp3"
+  ],
+  "loop": true,
+  "dur": 15.0
+ },
+ "tyre_gravel": {
+  "files": [
+   "tyre_gravel.mp3"
+  ],
+  "loop": true,
+  "dur": 15.0
+ },
+ "tyre_roll": {
+  "files": [
+   "tyre_roll.mp3"
+  ],
+  "loop": true,
+  "dur": 15.0
+ },
+ "tyre_skid": {
+  "files": [
+   "tyre_skid.mp3"
+  ],
+  "loop": true,
+  "dur": 8.0
+ },
+ "ui_back": {
+  "files": [
+   "ui_back.mp3"
+  ],
+  "loop": false,
+  "dur": 0.62
+ },
+ "ui_claim": {
+  "files": [
+   "ui_claim.mp3"
+  ],
+  "loop": false,
+  "dur": 1.295
+ },
+ "ui_click": {
+  "files": [
+   "ui_click.mp3",
+   "ui_click_2.mp3",
+   "ui_click_3.mp3"
+  ],
+  "loop": false,
+  "dur": 0.14
+ },
+ "ui_close": {
+  "files": [
+   "ui_close.mp3"
+  ],
+  "loop": false,
+  "dur": 0.739
+ },
+ "ui_coin": {
+  "files": [
+   "ui_coin.mp3"
+  ],
+  "loop": false,
+  "dur": 0.495
+ },
+ "ui_confirm": {
+  "files": [
+   "ui_confirm.mp3"
+  ],
+  "loop": false,
+  "dur": 0.794
+ },
+ "ui_equip": {
+  "files": [
+   "ui_equip.mp3"
+  ],
+  "loop": false,
+  "dur": 0.595
+ },
+ "ui_error": {
+  "files": [
+   "ui_error.mp3"
+  ],
+  "loop": false,
+  "dur": 1.275
+ },
+ "ui_hover": {
+  "files": [
+   "ui_hover.mp3",
+   "ui_hover_2.mp3",
+   "ui_hover_3.mp3"
+  ],
+  "loop": false,
+  "dur": 0.486
+ },
+ "ui_landmark": {
+  "files": [
+   "ui_landmark.mp3"
+  ],
+  "loop": false,
+  "dur": 2.105
+ },
+ "ui_levelup": {
+  "files": [
+   "ui_levelup.mp3"
+  ],
+  "loop": false,
+  "dur": 1.86
+ },
+ "ui_match": {
+  "files": [
+   "ui_match.mp3"
+  ],
+  "loop": false,
+  "dur": 1.465
+ },
+ "ui_mission": {
+  "files": [
+   "ui_mission.mp3"
+  ],
+  "loop": false,
+  "dur": 1.99
+ },
+ "ui_open": {
+  "files": [
+   "ui_open.mp3"
+  ],
+  "loop": false,
+  "dur": 1.009
+ },
+ "ui_purchase": {
+  "files": [
+   "ui_purchase.mp3"
+  ],
+  "loop": false,
+  "dur": 1.78
+ },
+ "ui_queue": {
+  "files": [
+   "ui_queue.mp3"
+  ],
+  "loop": false,
+  "dur": 0.599
+ },
+ "ui_rankdown": {
+  "files": [
+   "ui_rankdown.mp3"
+  ],
+  "loop": false,
+  "dur": 1.799
+ },
+ "ui_rankup": {
+  "files": [
+   "ui_rankup.mp3"
+  ],
+  "loop": false,
+  "dur": 1.525
+ },
+ "ui_reveal": {
+  "files": [
+   "ui_reveal.mp3"
+  ],
+  "loop": false,
+  "dur": 2.525
+ },
+ "ui_slider": {
+  "files": [
+   "ui_slider.mp3",
+   "ui_slider_2.mp3",
+   "ui_slider_3.mp3"
+  ],
+  "loop": false,
+  "dur": 0.38
+ },
+ "ui_tab": {
+  "files": [
+   "ui_tab.mp3",
+   "ui_tab_2.mp3",
+   "ui_tab_3.mp3"
+  ],
+  "loop": false,
+  "dur": 0.174
+ },
+ "ui_tick": {
+  "files": [
+   "ui_tick.mp3",
+   "ui_tick_2.mp3",
+   "ui_tick_3.mp3"
+  ],
+  "loop": false,
+  "dur": 0.486
+ },
+ "warn": {
+  "files": [
+   "warn.mp3"
+  ],
+  "loop": false,
+  "dur": 0.285
+ },
+ "whoa": {
+  "files": [
+   "whoa.mp3"
+  ],
+  "loop": false,
+  "dur": 2.315
+ },
+ "wind": {
+  "files": [
+   "wind.mp3"
+  ],
+  "loop": true,
+  "dur": 15.0
+ },
+ "wrong": {
+  "files": [
+   "wrong.mp3"
+  ],
+  "loop": false,
+  "dur": 1.214
+ },
+ "music_menu": {
+  "files": [
+   "music_menu.mp3"
+  ],
+  "loop": true,
+  "dur": 59.8
+ },
+ "music_race": {
+  "files": [
+   "music_race.mp3"
+  ],
+  "loop": true,
+  "dur": 120.03
+ },
+ "music_final": {
+  "files": [
+   "music_final.mp3"
+  ],
+  "loop": true,
+  "dur": 60.02
+ }
+}

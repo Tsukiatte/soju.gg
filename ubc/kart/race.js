@@ -435,7 +435,8 @@ export function createRace(o) {
       const tp = track.at(me.s, 0, tmp), wrong = Math.cos(wrapA(me.h - tp.h)) < -0.35 && me.v > 4;
       me.wrongT = wrong ? me.wrongT + dt : 0; const ww = me.wrongT > 1; if (ww && !R.wrongWay) A.sfx('wrong'); R.wrongWay = ww;
       if (me.rank !== R.lastRank && R.lastRank && R.time > 1.5) A.sfx(me.rank < R.lastRank ? 'posUp' : 'posDown'); R.lastRank = me.rank;
-      A.engineUpdate(clamp(Math.abs(me.v) / VMAX, 0, 1.4), input.gas || me.autoT > 0 ? 1 : 0, !!me.drift, me.boostT > 0, me.drift ? me.drift.lvl : 0);
+      A.engineUpdate(clamp(Math.abs(me.v) / VMAX, 0, 1.4), input.gas || me.autoT > 0 ? 1 : 0, !!me.drift, me.boostT > 0, me.drift ? me.drift.lvl : 0, { off: Math.min(1, (1 - (me.offF ?? 1)) * 2.2), soft: me.offSoft ?? 1, slip: me.skidT > 0 ? 1 : 0, line: Math.min(me.s, L - me.s) });
+      A.engineOthers(R.karts, me, camera, VMAX);
     } else if (me && R.phase === 'count') A.engineUpdate(input.gas ? 0.25 + Math.random() * 0.03 : 0, input.gas, false, false);
     if (R.phase === 'finish') { R.finT += dt; if (Math.random() < 0.3) fx.burst(me.x + (Math.random() - 0.5) * 10, 5 + Math.random() * 2, me.z + (Math.random() - 0.5) * 10, 8, ['#ff4d6d', '#ffcf4a', '#39d9ff', '#7dff9a'], 4, 0.6, 2, 5); 
       // a short finish card, then watch whoever is still racing; the results come when everyone is home, on request, or after a while
