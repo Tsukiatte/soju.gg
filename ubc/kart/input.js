@@ -15,22 +15,27 @@ export function initInput(root) {
   });
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
-  // touch: a floating analog stick. It appears under the thumb anywhere on the left half and is dragged along when the
-  // thumb goes past its edge, so you never run out of travel; pull it down to brake.
+  // touch: an analog stick that stays put in the bottom-left corner. A thumb anywhere on the left half drives it,
+  // measured from the stick's centre; the knob stops at the rim. Pull it down to brake.
   const pad = root.querySelector('#tSteer'), joy = root.querySelector('#tJoy'), knob = root.querySelector('#tKnob');
-  const place = (x, y) => { const r = pad.getBoundingClientRect(); joy.style.left = (x - r.left) + 'px'; joy.style.top = (y - r.top - 70) + 'px'; joy.style.bottom = 'auto'; };
-  const rest = () => { joy.style.left = ''; joy.style.top = ''; joy.style.bottom = ''; knob.style.transform = ''; };
   const move = (x, y) => {
     let dx = x - touch.ox, dy = y - touch.oy; const d = Math.hypot(dx, dy);
-    if (d > JOY_R) { const k = (d - JOY_R) / d; touch.ox += dx * k; touch.oy += dy * k; dx -= dx * k; dy -= dy * k; place(touch.ox, touch.oy); }
+    if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
     const sx = dx / JOY_R, m = Math.max(0, (Math.abs(sx) - JOY_DEAD) / (1 - JOY_DEAD));
     touch.raw = -Math.sign(sx) * Math.pow(m, JOY_CURVE);
     const brk = dy / JOY_R > 0.62 && Math.abs(sx) < 0.75; if (brk !== touch.stickBrake) { touch.stickBrake = brk; pad.classList.toggle('brk', brk); if (brk) buzz(8); }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
   };
-  pad.addEventListener('pointerdown', (e) => { if (touch.id != null) return; touch.id = e.pointerId; touch.ox = e.clientX; touch.oy = e.clientY; touch.raw = 0; place(e.clientX, e.clientY); knob.style.transform = ''; try { pad.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ } pad.classList.add('on'); state.isTouch = true; e.preventDefault(); });
+  pad.addEventListener('pointerdown', (e) => {
+    if (touch.id != null) return; touch.id = e.pointerId;
+    const r = joy.getBoundingClientRect(); touch.ox = r.left + r.width / 2; touch.oy = r.top + r.height / 2; touch.raw = 0;
+    // a thumb that lands well away from the stick steers from where it landed, so it doesn't jump to full lock
+    if (Math.hypot(e.clientX - touch.ox, e.clientY - touch.oy) > JOY_R * 1.6) { touch.ox = e.clientX; touch.oy = e.clientY; }
+    move(e.clientX, e.clientY);
+    try { pad.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ } pad.classList.add('on'); state.isTouch = true; e.preventDefault();
+  });
   pad.addEventListener('pointermove', (e) => { if (e.pointerId === touch.id) move(e.clientX, e.clientY); });
-  const up = (e) => { if (e.pointerId !== touch.id) return; touch.id = null; touch.raw = 0; touch.stickBrake = false; pad.classList.remove('on', 'brk'); rest(); };
+  const up = (e) => { if (e.pointerId !== touch.id) return; touch.id = null; touch.raw = 0; touch.stickBrake = false; pad.classList.remove('on', 'brk'); knob.style.transform = ''; };
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
   const hold = (sel, key) => { const b = root.querySelector(sel); b.addEventListener('pointerdown', (e) => { touch[key] = true; b.classList.add('on'); if (key === 'drift') buzz(12); try { b.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ } state.isTouch = true; e.preventDefault(); }); const off = () => { touch[key] = false; b.classList.remove('on'); }; b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); };
   hold('#tDrift', 'drift'); hold('#tBrake', 'brake'); hold('#tGas', 'gas');

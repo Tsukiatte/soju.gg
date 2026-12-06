@@ -1,0 +1,10 @@
+{
+  "name": "UBC Wander & UBC Kart",
+  "short_name": "UBC",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#10151d",
+  "theme_color": "#10151d"
+}
