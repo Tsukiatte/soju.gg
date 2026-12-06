@@ -217,6 +217,7 @@ async function boot() {
 }
 
 // ---------- input ----------
+function joyMove(e) { let dx = (e.clientX - joy.ox) / 50, dy = (e.clientY - joy.oy) / 50; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; } const k = m < 0.12 ? 0 : 1; joy.x = dx * k; joy.y = dy * k; document.querySelector('#stick i').style.transform = `translate(${dx * 34}px,${dy * 34}px)`; }
 const keys = new Set(), joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 }, look = { id: null, x: 0, y: 0 }, pinch = { id: null, x: 0, y: 0, d: 0 };
 const jump = () => { if (S.playing && !overlayOpen() && S.pos.y - world.groundY(S.pos.x, S.pos.z) <= 0.001 && !S.bike) S.vy = 5.7; };
 const overlayOpen = () => ['mapOverlay', 'menuOverlay'].some((id) => !$(id).classList.contains('hidden'));
@@ -235,20 +236,20 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 const cv = $('view');
 cv.addEventListener('pointerdown', (e) => {
-  if (!S.playing) return; cv.setPointerCapture(e.pointerId);
-  if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.45 && joy.id == null) { joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; const st = $('stick'); st.style.left = clamp(e.clientX - 60, 8, innerWidth - 128) + 'px'; st.style.top = clamp(e.clientY - 60, 8, innerHeight - 128) + 'px'; st.style.bottom = 'auto'; }
+  if (!S.playing) return; try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
+  if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.4 && e.clientY > innerHeight * 0.45 && joy.id == null) { joy.id = e.pointerId; const sr = $('stick').getBoundingClientRect(); joy.ox = sr.left + sr.width / 2; joy.oy = sr.top + sr.height / 2; joyMove(e); } // the stick stays put: input is measured from its centre
   else if (look.id == null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
   else if (e.pointerType === 'touch' && pinch.id == null) { pinch.id = e.pointerId; pinch.x = e.clientX; pinch.y = e.clientY; pinch.d = Math.hypot(pinch.x - look.x, pinch.y - look.y) || 1; } // second finger: pinch to zoom
 });
 cv.addEventListener('pointermove', (e) => {
-  if (e.pointerId === joy.id) { joy.x = clamp((e.clientX - joy.ox) / 50, -1, 1); joy.y = clamp((e.clientY - joy.oy) / 50, -1, 1); document.querySelector('#stick i').style.transform = `translate(${joy.x * 34}px,${joy.y * 34}px)`; }
+  if (e.pointerId === joy.id) joyMove(e);
   else if (pinch.id != null && (e.pointerId === look.id || e.pointerId === pinch.id)) {
     const p = e.pointerId === look.id ? look : pinch; p.x = e.clientX; p.y = e.clientY;
     const d = Math.hypot(pinch.x - look.x, pinch.y - look.y) || 1; S.dist = clamp(S.dist * pinch.d / d, 3, 220); pinch.d = d;
   }
   else if (e.pointerId === look.id) { S.yaw -= (e.clientX - look.x) * 0.0055; S.pitch = clamp(S.pitch + (e.clientY - look.y) * 0.004, 0.04, 1.4); look.x = e.clientX; look.y = e.clientY; }
 });
-const release = (e) => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; document.querySelector('#stick i').style.transform = ''; const st = $('stick'); st.style.left = st.style.top = st.style.bottom = ''; }
+const release = (e) => { if (e.pointerId === joy.id) { joy.id = null; joy.x = joy.y = 0; document.querySelector('#stick i').style.transform = ''; }
   if (e.pointerId === look.id) { look.id = pinch.id; look.x = pinch.x; look.y = pinch.y; pinch.id = null; } else if (e.pointerId === pinch.id) pinch.id = null; };
 $('bJump').addEventListener('pointerdown', (e) => { e.preventDefault(); jump(); });
 cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);

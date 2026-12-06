@@ -16,7 +16,7 @@ export function initInput(root) {
   addEventListener('keyup', (e) => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   // touch: an analog stick that stays put in the bottom-left corner. A thumb anywhere on the left half drives it,
-  // measured from the stick's centre; the knob stops at the rim. Pull it down to brake.
+  // always measured from the stick's fixed centre; the knob stops at the rim. Pull it down to brake.
   const pad = root.querySelector('#tSteer'), joy = root.querySelector('#tJoy'), knob = root.querySelector('#tKnob');
   const move = (x, y) => {
     let dx = x - touch.ox, dy = y - touch.oy; const d = Math.hypot(dx, dy);
@@ -29,8 +29,6 @@ export function initInput(root) {
   pad.addEventListener('pointerdown', (e) => {
     if (touch.id != null) return; touch.id = e.pointerId;
     const r = joy.getBoundingClientRect(); touch.ox = r.left + r.width / 2; touch.oy = r.top + r.height / 2; touch.raw = 0;
-    // a thumb that lands well away from the stick steers from where it landed, so it doesn't jump to full lock
-    if (Math.hypot(e.clientX - touch.ox, e.clientY - touch.oy) > JOY_R * 1.6) { touch.ox = e.clientX; touch.oy = e.clientY; }
     move(e.clientX, e.clientY);
     try { pad.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ } pad.classList.add('on'); state.isTouch = true; e.preventDefault();
   });
