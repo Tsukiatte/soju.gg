@@ -24,7 +24,7 @@ const randomInt = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const clean = (s, n = 16) => String(s ?? '').replace(/[^\p{L}\p{N} _.\-']/gu, '').trim().slice(0, n) || 'Racer';
 const tierOf = (rr) => Math.min(7, Math.floor(Math.min(21, Math.floor(Math.max(0, rr) / 100)) / 3)), divOf = (rr) => Math.min(21, Math.floor(Math.max(0, rr) / 100));
 
-export function createKartHub({ store, log = console.log, queueWait = 10, pairWait = 4 }) {
+export function createKartHub({ store, log = console.log, queueWait = 20, pairWait = 20 }) {
   let db = { laps: {}, ranked: {} };
   const ready = Promise.resolve(store.load()).then((d) => { if (d) db = { laps: d.laps || {}, ranked: d.ranked || {} }; });
   // ---------- saving: only what changed, a moment after it changed ----------
@@ -129,7 +129,7 @@ export function createKartHub({ store, log = console.log, queueWait = 10, pairWa
     const avg = players.reduce((a, p) => a + (p.rr || 0), 0) / players.length, d = Math.max(0, Math.min(1, avg / 1500));
     const order = [...players].sort(() => Math.random() - 0.5), names = [...BOTS].sort(() => Math.random() - 0.5), slots = [];
     const nBots = GRID - order.length;
-    for (let i = 0; i < nBots; i++) slots.push({ slot: slots.length, kind: 'bot', name: names[i], seed: Math.floor(Math.random() * 1e6), skill: Math.round((0.85 + 0.1 * d + 0.06 * (1 - i / Math.max(1, nBots - 1)) - 0.02) * 1000) / 1000 });
+    for (let i = 0; i < nBots; i++) slots.push({ slot: slots.length, kind: 'bot', name: names[i], seed: Math.floor(Math.random() * 1e6), skill: Math.round((0.92 + 0.08 * d + 0.06 * (1 - i / Math.max(1, nBots - 1)) - 0.01) * 1000) / 1000 });
     for (const p of order) { p.slot = slots.length; slots.push({ slot: p.slot, kind: 'human', id: p.id, name: p.name, equip: p.equip, rr: p.rr, level: p.level }); }
     // every player builds the same traffic and obstacles from this seed; busier roads at higher average rating
     const seed = 1 + randomInt(2 ** 31 - 2), traffic = avg < 600 ? 'light' : avg < 1200 ? 'normal' : 'heavy';

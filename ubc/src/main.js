@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { buildWorld } from './world.js?v=e2ded48976';
+import { buildWorld } from './world.js?v=fe9fad0950';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -337,7 +337,15 @@ function stepNet(dt, now) {
   }
 }
 $('roomLeave').onclick = () => netLeave('You left the room.');
-$('roomCopy').onclick = () => { navigator.clipboard?.writeText(net.code).then(() => toast('Code copied.'), () => toast('Room code: ' + net.code)); };
+$('roomCopy').onclick = () => {
+  const url = new URL(`index.html?join=${net.code}`, location.href).href;
+  if (navigator.share) navigator.share({ title: 'UBC Wander', text: `Walk UBC with me! Room ${net.code}`, url }).catch(() => {});
+  else navigator.clipboard?.writeText(url).then(() => toast('Invite link copied.'), () => toast(url));
+};
+// invite links: index.html?join=ABCD drops the friend straight into that room (asking for a name first if we have none)
+{ const jc = new URLSearchParams(location.search).get('join'); const code = (jc || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  if (code.length === 4) { history.replaceState(null, '', location.pathname); pickedMode = 'wander'; $('mpName').value = save.name || ''; $('mpCode').value = code; showStep('mp');
+    if (save.name) mpGo('join'); else { $('mpMsg').textContent = `Invited to room ${code}: pick a name, then Join with code.`; $('mpName').focus(); } } }
 $('reset').onclick = () => { found.clear(); save.found = []; save.best = {}; persist(); for (const b of beacons.values()) b.visible = true; updateFound(); buildLandmarkList(); toast('Progress cleared.'); };
 function updateFound() { $('found').textContent = `${found.size} of ${world.landmarks.length} found`; }
 

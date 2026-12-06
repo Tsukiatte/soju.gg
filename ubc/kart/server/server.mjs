@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { createKartHub } from './core.mjs';
 
 const PORT = Number(process.env.PORT) || 8787;
-const QUEUE_WAIT = Number(process.env.QUEUE_WAIT) || 10;   // seconds a lone player waits before bots fill the grid
-const PAIR_WAIT = Number(process.env.PAIR_WAIT) || 4;      // seconds to hold a 2+ player lobby open for more
+const QUEUE_WAIT = Number(process.env.QUEUE_WAIT) || 20;   // seconds the queue waits for more racers before bots fill the grid
+const PAIR_WAIT = Number(process.env.PAIR_WAIT) || 20;     // same wait once 2+ are in; a full grid of 8 starts at once
 const MAX_MSG = 64 * 1024;
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data.json');
 const store = {

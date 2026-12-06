@@ -2,10 +2,10 @@
 // One code path serves solo and online: a kart is simulated by whoever has "authority" over it
 // (your own kart; bots on the host), and every gameplay event goes through emit()/handle().
 import * as THREE from '../vendor/three.module.min.js';
-import { buildKart, animateKart, BY_ID } from './cosmetics.js?v=e2ded48976';
-import * as A from './audio.js?v=e2ded48976';
-import { makeTraffic } from './traffic.js?v=e2ded48976';
-import { ROAD_Y } from './track.js?v=e2ded48976';
+import { buildKart, animateKart, BY_ID } from './cosmetics.js?v=fe9fad0950';
+import * as A from './audio.js?v=fe9fad0950';
+import { makeTraffic } from './traffic.js?v=fe9fad0950';
+import { ROAD_Y } from './track.js?v=fe9fad0950';
 
 export const VMAX = 35;
 const ACC = 17, BRAKE = 36, KR = 1.05;
@@ -174,7 +174,7 @@ export function createRace(o) {
     c.gas = k.v < vAllow ? 1 : 0; c.brake = k.v > vAllow + 2.5 ? 1 : 0;
     // drifting: good bots drift long corners for the boost
     const kNow = track.at(k.s + 10, 0, tmp).k;
-    if (!k.drift && k.skill > 0.9 && Math.abs(kNow) > 0.014 && Math.abs(kNow) < 0.05 && k.v > VMAX * 0.55 && Math.sign(kNow) === Math.sign(c.steer) && Math.abs(c.steer) > 0.3) ai.drift = 1;
+    if (!k.drift && k.skill > 0.88 && Math.abs(kNow) > 0.014 && Math.abs(kNow) < 0.05 && k.v > VMAX * 0.55 && Math.sign(kNow) === Math.sign(c.steer) && Math.abs(c.steer) > 0.3) ai.drift = 1;
     if (k.drift && (Math.abs(kNow) < 0.007 || Math.sign(kNow) !== k.drift.dir || k.drift.t > 3.1)) ai.drift = 0;
     if (!k.drift && ai.drift && Math.abs(kNow) < 0.007) ai.drift = 0;
     c.drift = !!ai.drift && !auto;
@@ -412,7 +412,7 @@ export function createRace(o) {
     R.order = [...R.finished, ...R.karts.filter((k) => !k.finished).sort((a, b) => prog(b) - prog(a))];
     R.order.forEach((k, i) => { k.rank = i + 1; });
     const me = R.me;
-    if (me && !net) for (const k of R.karts) if (k.kind === 'bot') k.rubber = 1 + clamp((prog(me) - prog(k)) / 420, -0.06, 0.085);
+    if (me && !net) for (const k of R.karts) if (k.kind === 'bot') k.rubber = 1 + clamp((prog(me) - prog(k)) / 380, -0.04, 0.11);
     for (const k of R.karts) {
       if (auth(k)) {
         if (k.kind === 'local' && !k.finished && k.autoT <= 0 && !o.autopilot) { ctl.steer = input.steer; ctl.gas = input.gas; ctl.brake = input.brake; ctl.drift = input.drift; ctl.item = input.item; if (input.horn && R.phase === 'race') { emit({ k: 'honk', slot: k.slot }); stat(k, 'horn'); } if (input.reset && R.phase === 'race' && k.spinT <= 0) respawn(k); }

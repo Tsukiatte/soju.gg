@@ -1,12 +1,12 @@
 // UBC Kart: boot, menus, HUD, results and glue between the campus world, the race and the profile.
 import * as THREE from '../vendor/three.module.min.js';
-import { makeTrack, sitOn, drawOutline, makeCorridor } from './track.js?v=e2ded48976';
-import { createRace, ITEMS as RACE_ITEMS, makeParticles } from './race.js?v=e2ded48976';
-import * as A from './audio.js?v=e2ded48976';
-import * as Pf from './profile.js?v=e2ded48976';
-import { ITEMS, BY_ID, RARITY, SLOTS, DEFAULT_EQUIP, buildKart, animateKart, swatchCss, iconFor, priceOf } from './cosmetics.js?v=e2ded48976';
-import { Net, connect, send, on, setHello, SERVER_URL } from './net.js?v=e2ded48976';
-import { initInput, read as readInput, state as inputState } from './input.js?v=e2ded48976';
+import { makeTrack, sitOn, drawOutline, makeCorridor } from './track.js?v=fe9fad0950';
+import { createRace, ITEMS as RACE_ITEMS, makeParticles } from './race.js?v=fe9fad0950';
+import * as A from './audio.js?v=fe9fad0950';
+import * as Pf from './profile.js?v=fe9fad0950';
+import { ITEMS, BY_ID, RARITY, SLOTS, DEFAULT_EQUIP, buildKart, animateKart, swatchCss, iconFor, priceOf } from './cosmetics.js?v=fe9fad0950';
+import { Net, connect, send, on, setHello, SERVER_URL } from './net.js?v=fe9fad0950';
+import { initInput, read as readInput, state as inputState } from './input.js?v=fe9fad0950';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -235,6 +235,9 @@ const ACT = {
   roomLeave() { send({ t: 'room', op: 'leave' }); G.room = null; closeRoom(); }, roomClose() { closeRoom(); },
   roomStart() { send({ t: 'room', op: 'start' }); }, roomTrack(id) { const r = G.room; if (!r || !r.host || r.racing || id === r.track) return; G.carDir = carStep(r.track, id); r.track = id; send({ t: 'room', op: 'track', track: id }); renderRoom(); },
   roomCopy() { const c = G.room && G.room.code; if (c && navigator.clipboard) navigator.clipboard.writeText(c).then(() => toast('Code copied'), () => {}); },
+  roomInvite() { const c = G.room && G.room.code; if (!c) return; const url = inviteUrl(c), text = `Race me in UBC Kart! Room ${c}`;
+    if (navigator.share) navigator.share({ title: 'UBC Kart', text, url }).catch(() => {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Invite link copied'), () => toast(url)); else toast(url); },
   arm() { if (!P().shields) return A.ui('error'); G.armShield = !G.armShield; A.ui(G.armShield ? 'shieldArm' : 'shieldDisarm'); render(); },
   buyshield() { const p = P(); if (G.buying) return;
     if (Net.state !== 'online') { A.ui('error'); return toast('Rank Shields are sold by the game server: connect first'); }
@@ -272,10 +275,11 @@ function askCode(code = '', msg = '') {
   $('room').classList.remove('hidden'); const i = $('codeIn'); i.focus(); i.oninput = () => { i.value = cleanCode(i.value); }; i.onkeydown = (e) => { if (e.key === 'Enter') joinRoom(i.value); e.stopPropagation(); };
 }
 function roomError(why, code = '') { A.ui('error'); if (why === 'offline') { $('roomBox').innerHTML = `<h2 class="it" style="margin:0 0 6px">${Net.off ? 'Multiplayer is off' : 'Not connected'}</h2><p class="rerr" style="min-height:0">${Net.off ? 'Multiplayer is not switched on for this site yet, so rooms and ranked races are unavailable. Singleplayer still works.' : ROOM_WHY.offline}</p><div class="rbtns"><button class="btn pri" data-act="solo" data-snd="confirm">Race vs bots</button><button class="btn" data-act="roomClose" data-snd="back">Menu</button></div>`; $('room').classList.remove('hidden'); } else askCode(code, ROOM_WHY[why] || 'Could not join that room.'); }
+const inviteUrl = (code) => new URL(`kart.html?play=join&code=${code}`, location.href).href;
 function renderRoom() {
   const r = G.room; if (!r || G.state !== 'menu') return;
   const me = r.members.find((m) => m.you) || {}, host = r.host;
-  $('roomBox').innerHTML = `<p class="rlab">ROOM CODE</p><button class="rcode it" data-act="roomCopy" data-snd="click" title="Copy the code">${esc(r.code)}</button><p style="color:var(--dim);margin:0 0 12px">Friends pick Multiplayer, then Join with code.</p>
+  $('roomBox').innerHTML = `<p class="rlab">ROOM CODE</p><button class="rcode it" data-act="roomCopy" data-snd="click" title="Copy the code">${esc(r.code)}</button><button class="btn sm" data-act="roomInvite" data-snd="click" style="margin:0 auto 8px;display:flex">${navigator.share ? 'Share invite link' : 'Copy invite link'}</button><p style="color:var(--dim);margin:0 0 12px">Send the link, or friends pick Multiplayer, then Join with code.</p>
     <div class="rlist">${r.members.map((m) => `<div class="${m.you ? 'me' : ''}"><span>${esc(m.name)}${m.you ? ' (you)' : ''}</span><i>${m.host ? 'HOST' : m.racing ? 'racing' : 'LV ' + m.level}</i></div>`).join('')}<div class="bots"><span>Bots fill the other ${r.max - r.members.length} seat${r.max - r.members.length === 1 ? '' : 's'}</span><i></i></div></div>
     <p class="rlab">CIRCUIT${host ? '' : ' · the host chooses'}</p>${carousel(r.track, host && !r.racing, 'roomTrack')}
     <div class="rbtns">${r.racing ? '<button class="btn pri" disabled>Race in progress…</button>' : host ? '<button class="btn pri" data-act="roomStart" data-snd="confirm">Start race</button>' : '<button class="btn pri" disabled>Waiting for the host…</button>'}<button class="btn" data-act="roomLeave" data-snd="back">Leave room</button></div>`;
@@ -304,7 +308,7 @@ function startRace(match) {
   else if (G.mode === 'trial') racers = [{ slot: 0, name: p.name, kind: 'local', equip: p.equip, skill: 1 }];
   else {
     const d = Math.max(0.08, Math.min(1, p.rr / 1800)), names = [...Pf.BOT_NAMES].sort(() => Math.random() - 0.5);
-    racers = Array.from({ length: 7 }, (_, i) => ({ slot: i, name: names[i], kind: 'bot', equip: botEquip(Math.floor(Math.random() * 9999)), skill: 0.86 + 0.11 * d + 0.045 * (1 - i / 6) - 0.015, seed: i * 11 + 2 }));
+    racers = Array.from({ length: 7 }, (_, i) => ({ slot: i, name: names[i], kind: 'bot', equip: botEquip(Math.floor(Math.random() * 9999)), skill: 0.93 + 0.08 * d + 0.05 * (1 - i / 6) - 0.01, seed: i * 11 + 2 }));
     racers.push({ slot: 7, name: p.name, kind: 'local', equip: p.equip, skill: 1 });
   }
   G.online = match ? net : null; G.state = 'race'; G.paused = false; G.raceMode = match ? (match.mode === 'room' ? 'room' : 'ranked') : G.mode; G.raceMatch = match; G.seenLm = new Set(); G.lmAt = -9; $('lmCall').classList.remove('show'); G.rated = null; G.raceShield = false; G.dropped = false; $('hudShield').classList.add('hidden');
@@ -455,7 +459,7 @@ async function boot() {
   await say('Unrolling the campus map…', 20);
   const [D, T] = await Promise.all([fetch('data/campus.json').then((r) => r.json()), fetch('kart/tracks.json').then((r) => r.json())]); G.tracks = T.tracks;
   await say('Pouring concrete, planting firs…', 55);
-  try { const W = await import('../src/world.js?v=e2ded48976'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
+  try { const W = await import('../src/world.js?v=fe9fad0950'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
   catch (e) { console.warn('Campus world failed to build; racing on a bare ground plane.', e); const g = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: '#7b9a60' })); g.rotation.x = -Math.PI / 2; g.position.y = -0.05; scene.add(g); }
   buildSurface(); findLandmarks();
   await say('Painting kerbs, stacking barriers…', 85);
