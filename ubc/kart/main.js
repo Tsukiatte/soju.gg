@@ -54,6 +54,10 @@ let quality = 'auto', autoLevel = null, stormNow = 0, cullN = 0, slowT = 0, fast
 function guessLevel() { const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4, touchy = document.body.classList.contains('touch'); return touchy ? (cores <= 4 || mem <= 3 ? 'low' : 'medium') : (cores >= 8 && mem >= 8 ? 'high' : cores <= 2 || mem <= 2 ? 'low' : 'medium'); }
 const level = () => quality === 'auto' ? (autoLevel || (autoLevel = guessLevel())) : (QUALITY[quality] ? quality : 'medium');
 const Q = () => QUALITY[level()];
+// what is underfoot, from the world's own map picture (2 m cells; roads are drawn white and paths cream on it): 0 = a mapped road or path, 1 = anything else (grass, dirt, open plaza)
+let surf = null;
+function buildSurface() { try { const m = world && world.mapCanvas; if (!m) return; const K = 1, c = document.createElement('canvas'); c.width = Math.ceil(m.width / K); c.height = Math.ceil(m.height / K); const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(m, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height).data, a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) { const r = d[i * 4], gr = d[i * 4 + 1], b = d[i * 4 + 2]; a[i] = r >= 250 && gr >= 250 || (r > 236 && r - b > 12) ? 0 : 1; } surf = { a, w: c.width, h: c.height, k: world.MS / K, x0: world.bounds[0], z0: world.bounds[1] }; } catch (e) { console.warn('surface map unavailable', e); } }
+function surfaceAt(x, z) { if (!surf) return 1; const px = Math.floor((x - surf.x0) * surf.k), pz = Math.floor((z - surf.z0) * surf.k); return px < 0 || pz < 0 || px >= surf.w || pz >= surf.h ? 1 : surf.a[pz * surf.w + px]; }
 function cullWorld() { if (world && world.cull) { try { world.cull(camera.position.x, camera.position.z, Q().dist, Q().lod); } catch { /* older world.js */ } } }
 // on Auto, a race that keeps running under ~27 fps steps the level down once and stays there
 function watchFps(dt) { if (quality !== 'auto' || G.state !== 'race' || G.paused || document.hidden) { slowT = 0; return; } if (dt > 0.037) slowT += dt; else if (++fastN > 30) { fastN = 0; slowT = Math.max(0, slowT - 0.5); } if (slowT > 3) { slowT = 0; const l = level(); if (l !== 'low') { autoLevel = l === 'high' ? 'medium' : 'low'; applySettings(); } } }
@@ -172,7 +176,7 @@ const VIEWS = {
     const s = P().settings, sl = (k, l) => `<div class="set"><label>${l}</label><input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-vol="${k}"></div>`, tg = (k, l, v) => `<div class="set"><label>${l}</label><button class="tog ${v ? 'on' : ''}" data-act="tog" data-id="${k}" data-snd="none"></button></div>`;
     return `<h2>Settings</h2><div class="set"><label>Racer name</label><input type="text" id="nameIn" maxlength="14" value="${esc(P().name)}"></div>
     ${sl('master', 'Master volume')}${sl('sfx', 'Race sounds')}${sl('ui', 'Menu sounds')}${sl('music', 'Music')}
-    ${tg('shake', 'Screen shake', s.shake)}${tg('autoGas', 'Auto-accelerate on touch', s.autoGas !== false)}
+    ${tg('shake', 'Screen shake', s.shake)}${tg('reduceMotion', 'Reduced motion (calmer camera, no speed streaks)', s.reduceMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches)}${tg('autoGas', 'Auto-accelerate on touch', s.autoGas !== false)}
     <div class="set"><label>Graphics</label><div class="seg" style="width:250px">${['auto', 'low', 'medium', 'high'].map((q) => `<button data-act="quality" data-id="${q}" data-snd="tab" class="${s.quality === q ? 'on' : ''}">${q === 'medium' ? 'Med' : q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div></div>
     <p class="hint" style="margin-top:-2px">${s.quality === 'auto' ? `Auto is using <b>${level()}</b> on this device and drops a level if a race runs slowly.` : ''} Low draws the nearest 400 m of campus at 1× resolution with thicker haze; High draws the whole peninsula.</p>
     <div class="set"><label>Traffic and obstacles (practice)</label><div class="seg" style="width:250px">${['off', 'light', 'normal', 'heavy'].map((q) => `<button data-act="traffic" data-id="${q}" data-snd="tab" class="${(s.traffic || 'normal') === q ? 'on' : ''}">${q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div></div>
@@ -247,7 +251,7 @@ const ACT = {
   async claim(id) { const r = Pf.claimPass(+id); if (!r) return; await grantFx(r); render(); },
   async claimall() { const p = P(), list = Pf.PASS.map((_, i) => i).filter((i) => i < Pf.passTier() && !p.passClaimed.includes(i)); for (const i of list) { const r = Pf.claimPass(i); if (r) { await grantFx(r); await sleep(r.t === 'item' ? 0 : 160); } } render(); },
   async mission(id) { const [kind, k] = id.split(':'), r = Pf.claimMission(kind, +k); if (!r) return A.ui('error'); A.ui('mission'); toast(`+${r.xp} XP · +${r.coins} Sprockets`); for (const l of r.levelUps) await levelUpFx(l); render(); },
-  tog(id) { const s = P().settings; s[id] = id === 'autoGas' ? s[id] === false : !s[id]; A.ui(s[id] ? 'toggleOn' : 'toggleOff'); Pf.save(); applySettings(); render(); },
+  tog(id) { const s = P().settings; s[id] = id === 'autoGas' ? s[id] === false : id === 'reduceMotion' ? !(s[id] ?? matchMedia('(prefers-reduced-motion: reduce)').matches) : !s[id]; A.ui(s[id] ? 'toggleOn' : 'toggleOff'); Pf.save(); applySettings(); render(); },
   traffic(id) { P().settings.traffic = id; Pf.save(); render(); },
   quality(id) { P().settings.quality = id; Pf.save(); applySettings(); render(); },
   reset() { if (confirm('Erase your level, rank, locker and records on this device?')) { localStorage.removeItem('ubcKart.v1'); location.reload(); } },
@@ -305,7 +309,7 @@ function startRace(match) {
   }
   G.online = match ? net : null; G.state = 'race'; G.paused = false; G.raceMode = match ? (match.mode === 'room' ? 'room' : 'ranked') : G.mode; G.raceMatch = match; G.seenLm = new Set(); G.lmAt = -9; $('lmCall').classList.remove('show'); G.rated = null; G.raceShield = false; G.dropped = false; $('hudShield').classList.add('hidden');
   for (const k in H) delete H[k];
-  G.race = createRace({ scene, camera, groundY: gy, track: G.track, mode: G.raceMode, laps: match ? match.laps : def.laps, racers, net, settings: p.settings, autopilot: qs.get('auto') != null, traffic: match ? { seed: match.seed || 1, level: match.traffic || 'normal' } : { seed: Number(qs.get('seed')) || (Math.random() * 2 ** 31) | 0, level: p.settings.traffic || 'normal' }, hud: { event: hudEvent }, onDone: finishRace });
+  G.race = createRace({ scene, camera, groundY: gy, track: G.track, mode: G.raceMode, laps: match ? match.laps : def.laps, racers, net, settings: p.settings, solid: world && world.collide, surface: surfaceAt, fxLevel: level, autopilot: qs.get('auto') != null, traffic: match ? { seed: match.seed || 1, level: match.traffic || 'normal' } : { seed: Number(qs.get('seed')) || (Math.random() * 2 ** 31) | 0, level: p.settings.traffic || 'normal' }, hud: { event: hudEvent }, onDone: finishRace });
   inputState.autoGas = p.settings.autoGas !== false; buildMini();
 }
 function hudToast({ text, kind = 'info' }) { const d = document.createElement('div'); d.className = `toast ${kind}`; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 1900); }
@@ -336,7 +340,10 @@ function updateHud() {
   else set('item', `${me.item}:${me.itemN}`, () => { slot.innerHTML = me.item ? `${RACE_ITEMS[me.item].icon}${me.itemN > 1 ? `<i>×${me.itemN}</i>` : ''}` : ''; slot.className = me.item ? 'has' : ''; $('itemName').textContent = me.item ? RACE_ITEMS[me.item].name : ''; });
   set('spd', Math.round(Math.abs(me.v) * 3.6), (v) => { $('spdTxt').textContent = v; });
   const d = me.drift, db = $('driftBar').firstElementChild; set('drift', d ? Math.round(Math.min(1, d.t / 2.9) * 50) + ':' + d.lvl : (me.boostT > 0 ? 'b' + Math.round(me.boostT * 20) : ''), () => { if (d) { db.style.width = Math.min(100, d.t / 2.9 * 100) + '%'; db.style.background = ['#d8d8d8', '#5ad1ff', '#ffa62e', '#c66bff'][d.lvl]; } else if (me.boostT > 0) { db.style.width = Math.min(100, me.boostT / me.boostMax * 100) + '%'; db.style.background = 'linear-gradient(90deg,#ff5a1f,#ffcf4a)'; } else db.style.width = '0'; });
-  set('lines', me.boostT > 0 ? 2 : me.slipT > 0.4 ? 1 : 0, (v) => { $('lines').style.opacity = [0, 0.16, 0.42][v]; });
+  { const calm = P().settings.reduceMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches, lo = level() === 'low', sp = Math.abs(me.v) / 35, off = 1 - (me.offF ?? 1);
+    // speed streaks: faint at top speed, strong on a boost; dropped on Low graphics and with reduced motion
+    set('lines', calm || lo ? 0 : me.boostT > 0 ? 9 : Math.max(me.slipT > 0.4 ? 3 : 0, Math.min(6, Math.round(Math.max(0, sp - 0.8) * 22))), (v) => { $('lines').style.opacity = v * 0.05; });
+    set('offvig', Math.round(Math.min(1, off * 2.2) * 10), (v) => { $('offvig').style.opacity = v / 10; }); }
   set('vig', me.slowT > 0 || R.stormT > 0 ? 1 : 0, (v) => { $('vig').style.opacity = v; setSky(TRACK_SKY[G.trackId] || 'day', v); });
   $('flash').style.opacity = R.flash > 0 ? R.flash * 0.8 : 0;
   set('wrong', R.wrongWay, (v) => $('wrong').classList.toggle('hidden', !v)); set('warn', R.warn > 0, (v) => $('warn').classList.toggle('hidden', !v));
@@ -450,7 +457,7 @@ async function boot() {
   await say('Pouring concrete, planting firs…', 55);
   try { const W = await import('../src/world.js'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
   catch (e) { console.warn('Campus world failed to build; racing on a bare ground plane.', e); const g = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: '#7b9a60' })); g.rotation.x = -Math.PI / 2; g.position.y = -0.05; scene.add(g); }
-  findLandmarks();
+  buildSurface(); findLandmarks();
   await say('Painting kerbs, stacking barriers…', 85);
   setSky('day'); setTrack(qs.get('track') && trackDef(qs.get('track')).id === qs.get('track') ? qs.get('track') : 'flagpole');
   const p0 = G.track.at(G.track.L - 12, 0, {}); camera.position.set(p0.x + 30, gy(p0.x, p0.z) + 20, p0.z + 30);

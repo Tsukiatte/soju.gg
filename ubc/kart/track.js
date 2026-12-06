@@ -84,7 +84,7 @@ export function makeTrack(def, scene, gy = () => 0) {
   const edgeAt = (k, sd) => sd * edgeOff[sd > 0 ? 0 : 1][k];
   const kerbMat = new THREE.MeshBasicMaterial({ map: T.kerb, side: THREE.DoubleSide, color: new THREE.Color(def.theme).lerp(new THREE.Color('#ffffff'), 0.35), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   for (const sd of [-1, 1]) {
-    const pos = [], uv = [], idx = [], H = 0.3, LINE = 0.3;
+    const pos = [], uv = [], idx = [], H = 0.12, LINE = 0.35; // an edge marker to read the course by, not a wall: karts drive straight over it
     for (let i = 0; i <= n; i++) { const k = i % n, o = edgeAt(k, sd), x = px[k] + nxOf(k) * o, z = pz[k] + nzOf(k) * o, xi = x - nxOf(k) * sd * LINE, zi = z - nzOf(k) * sd * LINE, y = gy(x, z), u = i * ds / 8;
       pos.push(xi, gy(xi, zi) + ROAD_Y + 0.02, zi, x, y + ROAD_Y + 0.02, z, x, y + H, z); uv.push(u, 0, u, 0.5, u, 1); if (i < n) { const q = i * 3; idx.push(q, q + 1, q + 3, q + 1, q + 4, q + 3, q + 1, q + 2, q + 4, q + 2, q + 5, q + 4); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
@@ -130,7 +130,7 @@ export function makeTrack(def, scene, gy = () => 0) {
     if (!o.isInstancedMesh || o.userData.kart) return; let touched = false;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, slim = Math.max(Math.abs(bb.min.x), bb.max.x, Math.abs(bb.min.z), bb.max.z) < 1.8; // posts, signs and street lights: they may stay beside the border
     if (o.geometry.boundingBox.max.y < 0.45) return; // flat things (painted markings, crossings) stay exactly as the campus has them
-    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); V.setFromMatrixPosition(M); const k = nearestIndex(V.x, V.z); if (k < 0) continue; locate(V.x, V.z, k, 6, loc); if (Math.abs(loc.lat) < (slim ? loc.w - 0.2 : loc.w + 2.2)) { if (o.geometry.boundingBox.max.y > 5 && Math.abs(loc.lat) < loc.w - 1.05) cleared.push([Math.round(V.x * 10) / 10, Math.round(V.z * 10) / 10, Math.round(loc.lat * 10) / 10]); hidden.push([o, i, M.clone()]); o.setMatrixAt(i, zero); touched = true; } }
+    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); V.setFromMatrixPosition(M); const k = nearestIndex(V.x, V.z); if (k < 0) continue; locate(V.x, V.z, k, 6, loc); if (Math.abs(loc.lat) < (slim ? loc.w - 0.2 : loc.w + 0.3)) { if (o.geometry.boundingBox.max.y > 5 && Math.abs(loc.lat) < loc.w - 1.05) cleared.push([Math.round(V.x * 10) / 10, Math.round(V.z * 10) / 10, Math.round(loc.lat * 10) / 10]); hidden.push([o, i, M.clone()]); o.setMatrixAt(i, zero); touched = true; } }
     if (touched) o.instanceMatrix.needsUpdate = true;
   });
 

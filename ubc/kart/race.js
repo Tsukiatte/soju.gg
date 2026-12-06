@@ -59,6 +59,9 @@ function nameSprite(text, color = '#ffffff') {
 
 export function createRace(o) {
   const { scene, camera, track, mode, racers, hud, net = null, settings = {} } = o;
+  // o.solid(p, rad): the world's own collision (buildings, fences, trees); o.surface(x, z): 1 on grass or dirt, 0 on paving; o.fxLevel(): 'low' | 'medium' | 'high'
+  const solid = o.solid || null, surface = o.surface || (() => 1), lowFx = () => (o.fxLevel ? o.fxLevel() === 'low' : false), cp = { x: 0, y: 0, z: 0 };
+  const calm = () => settings.reduceMotion ?? (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const laps = o.laps || track.def.laps, L = track.L, trial = mode === 'trial';
   // the sim is 2D; heights are added when things are drawn. Particle heights are given above the ground.
   const gy = o.groundY || track.gy || (() => 0);
@@ -93,7 +96,7 @@ export function createRace(o) {
 
   // ---------- events ----------
   function emit(ev) { handle(ev); if (net) net.send({ t: 'ev', ev }); }
-  function boost(k, t, lvl = 1) { k.boostT = Math.max(k.boostT, t); k.boostMax = Math.max(t, 0.6); if (k === R.me) { R.fovKick = 1; } }
+  function boost(k, t, lvl = 1) { k.boostT = Math.max(k.boostT, t); k.boostMax = Math.max(t, 0.6); if (k === R.me) { R.fovKick = Math.max(R.fovKick || 0, 0.55 + 0.15 * lvl); } }
   function applyHit(k, kind, by) {
     if (!auth(k) || k.invT > 0 || k.autoT > 0 || k.finished) return;
     if (k.shieldT > 0) { k.shieldT = 0; k.invT = 0.9; emit({ k: 'fx', n: 'block', slot: k.slot }); return; }
@@ -150,6 +153,8 @@ export function createRace(o) {
   const ctl = { steer: 0, gas: 0, brake: 0, drift: false, item: false };
   function botControl(k, dt, c) {
     const ai = k.ai, v = Math.max(k.v, 4), auto = k.autoT > 0;
+    // a bot that has snagged on something off the course and stopped is put back on it
+    if (R.phase === 'race' && !k.finished && k.spinT <= 0 && R.time > 4) { k.stallT = (k.stallT || 0) + dt; if (k.stallT >= 3) { if (k.stallS != null && Math.abs(track.wrap(k.s - k.stallS + L / 2) - L / 2) < 8) respawn(k, true); k.stallS = k.s; k.stallT = 0; } } // under 8 m in 3 s = stuck
     // lane: hug the inside of whatever corner is coming, drift around traffic
     const kAhead = track.at(k.s + 14 + v * 0.5, 0, tmp).k; ai.laneT -= dt;
     if (ai.laneT <= 0) { ai.laneT = 1.5 + Math.random() * 3; ai.base = (Math.random() * 2 - 1) * 0.55; }
@@ -182,6 +187,11 @@ export function createRace(o) {
       if (ai.itemT < -12) go = true; if (go) { c.item = true; ai.itemT = 1.2 + Math.random() * 3.5; } } }
   }
 
+  const OOB = 24; // metres past the racing width before a kart is put back
+  function respawn(k, mid) {
+    const sOn = k.sOn ?? k.s, lat0 = mid ? 0 : clamp(k.latOn || 0, -3, 3), p = track.at(sOn, lat0, tmp2); k.x = p.x; k.z = p.z; k.h = p.h; k.v = 0; k.drift = null; k.boostT = 0; k.spinT = 0; k.oobT = 0; k.offT = 0; k.offF = 1; k.invT = 1.2; k.i = Math.floor(track.wrap(sOn) / track.ds) % track.n; k.s = track.wrap(sOn); k.lat = lat0; k.stallS = null;
+    if (k === R.me) { R.flash = 0.7; cam.init = false; say('toast', { text: 'Too far off course: back on track', kind: 'bad' }); }
+  }
   function stepKart(k, dt, c) {
     const racing = R.phase === 'race' || R.phase === 'finish'; // after the flag everyone keeps rolling: finished karts coast on with no input
     // timers
@@ -198,9 +208,9 @@ export function createRace(o) {
     if (k.skidT > 0) { k.skidT -= dt; steer = k.skidDir * 0.55 + steer * 0.2; k.drift = null; } // sliding on water or oil: the wheel barely answers
     k.steer = lerp(k.steer, steer, Math.min(1, dt * 12));
     const boosting = k.boostT > 0;
-    let vmax = VMAX * k.skill * (boosting ? 1.34 : 1) * (k.slowT > 0 ? 0.66 : 1) * (k.autoT > 0 ? 1.25 : 1) * (k.finished ? Math.max(0.5, 1 - (R.time - k.ms / 1000) * 0.2) : 1) * (k.rubber || 1); // a finisher carries its speed over the line and eases down to a cruise
+    let vmax = VMAX * k.skill * (boosting ? 1.34 : 1) * (k.slowT > 0 ? 0.66 : 1) * (k.autoT > 0 ? 1.25 : 1) * (k.finished ? Math.max(0.5, 1 - (R.time - k.ms / 1000) * 0.2) : 1) * (k.rubber || 1) * (k.offF ?? 1); // a finisher carries its speed over the line and eases down to a cruise
     if (gas && k.v < vmax) k.v = Math.min(vmax, k.v + (boosting ? 44 : ACC * (1.08 - k.v / (vmax * 1.02))) * dt);
-    if (k.v > vmax) k.v = Math.max(vmax, k.v - 13 * dt);
+    if (k.v > vmax) k.v = Math.max(vmax, k.v - (13 + 22 * (1 - (k.offF ?? 1))) * dt);
     // hills: a mild, deterministic pull along the slope under the kart (same ground for every racer)
     if (Math.abs(k.v) > 2) { const sh = Math.sin(k.h) * 4, ch = Math.cos(k.h) * 4, g = clamp((gy(k.x + sh, k.z + ch) - gy(k.x - sh, k.z - ch)) / 8, -0.14, 0.14); k.slope = g; k.v -= 9.8 * 0.45 * g * dt; }
     if (brake) k.v = k.v > 0.5 ? Math.max(0, k.v - BRAKE * dt) : Math.max(-9, k.v - 12 * dt);
@@ -219,16 +229,28 @@ export function createRace(o) {
     k.h += turn * dt;
     k.x += Math.sin(k.h) * k.v * dt; k.z += Math.cos(k.h) * k.v * dt;
     if (k === R.me) stat(k, 'km', Math.abs(k.v) * dt / 1000);
-    // walls
+    // off course: no wall. Past the racing width the kart is slowed, more the further out it is and more on grass or dirt than on paving
     const prevS = k.s, q = track.locate(k.x, k.z, k.i, 16, tmp); k.i = q.i; k.s = q.s; k.lat = q.lat; k.w = q.w;
-    const lim = q.w - 1.05;
-    if (Math.abs(q.lat) > lim) {
-      const tp = track.at(k.s, 0, tmp2), sgn = Math.sign(q.lat), over = Math.abs(q.lat) - lim, nx = -Math.cos(tp.h), nz = Math.sin(tp.h);
-      k.x -= nx * over * sgn; k.z -= nz * over * sgn; k.lat = lim * sgn;
-      const rel = wrapA(k.h - tp.h), into = -Math.sin(rel) * sgn * Math.sign(k.v || 1);
-      if (into > 0) { const impact = Math.abs(k.v) * into; k.h = tp.h + (Math.abs(rel) > Math.PI / 2 ? Math.sign(rel) * (Math.PI - (Math.PI - Math.abs(rel)) * 0.4) : rel * 0.4); k.v *= clamp(1 - impact / 55, 0.5, 1); if (impact > 5 && k.bumpCd <= 0) { k.bumpCd = 0.35; if (impact > 12) k.drift = null; fx.burst(k.x + nx * sgn, 0.5, k.z + nz * sgn, 8, ['#ffe9a0', '#ffffff'], 5, 0.3, 0.35); if (k === R.me) { A.sfx('bump', clamp(impact / 20, 0.4, 1)); R.shake = Math.max(R.shake, clamp(impact / 30, 0.15, 0.6)); } } }
-      else k.v *= 1 - 0.4 * dt;
-    }
+    const lim = q.w - 0.3, out = Math.abs(q.lat) - lim; // the slowdown starts once the wheels are over the edge line
+    // computer-driven karts (bots, a finisher coasting, Tailwind autopilot) are eased back at the edge so a shove cannot strand them; a driver is free to leave
+    const guided = k.kind === 'bot' || k.finished || k.autoT > 0 || !!o.autopilot;
+    if (guided && Math.abs(q.lat) > q.w + 0.9) { const tp = track.at(k.s, 0, tmp2), sgn = Math.sign(q.lat), over = Math.abs(q.lat) - (q.w + 0.9), nx = -Math.cos(tp.h), nz = Math.sin(tp.h); k.x -= nx * over * sgn; k.z -= nz * over * sgn; k.lat = (q.w + 0.9) * sgn; k.h += wrapA(tp.h - k.h) * Math.min(1, dt * 3); }
+    if (out > 0) {
+      const far = clamp(out / 6, 0, 1), soft = surface(k.x, k.z); let pen = 0.06 + 0.2 * far + soft * (0.16 + 0.2 * far); if (boosting) pen *= 0.45; // paving 6-26 %, grass 22-62 %, about half that on a boost
+      k.offF = lerp(k.offF ?? 1, 1 - pen, Math.min(1, dt * 6)); k.offSoft = soft;
+      if (!(k.offT > 0) && k === R.me && Math.abs(k.v) > 8) { R.dip = 1; R.shake = Math.max(R.shake, 0.22); }
+      k.offT = (k.offT || 0) + dt;
+      // dust on paving, grass and dirt on the soft stuff, thrown up behind the rear wheels
+      k.dustT = (k.dustT || 0) - dt; const v = Math.abs(k.v);
+      if (v > 5 && k.dustT <= 0 && (k === R.me || (!lowFx() && R.me && (k.x - R.me.x) ** 2 + (k.z - R.me.z) ** 2 < 3600))) { k.dustT = lowFx() ? 0.09 : 0.035; const sh = Math.sin(k.h), ch = Math.cos(k.h), sd = Math.random() < 0.5 ? 0.7 : -0.7, col = soft ? ['#5f8a3c', '#7a6a45', '#8fae5a', '#6b5a3a'][Math.random() * 4 | 0] : ['#b9b4a8', '#d6d0c2'][Math.random() * 2 | 0];
+        fx.spawn(k.x - sh * 1.1 + ch * sd, 0.25, k.z - ch * 1.1 - sh * sd, -sh * v * 0.15 + (Math.random() - 0.5) * 3, 1.5 + Math.random() * 2.5 * Math.min(1, v / 20), -ch * v * 0.15 + (Math.random() - 0.5) * 3, col, 0.3 + Math.random() * 0.35, 0.35 + Math.random() * 0.35, 9); }
+      // buildings, fences outside the course, trees and street furniture are still solid
+      if (solid && !guided && Math.abs(q.lat) > q.w + 0.3) { cp.x = k.x; cp.z = k.z; cp.y = gy(k.x, k.z) + k.y; solid(cp, 0.9); const mx = cp.x - k.x, mz = cp.z - k.z, m = Math.hypot(mx, mz);
+        if (m > 1e-4) { k.x = cp.x; k.z = cp.z; const into = -(Math.sin(k.h) * mx + Math.cos(k.h) * mz) / m * Math.sign(k.v || 1);
+          if (into > 0) { const impact = Math.abs(k.v) * into; k.v *= clamp(1 - impact / 40, 0.45, 1); if (impact > 5 && k.bumpCd <= 0) { k.bumpCd = 0.35; if (impact > 12) k.drift = null; fx.burst(k.x - mx / m, 0.5, k.z - mz / m, 8, ['#ffe9a0', '#ffffff'], 5, 0.3, 0.35); if (k === R.me) { A.sfx('bump', clamp(impact / 20, 0.4, 1)); R.shake = Math.max(R.shake, clamp(impact / 30, 0.15, 0.6)); } } } } }
+      // far from the course (a shortcut across a block, or lost): put back where the kart left it
+      k.oobT = out > OOB ? (k.oobT || 0) + dt : 0; if (k.oobT > 1.2) respawn(k);
+    } else { k.offF = lerp(k.offF ?? 1, 1, Math.min(1, dt * 5)); k.offT = 0; k.oobT = 0; k.sOn = q.s; k.latOn = q.lat; }
     // traffic and road obstacles (a kart on Tailwind autopilot ghosts through them)
     if (traffic && k.autoT <= 0 && !k.finished) traffic.collide(k, (ob, ds, dl) => {
       if (ob.kind === 'solid') {
@@ -354,10 +376,16 @@ export function createRace(o) {
     const k = (R.spec && R.specK) || R.me || R.karts[0];
     if (R.phase === 'grid') { const a = R.t * 0.55 + 1.2, d = 15 - R.t * 2.2; const gx = k.x + Math.sin(k.h + Math.PI + a) * d, gz = k.z + Math.cos(k.h + Math.PI + a) * d, kg = gy(k.x, k.z); camera.position.set(gx, Math.max(kg + 4.5 + (3 - R.t) * 1.5, gy(gx, gz) + 1.5), gz); camera.lookAt(k.x, kg + 1.2, k.z); camera.fov = 60; camera.updateProjectionMatrix(); cam.h = k.h; cam.init = false; return; }
     if (R.phase === 'finish' && !R.spec) { const a = R.finT * 0.7; cam.fov = lerp(cam.fov, 54, dt * 2); const tx = k.x + Math.sin(k.h + 2.4 + a) * 8.5, tz = k.z + Math.cos(k.h + 2.4 + a) * 8.5; const kg = gy(k.x, k.z); camera.position.set(lerp(camera.position.x, tx, Math.min(1, dt * 2.5)), lerp(camera.position.y, Math.max(kg + 3.2, gy(tx, tz) + 1.5), dt * 2), lerp(camera.position.z, tz, Math.min(1, dt * 2.5))); camera.lookAt(k.x, kg + 1.3, k.z); camera.fov = cam.fov; camera.updateProjectionMatrix(); return; }
-    const target = k.h + (k.drift ? k.drift.dir * 0.2 : 0); cam.h += wrapA(target - cam.h) * Math.min(1, dt * (k.spinT > 0 ? 2 : 5.5));
-    const sp = clamp(k.v / VMAX, 0, 1.4), b = k.boostT > 0 ? 1 : 0, dist = 6.6 + sp * 1.2 - b * 0.9, hgt = 3.0 + sp * 0.25;
-    cam.fov = lerp(cam.fov, 64 + sp * 8 + b * 15, Math.min(1, dt * (b ? 7 : 3)));
-    const sh = settings.shake === false ? 0 : R.shake, jx = (Math.random() - 0.5) * sh * 0.7, jy = (Math.random() - 0.5) * sh * 0.5;
+    const target = k.h + (k.drift ? k.drift.dir * 0.2 : 0); const sp = clamp(k.v / VMAX, 0, 1.4), b = k.boostT > 0 ? 1 : 0, rm = calm() ? 0.3 : 1, isMe = k === R.me;
+    cam.h += wrapA(target - cam.h) * Math.min(1, dt * (k.spinT > 0 ? 2 : lerp(6.5, 4.4, Math.min(1, sp)))); // the camera trails a little more at speed
+    // field of view: opens up with speed, punches out when a boost or mini-turbo fires and eases back; tucks in a touch in the slowdown zone
+    R.fovKick = Math.max(0, (R.fovKick || 0) - dt * 1.5); R.dip = Math.max(0, (R.dip || 0) - dt * 2.6);
+    const kick = isMe ? R.fovKick : 0, offA = isMe ? 1 - (k.offF ?? 1) : 0, fovT = 62 + (Math.pow(Math.min(sp, 1), 1.7) * 10 + b * 7 + kick * 8 - offA * 6) * rm; // 62 standing, 72 flat out, 79 on a boost, 85 at the punch
+    cam.fov = lerp(cam.fov, fovT, Math.min(1, dt * (fovT > cam.fov ? 6.5 : 2.4)));
+    const dist = 6.5 + sp * 1.5 - b * 0.5 + kick * 0.9 * rm, dip = isMe ? R.dip * rm : 0, hgt = 3.0 + sp * 0.25 - dip * 0.4;
+    // shake: knocks (R.shake), a fine buzz near top speed and on boost, a rougher rumble off course
+    const on = settings.shake !== false && !calm(), buzz = on ? Math.max(0, sp - 0.82) * 0.1 + b * 0.035 + offA * (0.1 + 0.12 * (k.offSoft || 0)) * Math.min(1, sp * 1.6) : 0, sh = on ? R.shake : 0, T = R.t;
+    const jx = (Math.random() - 0.5) * sh * 0.7 + (Math.sin(T * 61) + Math.sin(T * 97.3)) * 0.5 * buzz, jy = (Math.random() - 0.5) * sh * 0.5 + (Math.sin(T * 73.1) + Math.sin(T * 113.7)) * 0.5 * buzz;
     const tx = k.x - Math.sin(cam.h) * dist, tz = k.z - Math.cos(cam.h) * dist;
     if (!cam.init) { cam.init = true; cam.x = tx; cam.z = tz; }
     cam.x = lerp(cam.x, tx, Math.min(1, dt * 14)); cam.z = lerp(cam.z, tz, Math.min(1, dt * 14));
@@ -365,7 +393,7 @@ export function createRace(o) {
     if (cam.gy == null || Math.abs(cam.gy - cyT) > 6) { cam.gy = cyT; cam.ly = lyT; }
     cam.gy = lerp(cam.gy, cyT, Math.min(1, dt * 8)); cam.ly = lerp(cam.ly, lyT, Math.min(1, dt * 8));
     camera.position.set(cam.x + jx, cam.gy + jy + k.y * 0.3, cam.z + jx);
-    camera.lookAt(ax, cam.ly + k.y * 0.3, az);
+    camera.lookAt(ax, cam.ly + k.y * 0.3 - dip * 0.5, az);
     if (Math.abs(camera.fov - cam.fov) > 0.05) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
   }
 
@@ -387,7 +415,7 @@ export function createRace(o) {
     if (me && !net) for (const k of R.karts) if (k.kind === 'bot') k.rubber = 1 + clamp((prog(me) - prog(k)) / 420, -0.06, 0.085);
     for (const k of R.karts) {
       if (auth(k)) {
-        if (k.kind === 'local' && !k.finished && k.autoT <= 0 && !o.autopilot) { ctl.steer = input.steer; ctl.gas = input.gas; ctl.brake = input.brake; ctl.drift = input.drift; ctl.item = input.item; if (input.horn && R.phase === 'race') { emit({ k: 'honk', slot: k.slot }); stat(k, 'horn'); } if (input.reset && R.phase === 'race' && k.spinT <= 0) { const p = track.at(k.s, 0, tmp); k.x = p.x; k.z = p.z; k.h = p.h; k.v = 0; k.drift = null; } }
+        if (k.kind === 'local' && !k.finished && k.autoT <= 0 && !o.autopilot) { ctl.steer = input.steer; ctl.gas = input.gas; ctl.brake = input.brake; ctl.drift = input.drift; ctl.item = input.item; if (input.horn && R.phase === 'race') { emit({ k: 'honk', slot: k.slot }); stat(k, 'horn'); } if (input.reset && R.phase === 'race' && k.spinT <= 0) respawn(k); }
         else { botControl(k, dt, ctl); if (k.kind === 'local' && k.autoT > 0) ctl.item = input.item && !!k.item; }
         stepKart(k, dt, ctl);
       } else stepRemote(k, dt);
