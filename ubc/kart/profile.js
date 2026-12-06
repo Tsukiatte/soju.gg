@@ -1,7 +1,7 @@
 // Player profile: level, ranked rating, season pass, missions, wallet, locker, local leaderboards.
 // Everything lives in localStorage. Online, the game server is the authority for rating and Rank Shields
 // (it sends them back as a 'profile' message); XP, Sprockets and the locker stay on this device.
-import { ITEMS, BY_ID, RARITY, DEFAULT_EQUIP, priceOf } from './cosmetics.js?v=cc8a4bfca5';
+import { ITEMS, BY_ID, RARITY, DEFAULT_EQUIP, priceOf } from './cosmetics.js?v=309bb891a5';
 
 const KEY = 'ubcKart.v1';
 const DAY = 86400000, SEASON_EPOCH = Date.UTC(2026, 11, 1), SEASON_LEN = 60 * DAY;

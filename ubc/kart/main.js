@@ -1,12 +1,12 @@
 // UBC Kart: boot, menus, HUD, results and glue between the campus world, the race and the profile.
 import * as THREE from '../vendor/three.module.min.js';
-import { makeTrack, sitOn, drawOutline, makeCorridor } from './track.js?v=cc8a4bfca5';
-import { createRace, ITEMS as RACE_ITEMS, makeParticles } from './race.js?v=cc8a4bfca5';
-import * as A from './audio.js?v=cc8a4bfca5';
-import * as Pf from './profile.js?v=cc8a4bfca5';
-import { ITEMS, BY_ID, RARITY, SLOTS, DEFAULT_EQUIP, buildKart, animateKart, swatchCss, iconFor, priceOf } from './cosmetics.js?v=cc8a4bfca5';
-import { Net, connect, send, on, setHello, SERVER_URL } from './net.js?v=cc8a4bfca5';
-import { initInput, read as readInput, state as inputState } from './input.js?v=cc8a4bfca5';
+import { makeTrack, sitOn, drawOutline, makeCorridor } from './track.js?v=309bb891a5';
+import { createRace, ITEMS as RACE_ITEMS, makeParticles } from './race.js?v=309bb891a5';
+import * as A from './audio.js?v=309bb891a5';
+import * as Pf from './profile.js?v=309bb891a5';
+import { ITEMS, BY_ID, RARITY, SLOTS, DEFAULT_EQUIP, buildKart, animateKart, swatchCss, iconFor, priceOf } from './cosmetics.js?v=309bb891a5';
+import { Net, connect, send, on, setHello, SERVER_URL } from './net.js?v=309bb891a5';
+import { initInput, read as readInput, state as inputState } from './input.js?v=309bb891a5';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,6 +17,13 @@ const P = () => Pf.P;
 
 // ---------- renderer / scene ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+// Graphics trouble is shown on the page, not only in the console, so it can be read (and screenshotted) on a phone.
+const gfx = { errs: [], lost: 0 };
+function gfxSay(msg) { if (gfx.errs.length < 3) gfx.errs.push(msg); let el = $('gfxErr'); if (!el) { el = document.createElement('div'); el.id = 'gfxErr'; el.onclick = () => el.remove(); document.body.appendChild(el); } el.textContent = 'Graphics problem (tap to hide):\n' + gfx.errs.join('\n'); }
+function gfxInfo() { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) + ' · max texture ' + gl.getParameter(gl.MAX_TEXTURE_SIZE) + ' · ' + renderer.capabilities.precision + ' (' + gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT).precision + ' bit)' + (navigator.deviceMemory ? ' · ' + navigator.deviceMemory + ' GB' : '') + (gfx.lost ? ' · context lost ' + gfx.lost + 'x' : '') + (gfx.errs.length ? ' · ' + gfx.errs.length + ' shader error(s)' : ''); } catch { return 'unknown'; } }
+renderer.debug.onShaderError = (gl, program, vs, fsh) => { const log = (gl.getProgramInfoLog(program) || '') + ' ' + (gl.getShaderInfoLog(vs) || '') + ' ' + (gl.getShaderInfoLog(fsh) || ''); console.error('shader error', log); gfxSay('Shader failed: ' + log.trim().slice(0, 260)); };
+$('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); gfx.lost++; gfxSay('The graphics context was lost (the device ran out of graphics memory). Trying to restore it; if the picture stays black, reload the page and set Graphics to Low in Settings.'); });
+$('view').addEventListener('webglcontextrestored', () => { const el = $('gfxErr'); if (el && !gfx.errs.some((x) => x.startsWith('Shader'))) el.remove(); });
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1, 0.3, 9000);
 scene.fog = new THREE.FogExp2(0xcfe3f2, 0.0007);
 const hemi = new THREE.HemisphereLight(0xdfeeff, 0x6f7a5c, 1.2), sun = new THREE.DirectionalLight(0xfff2dc, 2.4); sun.position.set(-300, 500, 200); scene.add(hemi, sun);
@@ -127,7 +134,7 @@ const VIEWS = {
     <p class="hint" style="margin-top:6px">Rooms are for friends: share the 4-letter code, the host picks the circuit and starts, bots fill empty seats. Room races never change your rating.${on ? '' : Net.off ? ' Multiplayer is not switched on for this site yet.' : ' The game server is not reachable right now.'}</p>
     <div class="shieldrow ${G.armShield ? 'armed' : ''}">${shieldIcon(30)}<div style="flex:1;min-width:0"><b>Rank Shield${p.shields === 1 ? '' : 's'}: ${p.shields} / ${Pf.SHIELD_CAP}</b><small>${G.armShield ? 'Armed. Your next ranked race will not change your rating.' : p.shields ? 'Arm one and your next ranked race will not touch your rating.' : 'Buy one in the shop to race ranked with no rating on the line.'}</small></div>${p.shields ? `<button class="btn sm ${G.armShield ? 'pri' : ''}" data-act="arm" data-snd="none">${G.armShield ? 'Armed ✓' : 'Arm'}</button>` : '<button class="btn sm" data-tab="shop" data-snd="tab">Shop</button>'}</div>
     <p class="hint">Online races are ranked: finish high to gain rating, low to lose it, from your very first race. You are <b style="color:${r.color}">${r.name}</b> (${r.into} RR). ${G.mode === 'trial' ? 'Time Trial: empty track, three Espresso shots, chase your best lap.' : 'Play puts you straight in the ranked queue. VS BOTS is a solo race for XP and Sprockets, rating untouched.'}${on ? '' : Net.off ? '<br>Multiplayer is not switched on for this site yet, so ranked races and rooms are unavailable. VS BOTS and Time Trial work.' : '<br>Ranked needs the game server: <kbd>node kart/server/server.mjs</kbd>'}</p>
-    <p class="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to drive · <kbd>Space</kbd> hold to drift, release for a boost · <kbd>E</kbd> item · <kbd>H</kbd> horn · <kbd>R</kbd> reset · <kbd>Esc</kbd> pause. Hold the throttle just after “2” for a launch boost.</p>`;
+    <p class="hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to drive · <kbd>Space</kbd> hold to drift, release for a boost · <kbd>E</kbd> item · <kbd>H</kbd> horn · <kbd>Q</kbd> jump (clears low walls and rails) · <kbd>R</kbd> or STUCK? to get back on the course · <kbd>Esc</kbd> pause. Hold the throttle just after “2” for a launch boost.</p>`;
   },
   locker() {
     const p = P(), slot = G.lockerSlot;
@@ -176,9 +183,9 @@ const VIEWS = {
     const s = P().settings, sl = (k, l) => `<div class="set"><label>${l}</label><input type="range" min="0" max="1" step="0.05" value="${s[k]}" data-vol="${k}"></div>`, tg = (k, l, v) => `<div class="set"><label>${l}</label><button class="tog ${v ? 'on' : ''}" data-act="tog" data-id="${k}" data-snd="none"></button></div>`;
     return `<h2>Settings</h2><div class="set"><label>Racer name</label><input type="text" id="nameIn" maxlength="14" value="${esc(P().name)}"></div>
     ${sl('master', 'Master volume')}${sl('sfx', 'Race sounds')}${sl('ui', 'Menu sounds')}${sl('music', 'Music')}
-    ${tg('shake', 'Screen shake', s.shake)}${tg('reduceMotion', 'Reduced motion (calmer camera, no speed streaks)', s.reduceMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches)}${tg('autoGas', 'Auto-accelerate on touch', s.autoGas !== false)}
+    ${tg('shake', 'Screen shake', s.shake)}${tg('reduceMotion', 'Reduced motion (calmer camera, no speed streaks)', s.reduceMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches)}${tg('autoGas', 'Auto-accelerate on touch (off: push the stick forward to go)', s.autoGas === true)}
     <div class="set"><label>Graphics</label><div class="seg" style="width:250px">${['auto', 'low', 'medium', 'high'].map((q) => `<button data-act="quality" data-id="${q}" data-snd="tab" class="${s.quality === q ? 'on' : ''}">${q === 'medium' ? 'Med' : q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div></div>
-    <p class="hint" style="margin-top:-2px">${s.quality === 'auto' ? `Auto is using <b>${level()}</b> on this device and drops a level if a race runs slowly.` : ''} Low draws the nearest 400 m of campus at 1× resolution with thicker haze; High draws the whole peninsula.</p>
+    <p class="hint" style="margin-top:-2px">${s.quality === 'auto' ? `Auto is using <b>${level()}</b> on this device and drops a level if a race runs slowly.` : ''} Low draws the nearest 400 m of campus at 1× resolution with thicker haze; High draws the whole peninsula.<br><span style="opacity:.7">Graphics chip: ${esc(gfxInfo())}</span></p>
     <div class="set"><label>Traffic and obstacles (practice)</label><div class="seg" style="width:250px">${['off', 'light', 'normal', 'heavy'].map((q) => `<button data-act="traffic" data-id="${q}" data-snd="tab" class="${(s.traffic || 'normal') === q ? 'on' : ''}">${q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div></div>
     <p class="hint" style="margin-top:-2px">Cars, buses, parked trucks, cones, puddles, potholes and people on crossings. Ranked races pick the level from the lobby’s rating (light under Cedar, heavy from Orca); time trials are always clear.</p>
     <h3>About</h3><p class="hint">An original kart racer set on the UBC Vancouver campus. Map data © OpenStreetMap contributors (ODbL) and UBC Campus + Community Planning open geodata. All sounds are synthesized in your browser. Game server: ${esc(SERVER_URL)}.</p>
@@ -258,13 +265,13 @@ const ACT = {
   async claim(id) { const r = Pf.claimPass(+id); if (!r) return; await grantFx(r); render(); },
   async claimall() { const p = P(), list = Pf.PASS.map((_, i) => i).filter((i) => i < Pf.passTier() && !p.passClaimed.includes(i)); for (const i of list) { const r = Pf.claimPass(i); if (r) { await grantFx(r); await sleep(r.t === 'item' ? 0 : 160); } } render(); },
   async mission(id) { const [kind, k] = id.split(':'), r = Pf.claimMission(kind, +k); if (!r) return A.ui('error'); A.ui('mission'); toast(`+${r.xp} XP · +${r.coins} Sprockets`); for (const l of r.levelUps) await levelUpFx(l); render(); },
-  tog(id) { const s = P().settings; s[id] = id === 'autoGas' ? s[id] === false : id === 'reduceMotion' ? !(s[id] ?? matchMedia('(prefers-reduced-motion: reduce)').matches) : !s[id]; A.ui(s[id] ? 'toggleOn' : 'toggleOff'); Pf.save(); applySettings(); render(); },
+  tog(id) { const s = P().settings; s[id] = id === 'autoGas' ? s[id] !== true : id === 'reduceMotion' ? !(s[id] ?? matchMedia('(prefers-reduced-motion: reduce)').matches) : !s[id]; A.ui(s[id] ? 'toggleOn' : 'toggleOff'); Pf.save(); applySettings(); render(); },
   traffic(id) { P().settings.traffic = id; Pf.save(); render(); },
   quality(id) { P().settings.quality = id; Pf.save(); applySettings(); render(); },
   reset() { if (confirm('Erase your level, rank, locker and records on this device?')) { localStorage.removeItem('ubcKart.v1'); location.reload(); } },
 };
 async function levelUpFx(l) { A.ui('levelup'); toast(`Level ${l.level}!`); for (const r of l.rewards) if (r.t === 'item') await revealItem(BY_ID[r.id], `Level ${l.level} reward`); }
-function applySettings() { const s = P().settings; A.setVolume(s); if (quality !== s.quality) autoLevel = null; quality = s.quality; if (skyNow) setSky(skyNow, stormNow); cullWorld(); const touchy = document.body.classList.contains('touch'); inputState.autoGas = s.autoGas !== false; document.body.classList.toggle('manualgas', touchy && s.autoGas === false); resize(); }
+function applySettings() { const s = P().settings; A.setVolume(s); if (quality !== s.quality) autoLevel = null; quality = s.quality; if (skyNow) setSky(skyNow, stormNow); cullWorld(); const touchy = document.body.classList.contains('touch'); inputState.autoGas = s.autoGas === true; document.body.classList.toggle('manualgas', false); void touchy; resize(); }
 
 // ---------- online ----------
 function queueUp() { if (Net.state !== 'online') return; hello(); send({ t: 'queue', track: G.trackId, shield: G.armShield && P().shields > 0 }); G.queueAt = performance.now(); $('queue').classList.remove('hidden'); $('qText').textContent = 'Finding racers…'; $('qSub').textContent = `${trackDef(G.trackId).name} · Ranked`; $('qShield').classList.toggle('hidden', !(G.armShield && P().shields > 0)); A.ui('queue'); }
@@ -320,7 +327,7 @@ function startRace(match) {
   G.online = match ? net : null; G.state = 'race'; G.paused = false; G.raceMode = match ? (match.mode === 'room' ? 'room' : 'ranked') : G.mode; G.raceMatch = match; G.seenLm = new Set(); G.lmAt = -9; $('lmCall').classList.remove('show'); G.rated = null; G.raceShield = false; G.dropped = false; $('hudShield').classList.add('hidden');
   for (const k in H) delete H[k];
   G.race = createRace({ scene, camera, groundY: gy, track: G.track, mode: G.raceMode, laps: match ? match.laps : def.laps, racers, net, settings: p.settings, solid: world && world.collide, surface: surfaceAt, fxLevel: level, autopilot: qs.get('auto') != null, traffic: match ? { seed: match.seed || 1, level: match.traffic || 'normal' } : { seed: Number(qs.get('seed')) || (Math.random() * 2 ** 31) | 0, level: p.settings.traffic || 'normal' }, hud: { event: hudEvent }, onDone: finishRace });
-  inputState.autoGas = p.settings.autoGas !== false; buildMini();
+  inputState.autoGas = p.settings.autoGas === true; buildMini();
 }
 function hudToast({ text, kind = 'info' }) { const d = document.createElement('div'); d.className = `toast ${kind}`; d.textContent = text; const box = $('toasts'); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 1900); }
 function hudEvent(type, data) {
@@ -362,7 +369,7 @@ function updateHud() {
   const c = $('mini'), g = c.getContext('2d'); g.clearRect(0, 0, 336, 336); if (G.miniBg) g.drawImage(G.miniBg, 0, 0);
   for (const k of [...R.karts].sort((a, b) => (a === me) - (b === me))) { const [u, v] = G.miniTf(k.x, k.z); g.beginPath(); g.arc(u, v, k === me ? 11 : 7.5, 0, 7); g.fillStyle = k === me ? '#ffc23d' : k.kind === 'remote' ? '#6fd6ff' : BY_ID[k.equip.kart].a; g.fill(); g.lineWidth = 3; g.strokeStyle = k === me ? '#fff' : 'rgba(10,14,20,.9)'; g.stroke(); }
 }
-function setPaused(v) { if (G.state !== 'race' || !G.race || G.race.R.phase === 'finish') return; G.paused = v && !G.online; $('pause').classList.toggle('hidden', !v); $('pauseHint').textContent = G.online && G.raceMode === 'room' ? 'Room races keep running while this is open. Quitting takes you back to the room.' : G.online ? `Ranked races keep running while this is open. ${G.raceShield ? 'Your Rank Shield is already spent; quitting will not change your rating.' : 'Quitting counts as last place.'}` : ''; $('restartBtn').classList.toggle('hidden', !!G.online); A.ui(v ? 'open' : 'close'); if (v) A.engineStop(); else if (G.race.R.phase !== 'grid') A.engineStart(); }
+function setPaused(v) { if (G.state !== 'race' || !G.race || G.race.R.phase === 'finish') return; if (v) $('pause').querySelectorAll('[data-vol]').forEach((el) => { el.value = P().settings[el.dataset.vol]; }); G.paused = v && !G.online; $('pause').classList.toggle('hidden', !v); $('pauseHint').textContent = G.online && G.raceMode === 'room' ? 'Room races keep running while this is open. Quitting takes you back to the room.' : G.online ? `Ranked races keep running while this is open. ${G.raceShield ? 'Your Rank Shield is already spent; quitting will not change your rating.' : 'Quitting counts as last place.'}` : ''; $('restartBtn').classList.toggle('hidden', !!G.online); A.ui(v ? 'open' : 'close'); if (v) A.engineStop(); else if (G.race.R.phase !== 'grid') A.engineStart(); }
 function quitRace() {
   $('pause').classList.add('hidden'); const R = G.race.R;
   if (G.raceMode === 'ranked' && R.phase !== 'finish') { finishRace(G.race.result(true)); return; }
@@ -465,7 +472,7 @@ async function boot() {
   await say('Unrolling the campus map…', 20);
   const [D, T] = await Promise.all([fetch('data/campus.json').then((r) => r.json()), fetch('kart/tracks.json').then((r) => r.json())]); G.tracks = T.tracks;
   await say('Pouring concrete, planting firs…', 55);
-  try { const W = await import('../src/world.js?v=cc8a4bfca5'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
+  try { const W = await import('../src/world.js?v=309bb891a5'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
   catch (e) { console.warn('Campus world failed to build; racing on a bare ground plane.', e); const g = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: '#7b9a60' })); g.rotation.x = -Math.PI / 2; g.position.y = -0.05; scene.add(g); }
   buildSurface(); findLandmarks();
   await say('Painting kerbs, stacking barriers…', 85);
@@ -502,6 +509,8 @@ let hoverEl = null;
 document.addEventListener('pointerover', (e) => { const b = e.target.closest && e.target.closest('button, .tier.ready, #card'); if (b !== hoverEl) { hoverEl = b; if (b && !b.disabled && e.pointerType === 'mouse') A.ui('hover'); } const pv = e.target.closest && e.target.closest('[data-prev]'); if (G.state === 'menu' && G.tab === 'locker' && $('reveal').classList.contains('hidden')) { const id = pv ? pv.dataset.prev : null; if (id !== (G.preview && G.preview._id || null)) { const it = id && BY_ID[id]; if (it && it.slot !== 'horn') { G.preview = { ...P().equip, [it.slot]: id, _id: id }; placeShowKart(G.preview); } else if (G.preview) { G.preview = null; placeShowKart(); } } } });
 document.addEventListener('click', (e) => { const b = e.target.closest('button, [data-act], [data-snd]'); if (!b || b.disabled) return; A.init(); const s = b.dataset.snd; if (s !== 'none') A.ui(s || 'click'); const act = b.dataset.act; if (b.dataset.tab) go(b.dataset.tab); else if (act && ACT[act]) ACT[act](b.dataset.id, b); });
 $('card').addEventListener('click', () => go('ranks'));
+$('gearBtn').onclick = () => go('settings');
+$('pause').addEventListener('input', (e) => { const k = e.target.dataset.vol; if (k) { P().settings[k] = +e.target.value; A.setVolume(P().settings); if (k !== 'music') A.ui('slider'); Pf.save(); } });
 $('panel').addEventListener('input', (e) => { const k = e.target.dataset.vol; if (k) { P().settings[k] = +e.target.value; A.setVolume(P().settings); A.ui('slider'); Pf.save(); } });
 $('panel').addEventListener('change', (e) => { if (e.target.id === 'nameIn') { const v = e.target.value.replace(/[^\p{L}\p{N} _.\-']/gu, '').trim().slice(0, 14); if (v) { P().name = v; Pf.save(); hello(); A.ui('confirm'); renderTop(); } } });
 $('pauseBtn').onclick = () => setPaused(true); $('resumeBtn').onclick = () => setPaused(false); $('quitBtn').onclick = quitRace; $('restartBtn').onclick = () => { $('pause').classList.add('hidden'); startRace(null); };

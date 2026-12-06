@@ -2,10 +2,10 @@
 // One code path serves solo and online: a kart is simulated by whoever has "authority" over it
 // (your own kart; bots on the host), and every gameplay event goes through emit()/handle().
 import * as THREE from '../vendor/three.module.min.js';
-import { buildKart, animateKart, BY_ID } from './cosmetics.js?v=cc8a4bfca5';
-import * as A from './audio.js?v=cc8a4bfca5';
-import { makeTraffic } from './traffic.js?v=cc8a4bfca5';
-import { ROAD_Y } from './track.js?v=cc8a4bfca5';
+import { buildKart, animateKart, BY_ID } from './cosmetics.js?v=309bb891a5';
+import * as A from './audio.js?v=309bb891a5';
+import { makeTraffic } from './traffic.js?v=309bb891a5';
+import { ROAD_Y } from './track.js?v=309bb891a5';
 
 export const VMAX = 35;
 const ACC = 17, BRAKE = 36, KR = 1.05;
@@ -216,6 +216,10 @@ export function createRace(o) {
     if (brake) k.v = k.v > 0.5 ? Math.max(0, k.v - BRAKE * dt) : Math.max(-9, k.v - 12 * dt);
     else if (!gas) k.v -= Math.sign(k.v) * Math.min(Math.abs(k.v), 7 * dt);
     const sp = Math.abs(k.v) / VMAX, rate = lerp(2.7, 1.5, clamp(sp, 0, 1));
+    // jump: about 1.4 m up, enough to clear kerb walls, rails and hedges beside the course (the world's collision lets a kart
+    // that is above a low barrier pass; chain fences and buildings stay solid). From a standstill it also gives a small shove forward.
+    k.jumpCd = Math.max(0, (k.jumpCd || 0) - dt);
+    if (c.jump && k.y <= 0.02 && k.vy === 0 && k.spinT <= 0 && k.jumpCd <= 0 && R.phase === 'race') { k.vy = 9.5; k.jumpCd = 0.9; if (c.gas && Math.abs(k.v) < 7) k.v = 7; if (k === R.me) A.sfx('hop', 0, 1); }
     // drift
     if (c.drift && !k.drift && k.spinT <= 0 && !(k.skidT > 0) && Math.abs(steer) > 0.25 && k.v > VMAX * 0.42 && !k.driftLock) { k.drift = { dir: Math.sign(steer), t: 0, lvl: 0 }; k.vy = 4.2; k.driftLock = true; if (k === R.me) A.sfx('hop'); }
     if (!c.drift) k.driftLock = false;
@@ -292,7 +296,7 @@ export function createRace(o) {
     if (k.lapsDone > (k.maxLap ?? -1)) {
       k.maxLap = k.lapsDone;
       if (k.lapsDone > 0) { const ms = Math.round((R.time - k.lapStart) * 1000); k.lapTimes.push(ms); if (!k.best || ms < k.best) { k.best = ms; if (k === R.me) k.bestNow = true; } say('lap', { kart: k, ms, lap: k.lapsDone }); if (k === R.me) stat(k, 'laps'); }
-      k.lapStart = R.time;
+      if (k.lapsDone > 0) k.lapStart = R.time; // lap 1 is timed from GO (lapStart 0), the same clock for every racer, not from crossing the line
       if (k.lapsDone >= laps && !k.finished) { emit({ k: 'fin', slot: k.slot, ms: Math.round(R.time * 1000), best: k.best }); if (k === R.me) finishMe(); }
       else if (k === R.me && k.lapsDone > 0) { if (k.lapsDone === laps - 1) { A.sfx('final'); A.musicPlay('final'); say('banner', { text: 'FINAL LAP', sub: '' }); } else { A.sfx('lap'); say('banner', { text: `LAP ${k.lapsDone + 1}`, sub: `of ${laps}` }); } if (k.bestNow) { k.bestNow = false; if (k.lapsDone > 1) A.sfx('best'); } }
     }
@@ -415,8 +419,8 @@ export function createRace(o) {
     if (me && !net) for (const k of R.karts) if (k.kind === 'bot') k.rubber = 1 + clamp((prog(me) - prog(k)) / 380, -0.04, 0.11);
     for (const k of R.karts) {
       if (auth(k)) {
-        if (k.kind === 'local' && !k.finished && k.autoT <= 0 && !o.autopilot) { ctl.steer = input.steer; ctl.gas = input.gas; ctl.brake = input.brake; ctl.drift = input.drift; ctl.item = input.item; if (input.horn && R.phase === 'race') { emit({ k: 'honk', slot: k.slot }); stat(k, 'horn'); } if (input.reset && R.phase === 'race' && k.spinT <= 0) respawn(k); }
-        else { botControl(k, dt, ctl); if (k.kind === 'local' && k.autoT > 0) ctl.item = input.item && !!k.item; }
+        if (k.kind === 'local' && !k.finished && k.autoT <= 0 && !o.autopilot) { ctl.steer = input.steer; ctl.gas = input.gas; ctl.brake = input.brake; ctl.drift = input.drift; ctl.item = input.item; ctl.jump = input.jump; if (input.horn && R.phase === 'race') { emit({ k: 'honk', slot: k.slot }); stat(k, 'horn'); } if (input.reset && R.phase === 'race' && k.spinT <= 0) respawn(k); }
+        else { ctl.jump = false; botControl(k, dt, ctl); if (k.kind === 'local' && k.autoT > 0) ctl.item = input.item && !!k.item; }
         stepKart(k, dt, ctl);
       } else stepRemote(k, dt);
     }

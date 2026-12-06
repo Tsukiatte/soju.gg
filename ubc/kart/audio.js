@@ -74,7 +74,7 @@ function fetchBuf(file) {
   return e.p;
 }
 // everything is fetched in the background, UI and engine first, the music last, four at a time, so the race set is in before the countdown ends
-function preload() { if (!manifest) return; const files = Object.keys(manifest).sort((a, b) => pri(a) - pri(b)).flatMap((k) => manifest[k].files || []).filter((x) => !bufs.has(x)); let i = 0; const next = () => { if (i < files.length) fetchBuf(files[i++]).then(next); }; for (let c = 0; c < 4; c++) next(); }
+function preload() { if (!manifest) return; const files = Object.keys(manifest).filter((k) => !LOW_MEM || !k.startsWith('music_') || k === 'music_menu').sort((a, b) => pri(a) - pri(b)).flatMap((k) => manifest[k].files || []).filter((x) => !bufs.has(x)); let i = 0; const next = () => { if (i < files.length) fetchBuf(files[i++]).then(next); }; for (let c = 0; c < 4; c++) next(); }
 // decoded variants of a key, or null if none is ready yet (asking starts the download; a failed file is retried after 30 s)
 function variants(key) { const m = manifest && manifest[key]; if (!m || !m.files) return null; const out = []; for (const x of m.files) { const e = bufs.get(x); if (!e) fetchBuf(x); else if (e.buf) out.push(e.buf); else if (e.bad && performance.now() - e.at > 30000) bufs.delete(x); } return out.length ? out : null; }
 export const hasSample = (key) => !!variants(key);
@@ -246,7 +246,7 @@ export function engineStart() {
   lp.type = 'lowpass'; lp.frequency.value = 500; g.gain.value = 0; g2.gain.value = 0.45; o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(engBus);
   const loop = (type, f, q) => { const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), gg = ctx.createGain(); s.buffer = noiseBuf; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; gg.gain.value = 0; s.connect(fl); fl.connect(gg); gg.connect(engBus); s.start(); return { s, fl, g: gg }; };
   eng = { o1, o2, lp, g, drift: loop('bandpass', 2600, 5), wind: loop('bandpass', 700, 0.6), boost: loop('lowpass', 1500, 1), L: {}, rpm: 0.1, off: 0, others: [] };
-  play('eng_start', { bus: sfxBus });
+  play('eng_start', { bus: sfxBus }); if (LOW_MEM) variants('music_race'); // start fetching the race track during the countdown
 }
 const layer = (key, bus = engBus) => eng.L[key] || (eng.L[key] = mkLoop(key, bus));
 // x (optional): { off: 0-1 how deep in the off-course slowdown, soft: 1 grass / 0 paving, slip: 0-1 sideways slide, line: metres to the start line }
@@ -327,6 +327,10 @@ const PATTERNS = {
 const MUSIC = { menu: { x: 4 }, race: { x: 1.5, bpm: 148 }, final: { x: 1.5, bpm: 172 } }, MUSIC_GAIN = 1.4, SWITCH = 1;
 const CURVE_UP = Float32Array.from({ length: 33 }, (_, i) => Math.sin(i / 32 * HP)), CURVE_DOWN = Float32Array.from({ length: 33 }, (_, i) => Math.cos(i / 32 * HP));
 let musicWant = null, musicWait = null;
+// Phones and small-memory devices keep only the music they need decoded (a minute of stereo is about 20 MB): the menu track in
+// the menus, race + final in a race. The other tracks are dropped and fetched again (from the browser cache) when wanted.
+const LOW_MEM = (() => { try { return matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4; } catch { return false; } })();
+function musicKeep(names) { if (!LOW_MEM || !manifest) return; for (const k in manifest) if (k.startsWith('music_') && !names.includes(k.slice(6))) for (const x of manifest[k].files || []) { const e = bufs.get(x); if (e && (e.buf || e.bad)) bufs.delete(x); } }
 // one pass of a track: fade-in, loop fade-out and the "kill" fade each have their own gain so their automation never overlaps
 function musicInst(buf, when, fadeIn, x) {
   const src = ctx.createBufferSource(), gIn = ctx.createGain(), gOut = ctx.createGain(), gKill = ctx.createGain(), dur = buf.duration; src.buffer = buf; gKill.gain.value = MUSIC_GAIN;
@@ -349,6 +353,7 @@ export function musicPlay(name) {
     if (old && old.sample && old.bpm && old.name !== name) { const bar = 240 / old.bpm, cur = old.insts[old.insts.length - 1]; at = cur.t0 + Math.ceil((at - cur.t0) / bar) * bar; } // wait for the bar line
     musicKill(old, at, SWITCH);
     const buf = mv[0], x = Math.min(cfg.x, buf.duration / 4), m = { name, sample: true, bpm: cfg.bpm, insts: [musicInst(buf, at, old ? SWITCH : 0.4, x)] }; m.src = m.insts[0].src; music = m; musicWait = null;
+    if (LOW_MEM) setTimeout(() => { if (music !== m) return; if (name === 'menu') musicKeep(['menu']); else { musicKeep(['race', 'final']); if (name === 'race') variants('music_final'); } }, 2500);
     m.timer = setInterval(() => { // schedule the next pass a second or so before it is due
       if (music !== m) { clearInterval(m.timer); return; } const cur = m.insts[m.insts.length - 1];
       if (now() > cur.next - 1.5) { m.insts.push(musicInst(buf, Math.max(cur.next, now() + 0.02), x, x)); if (m.insts.length > 3) m.insts.shift(); }
