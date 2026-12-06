@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { buildWorld } from './world.js?v=fe9fad0950';
+import { buildWorld } from './world.js?v=cc8a4bfca5';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

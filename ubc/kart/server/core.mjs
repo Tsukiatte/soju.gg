@@ -151,6 +151,7 @@ export function createKartHub({ store, log = console.log, queueWait = 20, pairWa
     const message = (m) => {
       if (c.gone || !m || typeof m !== 'object') return;
       switch (m.t) {
+        case 'name': if (!c.known || c.room) break; /* rename from the room lobby; not mid-race */ { const nm = clean(m.name, 14); c.name = nm; const r = record(c); r.name = nm; save(); if (c.party) tellParty(c.party); } break;
         case 'hello': if (c.known && (c.room || c.party || queue.includes(c))) break; /* identity is fixed while queued or racing */ c.id = clean(m.id, 40); c.name = clean(m.name); c.rr = Math.max(0, Math.min(9999, Number(m.rr) || 0)); c.level = Math.max(1, Math.min(999, Number(m.level) || 1)); c.equip = typeof m.equip === 'object' && m.equip ? Object.fromEntries(['kart', 'hat', 'trail', 'horn'].map((k) => [k, clean(m.equip[k], 20)])) : {};
           { const r = record(c, Number(m.rr)); r.name = c.name; r.level = c.level; c.rr = r.rr; c.known = true; save(); ws.send(profileMsg(r)); } break;
         case 'shield': { // buy one Rank Shield; the client pays in Sprockets once this says ok

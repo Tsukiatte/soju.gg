@@ -1,12 +1,12 @@
 // UBC Kart: boot, menus, HUD, results and glue between the campus world, the race and the profile.
 import * as THREE from '../vendor/three.module.min.js';
-import { makeTrack, sitOn, drawOutline, makeCorridor } from './track.js?v=fe9fad0950';
-import { createRace, ITEMS as RACE_ITEMS, makeParticles } from './race.js?v=fe9fad0950';
-import * as A from './audio.js?v=fe9fad0950';
-import * as Pf from './profile.js?v=fe9fad0950';
-import { ITEMS, BY_ID, RARITY, SLOTS, DEFAULT_EQUIP, buildKart, animateKart, swatchCss, iconFor, priceOf } from './cosmetics.js?v=fe9fad0950';
-import { Net, connect, send, on, setHello, SERVER_URL } from './net.js?v=fe9fad0950';
-import { initInput, read as readInput, state as inputState } from './input.js?v=fe9fad0950';
+import { makeTrack, sitOn, drawOutline, makeCorridor } from './track.js?v=cc8a4bfca5';
+import { createRace, ITEMS as RACE_ITEMS, makeParticles } from './race.js?v=cc8a4bfca5';
+import * as A from './audio.js?v=cc8a4bfca5';
+import * as Pf from './profile.js?v=cc8a4bfca5';
+import { ITEMS, BY_ID, RARITY, SLOTS, DEFAULT_EQUIP, buildKart, animateKart, swatchCss, iconFor, priceOf } from './cosmetics.js?v=cc8a4bfca5';
+import { Net, connect, send, on, setHello, SERVER_URL } from './net.js?v=cc8a4bfca5';
+import { initInput, read as readInput, state as inputState } from './input.js?v=cc8a4bfca5';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -235,6 +235,10 @@ const ACT = {
   roomLeave() { send({ t: 'room', op: 'leave' }); G.room = null; closeRoom(); }, roomClose() { closeRoom(); },
   roomStart() { send({ t: 'room', op: 'start' }); }, roomTrack(id) { const r = G.room; if (!r || !r.host || r.racing || id === r.track) return; G.carDir = carStep(r.track, id); r.track = id; send({ t: 'room', op: 'track', track: id }); renderRoom(); },
   roomCopy() { const c = G.room && G.room.code; if (c && navigator.clipboard) navigator.clipboard.writeText(c).then(() => toast('Code copied'), () => {}); },
+  roomName() { G.renaming = true; renderRoom(); const i = $('roomNameIn'); if (i) { i.focus(); i.select(); } },
+  roomNameCancel() { G.renaming = false; renderRoom(); },
+  roomNameSave() { const i = $('roomNameIn'); const v = (i ? i.value : '').replace(/[^\p{L}\p{N} _.\-']/gu, '').trim().slice(0, 14); G.renaming = false;
+    if (v && v !== P().name) { P().name = v; Pf.save(); send({ t: 'name', name: v }); renderTop(); toast('Name changed'); } renderRoom(); },
   roomInvite() { const c = G.room && G.room.code; if (!c) return; const url = inviteUrl(c), text = `Race me in UBC Kart! Room ${c}`;
     if (navigator.share) navigator.share({ title: 'UBC Kart', text, url }).catch(() => {});
     else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Invite link copied'), () => toast(url)); else toast(url); },
@@ -279,11 +283,13 @@ const inviteUrl = (code) => new URL(`kart.html?play=join&code=${code}`, location
 function renderRoom() {
   const r = G.room; if (!r || G.state !== 'menu') return;
   const me = r.members.find((m) => m.you) || {}, host = r.host;
+  const typing = G.renaming && $('roomNameIn') ? { v: $('roomNameIn').value, f: document.activeElement === $('roomNameIn') } : null; // keep a half-typed name across lobby updates
   $('roomBox').innerHTML = `<p class="rlab">ROOM CODE</p><button class="rcode it" data-act="roomCopy" data-snd="click" title="Copy the code">${esc(r.code)}</button><button class="btn sm" data-act="roomInvite" data-snd="click" style="margin:0 auto 8px;display:flex">${navigator.share ? 'Share invite link' : 'Copy invite link'}</button><p style="color:var(--dim);margin:0 0 12px">Send the link, or friends pick Multiplayer, then Join with code.</p>
-    <div class="rlist">${r.members.map((m) => `<div class="${m.you ? 'me' : ''}"><span>${esc(m.name)}${m.you ? ' (you)' : ''}</span><i>${m.host ? 'HOST' : m.racing ? 'racing' : 'LV ' + m.level}</i></div>`).join('')}<div class="bots"><span>Bots fill the other ${r.max - r.members.length} seat${r.max - r.members.length === 1 ? '' : 's'}</span><i></i></div></div>
+    <div class="rlist">${r.members.map((m) => m.you && G.renaming ? `<div class="me rname"><input id="roomNameIn" maxlength="14" value="${esc(m.name)}" autocomplete="off" spellcheck="false"><button class="btn sm pri" data-act="roomNameSave" data-snd="confirm">Save</button><button class="btn sm" data-act="roomNameCancel" data-snd="back">Cancel</button></div>` : `<div class="${m.you ? 'me' : ''}"><span>${esc(m.name)}${m.you ? ' (you)' : ''}</span><i>${m.you && !m.racing ? '<button class="btn sm" data-act="roomName" data-snd="click">Change name</button> ' : ''}${m.host ? 'HOST' : m.racing ? 'racing' : 'LV ' + m.level}</i></div>`).join('')}<div class="bots"><span>Bots fill the other ${r.max - r.members.length} seat${r.max - r.members.length === 1 ? '' : 's'}</span><i></i></div></div>
     <p class="rlab">CIRCUIT${host ? '' : ' · the host chooses'}</p>${carousel(r.track, host && !r.racing, 'roomTrack')}
     <div class="rbtns">${r.racing ? '<button class="btn pri" disabled>Race in progress…</button>' : host ? '<button class="btn pri" data-act="roomStart" data-snd="confirm">Start race</button>' : '<button class="btn pri" disabled>Waiting for the host…</button>'}<button class="btn" data-act="roomLeave" data-snd="back">Leave room</button></div>`;
   $('room').classList.remove('hidden'); paintMaps($('roomBox'));
+  const ni = $('roomNameIn'); if (ni) { if (typing) { ni.value = typing.v; if (typing.f) ni.focus(); } ni.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') ACT.roomNameSave(); if (e.key === 'Escape') ACT.roomNameCancel(); }; }
 }
 on('room', (m) => { if (!m.code) { G.room = null; return; } const first = !G.room || G.room.code !== m.code; if (!first && G.room.track !== m.track) G.carDir = carStep(G.room.track, m.track); G.room = m; G.joining = null; if (first) A.ui('match'); if (G.state === 'menu' && trackDef(m.track).id === m.track && G.trackId !== m.track) setTrack(m.track); renderRoom(); });
 on('roomerr', (m) => { G.joining = null; roomError(m.why, m.code); });
@@ -459,7 +465,7 @@ async function boot() {
   await say('Unrolling the campus map…', 20);
   const [D, T] = await Promise.all([fetch('data/campus.json').then((r) => r.json()), fetch('kart/tracks.json').then((r) => r.json())]); G.tracks = T.tracks;
   await say('Pouring concrete, planting firs…', 55);
-  try { const W = await import('../src/world.js?v=fe9fad0950'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
+  try { const W = await import('../src/world.js?v=cc8a4bfca5'); const course = makeCorridor(G.tracks); let cut = 0; world = W.buildWorld(D, scene, { terrain: true, skipBarrier: (ax, az, bx, bz) => course.segment(ax, az, bx, bz) && ++cut > 0 }); G.barrierCuts = cut; } // fences, walls, railings and hedges that reach into any circuit are left out
   catch (e) { console.warn('Campus world failed to build; racing on a bare ground plane.', e); const g = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshLambertMaterial({ color: '#7b9a60' })); g.rotation.x = -Math.PI / 2; g.position.y = -0.05; scene.add(g); }
   buildSurface(); findLandmarks();
   await say('Painting kerbs, stacking barriers…', 85);
