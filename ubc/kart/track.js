@@ -75,6 +75,8 @@ export function makeTrack(def, scene, gy = () => 0) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); m.renderOrder = 1; m.frustumCulled = false; group.add(m); return m;
   }
+  // open zones (tracks.json "open": [[x, z, r]]): a plaza the course sweeps through; kept clear of arrow boards, street furniture and road obstacles
+  const inOpen = (x, z) => { for (const o of def.open || []) if ((x - o[0]) ** 2 + (z - o[1]) ** 2 < o[2] * o[2]) return true; return false; };
   // borders: a slim low kerb with a painted line at its foot along each edge, lightly tinted with the circuit colour.
   // Nothing else is drawn on the ground: roads, malls and paths keep the surface and markings the campus gives them.
   // is pulled in so the strip does not fold over itself.
@@ -92,7 +94,7 @@ export function makeTrack(def, scene, gy = () => 0) {
   }
   // arrow boards on the outside of every real corner, facing the racers coming into it (one instanced mesh)
   { const spots = []; let lastI = -99;
-    for (let i = 0; i < n; i++) { const a = Math.abs(kap[i]); if (a < 0.03 || a < Math.abs(kap[(i - 1 + n) % n]) || a < Math.abs(kap[(i + 1) % n]) || i - lastI < 8) continue; lastI = i; const left = kap[i] > 0, side = left ? 1 : -1; // a left turn has its outside on the right (lat +)
+    for (let i = 0; i < n; i++) { const a = Math.abs(kap[i]); if (inOpen(px[i], pz[i])) continue; if (a < 0.03 || a < Math.abs(kap[(i - 1 + n) % n]) || a < Math.abs(kap[(i + 1) % n]) || i - lastI < 8) continue; lastI = i; const left = kap[i] > 0, side = left ? 1 : -1; // a left turn has its outside on the right (lat +)
       for (const d of [-3, 0, 3]) { const k = ((i + d) % n + n) % n, o = (w[k] + EDGE + 0.5) * side, b = ((k - 6) % n + n) % n; spots.push([px[k] + nxOf(k) * o, pz[k] + nzOf(k) * o, Math.atan2(tx[b], tz[b]), left ? -1 : 1]); } }
     if (spots.length) { const g = new THREE.PlaneGeometry(1.9, 0.95), im = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: T.arrow, side: THREE.DoubleSide }), spots.length), d = new THREE.Object3D(); im.userData.kart = true;
       spots.forEach(([x, z, h, dir], j) => { d.position.set(x, gy(x, z) + 1.2, z); d.rotation.set(0, h + Math.PI, 0); d.scale.set(dir > 0 ? 1 : -1, 1, 1); d.updateMatrix(); im.setMatrixAt(j, d.matrix); }); im.frustumCulled = false; group.add(im); } }
@@ -130,7 +132,7 @@ export function makeTrack(def, scene, gy = () => 0) {
     if (!o.isInstancedMesh || o.userData.kart) return; let touched = false;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox, slim = Math.max(Math.abs(bb.min.x), bb.max.x, Math.abs(bb.min.z), bb.max.z) < 1.8; // posts, signs and street lights: they may stay beside the border
     if (o.geometry.boundingBox.max.y < 0.45) return; // flat things (painted markings, crossings) stay exactly as the campus has them
-    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); V.setFromMatrixPosition(M); const k = nearestIndex(V.x, V.z); if (k < 0) continue; locate(V.x, V.z, k, 6, loc); if (Math.abs(loc.lat) < (slim ? loc.w - 0.2 : loc.w + 0.3)) { if (o.geometry.boundingBox.max.y > 5 && Math.abs(loc.lat) < loc.w - 1.05) cleared.push([Math.round(V.x * 10) / 10, Math.round(V.z * 10) / 10, Math.round(loc.lat * 10) / 10]); hidden.push([o, i, M.clone()]); o.setMatrixAt(i, zero); touched = true; } }
+    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); V.setFromMatrixPosition(M); const k = nearestIndex(V.x, V.z); if (k < 0) continue; locate(V.x, V.z, k, 6, loc); if (Math.abs(loc.lat) < (slim && !inOpen(V.x, V.z) ? loc.w - 0.2 : loc.w + 0.3)) { if (o.geometry.boundingBox.max.y > 5 && Math.abs(loc.lat) < loc.w - 1.05) cleared.push([Math.round(V.x * 10) / 10, Math.round(V.z * 10) / 10, Math.round(loc.lat * 10) / 10]); hidden.push([o, i, M.clone()]); o.setMatrixAt(i, zero); touched = true; } }
     if (touched) o.instanceMatrix.needsUpdate = true;
   });
 
@@ -144,7 +146,7 @@ export function makeTrack(def, scene, gy = () => 0) {
   }
   // 2D outline for minimaps and track cards
   let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; for (let i = 0; i < n; i++) { bx0 = Math.min(bx0, px[i]); bx1 = Math.max(bx1, px[i]); bz0 = Math.min(bz0, pz[i]); bz1 = Math.max(bz1, pz[i]); }
-  return { def, n, L, ds, px, pz, w, kap, gy, cleared, locate, nearestIndex, at, wrap, crates, pads, rowS, update, dispose, group, box: [bx0, bz0, bx1, bz1] };
+  return { def, n, L, ds, px, pz, w, kap, gy, cleared, inOpen, locate, nearestIndex, at, wrap, crates, pads, rowS, update, dispose, group, box: [bx0, bz0, bx1, bz1] };
 }
 
 // outline drawing that needs no scene (track cards use this before a track is built)

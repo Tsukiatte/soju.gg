@@ -49,7 +49,7 @@ export function makeTraffic({ scene, track, seed = 1, level = 'normal', groundY 
   const keep = []; // [s, radius] zones nothing static may sit in: the grid, crate rows, boost pads
   keep.push([L - 20, 45], [40, 55]); for (const s of track.rowS) keep.push([s, 16]); for (const p of track.pads) keep.push([p.s, 16]);
   const clear = (s, r) => keep.every(([a, b]) => Math.abs(wrapD(s - a)) > b + r);
-  let id = 0; const add = (o) => { o.id = id++; o.s = o.s0 = track.wrap(o.s0); o.vs = o.vs || 0; o.vl = 0; list.push(o); return o; };
+  let id = 0; const at0 = {}, add = (o) => { o.id = id++; o.s = o.s0 = track.wrap(o.s0); o.vs = o.vs || 0; o.vl = 0; if (!o.vs && track.inOpen) { track.at(o.s0, o.lat || 0, at0); if (track.inOpen(at0.x, at0.z)) return o; } list.push(o); return o; }; // nothing is parked or laid in an open zone
 
   // Fairness rule: the middle of the road (|lat| < 1.9 m) never holds anything solid. Moving traffic keeps to its lane
   // either side of it (laneOf), and parked vehicles, cones and barriers stay outside the traffic lanes, against the
