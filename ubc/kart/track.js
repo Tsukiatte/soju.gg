@@ -79,7 +79,7 @@ export function makeTrack(def, scene, gy = () => 0) {
   // Nothing else is drawn on the ground: roads, malls and paths keep the surface and markings the campus gives them.
   // is pulled in so the strip does not fold over itself.
   // border offsets: on the inside of a bend tighter than the road is wide the border is pulled in so it cannot fold over itself, then eased along the road so it runs as one clean curve
-  const EDGE = 0.7, edgeOff = [1, -1].map((sd) => { let o = new Float32Array(n); for (let k = 0; k < n; k++) { let c = 0; for (let j = -3; j <= 3; j++) { const q = kap[(k + j + n) % n]; if (Math.sign(q) === -sd) c = Math.max(c, Math.abs(q)); } o[k] = c > 0 ? Math.min(w[k] + EDGE, Math.max(1.6, 1 / c - 0.8)) : w[k] + EDGE; }
+  const EDGE = 0.1, edgeOff = [1, -1].map((sd) => { let o = new Float32Array(n); for (let k = 0; k < n; k++) { let c = 0; for (let j = -3; j <= 3; j++) { const q = kap[(k + j + n) % n]; if (Math.sign(q) === -sd) c = Math.max(c, Math.abs(q)); } o[k] = c > 0 ? Math.min(w[k] + EDGE, Math.max(1.6, 1 / c - 0.8)) : w[k] + EDGE; }
     for (let it = 0; it < 8; it++) { const p = o.slice(); for (let k = 0; k < n; k++) o[k] = Math.min(p[k], (p[(k - 1 + n) % n] + p[k] * 2 + p[(k + 1) % n]) / 4); } return o; });
   const edgeAt = (k, sd) => sd * edgeOff[sd > 0 ? 0 : 1][k];
   const kerbMat = new THREE.MeshBasicMaterial({ map: T.kerb, side: THREE.DoubleSide, color: new THREE.Color(def.theme).lerp(new THREE.Color('#ffffff'), 0.35), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
