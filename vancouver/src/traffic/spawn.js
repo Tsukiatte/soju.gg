@@ -12,7 +12,7 @@
 // (just after boot / teleport / clear) lifts the visibility rule so the street is not empty.
 
 import { cruiseSpeed } from './driver.js';
-import { swimAllows } from './swim.js';
+import { swimAllows, swimPattern, SWIM_BLOCK, levelSpeedFactor } from './swim.js';
 
 const F_ONEWAY = 1;
 const F_NOTRAFFIC = 1 << 6;
@@ -260,18 +260,54 @@ export class Spawner {
     const lat = roads.laneOffset(e, dir, lane);
     const info = sim.getInfo(e);
     const v0f = heavy ? 0.86 + rand() * 0.12 : Math.min(1.32, Math.max(0.9, 1.07 + gauss(rand) * 0.2));
-    let v = Math.min(cruiseSpeed(e) * v0f, info.vCurve, (spec.topSpeedKmh || 180) / 3.6);
+    let v = Math.min(cruiseSpeed(e) * v0f * levelSpeedFactor(ctx.level, lanes >= 2), info.vCurve, (spec.topSpeedKmh || 180) / 3.6);
     if (e.len - d < 90 && e.flags & ((1 << 13) | (1 << 14) | (1 << 7) | (1 << 8))) v *= Math.max(0.35, (e.len - d) / 90);
     // room on the lane (cars here) and in space (cars on crossing edges)
     const half = (spec.dims?.length ?? 4.6) / 2;
     const list = info.lists[dir > 0 ? 0 : 1];
+    const laneSpawn = lane;
     const room = 10 + half + v * 1.3;
     for (let i = 0; i < list.length; i++) {
       const o = list[i];
       if (Math.abs(o.lat - lat) < 2.4 && Math.abs(o.d - d) < room + o.half.z) return false;
     }
-    // swimmable: never close the last opening on this carriageway (see swim.js for the invariant)
-    if (ctx.level === 'swimmable' && !swimAllows(list, { lane, d, half: { z: half } }, lanes, half * 2, 8)) return false;
+    // swimmable: never close the last opening on this carriageway (see swim.js for the invariant), with the real
+    // closing speed of the player (at least 8 m/s), and a seeded pattern per 120 m block (same both ways)
+    let v0f2 = v0f;
+    if (ctx.level === 'swimmable') {
+      const pv = Math.hypot(ctx.vx, ctx.vz);
+      if (!swimAllows(list, { lane, d, half: { z: half } }, lanes, half * 2, Math.max(8, pv - v * 0.8) + 4)) return false;
+      const dA = dir > 0 ? d : e.len - d;
+      const pat = swimPattern(e.id, dA);
+      const off = dA - pat.k * SWIM_BLOCK; // 0..120 inside the block
+      if (pat.kind === 'zigzag' && lanes >= 2) {
+        // one car every 30 m, alternating lanes: a slalom
+        const slot = Math.floor(off / 30);
+        lane = (slot + pat.k) % 2 === 0 ? 0 : lanes - 1;
+        if (heavy) return false;
+      } else if (pat.kind === 'platoon') {
+        if (off > 55) return false; // a group in the first 55 m, a clear run of 65 m after it
+      } else if (pat.kind === 'convoy' && lanes >= 2) {
+        // slow convoy in the right lane, the other lanes faster
+        if (lane === lanes - 1) v0f2 = 0.75;
+        else v0f2 = Math.max(v0f, 1.05);
+      } else if (pat.kind === 'lone') {
+        for (let i = 0; i < list.length; i++) if (Math.floor((dir > 0 ? list[i].d : e.len - list[i].d) / SWIM_BLOCK) === pat.k) return false;
+      }
+      // wide vehicles never get a neighbour alongside (and never arrive next to one)
+      for (let i = 0; i < list.length; i++) {
+        const o = list[i];
+        if ((heavy || o.heavy) && o.lane !== lane && Math.abs(o.d - d) < half + o.half.z + 25) return false;
+      }
+      if (lane !== laneSpawn) {
+        const lat2 = roads.laneOffset(e, dir, lane);
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i];
+          if (Math.abs(o.lat - lat2) < 2.4 && Math.abs(o.d - d) < room + o.half.z) return false;
+        }
+        if (!swimAllows(list, { lane, d, half: { z: half } }, lanes, half * 2, Math.max(8, pv - v * 0.8) + 4)) return false;
+      }
+    }
     const cars = sim.vehicles;
     const near = (half + 9) * (half + 9);
     for (let i = 0; i < cars.length; i++) {
@@ -279,7 +315,7 @@ export class Spawner {
       if (ox * ox + oz * oz < near) return false;
     }
     const c = sim.add({
-      spec, type, color: Math.floor(rand() * meta.colors), edge: e, dir, lane, d, speed: v, heavy, v0f,
+      spec, type, color: Math.floor(rand() * meta.colors), edge: e, dir, lane, d, speed: v, heavy, v0f: v0f2,
       T: heavy ? 1.6 + rand() * 0.6 : 0.9 + rand() * 0.8,
       aMax: heavy ? 0.7 + rand() * 0.4 : 1.4 + rand() * 1.0,
       bComf: 2.0 + rand() * 0.8,

@@ -76,6 +76,8 @@ class Traffic {
     this._netAuth = null; // "closest player" rule while in a room
     this._netT = 0;
     this.netSent = 0;
+    // swimmable controller: a car breaking the guarantee is removed only where the player cannot see it
+    this.sim.isVisible = (x, y, z, r) => this._visible(x, y, z, r) && !(this._occluded && this._occluded(x, y, z));
     this._ctx = {
       x: 0, z: 0, vx: 0, vz: 0, density: 0.5, warm: true,
       visible: (x, y, z, r) => this._visible(x, y, z, r),
@@ -530,6 +532,10 @@ class Traffic {
     if (this._warmT > 0 && this.spawner.n > 0) this._warmT -= dt;
 
     // simulation
+    sim.level = ctx.level;
+    sim.focusX = focus.x;
+    sim.focusZ = focus.z;
+    sim.focusV = Math.hypot(ctx.vx, ctx.vz);
     let rem = dt;
     while (rem > 1e-5) {
       const h = rem > MAX_SUBSTEP ? MAX_SUBSTEP : rem;
@@ -570,6 +576,19 @@ class Traffic {
     s.target = this.spawner.target;
     s.laneKm = Math.round(this.spawner.laneKm * 10) / 10;
     s.density = Math.round(this.density * 100) / 100;
+    s.level = this.level;
+    const dg = this.sim.diag;
+    if (dg) {
+      s.squeezeMin = Number.isFinite(dg.squeezeMin) ? Math.round(dg.squeezeMin * 100) / 100 : null;
+      s.swimViol = dg.swimViol;
+      s.swimMeasured = dg.swimMeasured || 0;
+      s.swimHolds = dg.holds;
+      s.lcVeto = dg.lcVeto;
+      s.swimViolOther = dg.swimViolOther || 0; // outside the covered area (junction approaches, turns, dodges)
+      s.squeezeMinOther = Number.isFinite(dg.squeezeMinOther) ? Math.round(dg.squeezeMinOther * 100) / 100 : null;
+      s.swimCulls = dg.swimCulls || 0;
+      s.swimLate = dg.swimLate || 0;
+    }
     s.ms = Math.round(this._ms * 1000) / 1000;
     s.msAvg = Math.round((this._msAvg || this._ms) * 1000) / 1000;
     s.msMax = Math.round(this._msMax * 1000) / 1000;

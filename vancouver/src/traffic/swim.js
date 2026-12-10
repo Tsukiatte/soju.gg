@@ -62,6 +62,39 @@ export function swimViolations(cars, lanes, carLen = 4.6, dv = 0) {
   return bad;
 }
 
+// ---- squeeze room (all levels): lateral clearance between two cars alongside in neighbouring lanes.
+// Widest player car: 1.933 m real (src/garage/standins.js) x 0.84 draw scale = 1.62 m, rounded up to 1.65 m.
+// Corridor between the two traffic bodies = player width + 0.5 m on each side.
+export const SQUEEZE_PLAYER_W = 1.65;
+export const SQUEEZE_MARGIN = 0.5;
+export const SQUEEZE_GAP = SQUEEZE_PLAYER_W + 2 * SQUEEZE_MARGIN; // 2.65 m body to body
+export const SQUEEZE_EDGE = 0.1; // a nudged car keeps its body this far inside its own lane
+
+/** Desired-speed factor per traffic level (applied to the road's cruise speed). Big road = 2+ lanes one way. */
+export function levelSpeedFactor(level, bigRoad) {
+  if (level === 'swimmable') return bigRoad ? 0.68 : 0.85;
+  if (level === 'heavy') return bigRoad ? 0.78 : 0.9;
+  return 1;
+}
+
+/** Cheap seeded hash 0..1 of (edge id, block index): the same stretch gets the same pattern both ways. */
+export function swimHash(id, k) {
+  let h = 2166136261 ^ (k * 374761393);
+  const s = String(id);
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  h ^= h >>> 13;
+  return (h >>> 0) / 4294967296;
+}
+
+/** Swimmable pattern of the 120 m block of an edge containing distance d (measured from the A end). */
+export const SWIM_BLOCK = 120;
+export function swimPattern(id, dA) {
+  const k = Math.floor(dA / SWIM_BLOCK);
+  const r = swimHash(id, k);
+  return { k, kind: r < 0.3 ? 'zigzag' : r < 0.55 ? 'platoon' : r < 0.8 ? 'convoy' : 'lone', r };
+}
+
 /** True when adding `cand` keeps the carriageway swimmable. */
 export function swimAllows(cars, cand, lanes, carLen = 4.6, dv = 0) {
   return swimViolations(cars.concat([cand]), lanes, carLen, dv) === 0;
