@@ -81,6 +81,10 @@ const PREVENT = new Set([
 export class Input {
   constructor(target = window) {
     this.keys = new Set();
+    // Codes that went down since the last update(): a key tapped and released inside one frame
+    // (keydown + keyup between two update() calls) still reads as down for exactly one frame.
+    this._tapped = new Set();
+    this._live = new Set(); // keys held now, or tapped since the last update (rebuilt per update)
     this._now = {};
     this._prev = {};
     this._blocks = new Set();
@@ -93,12 +97,16 @@ export class Input {
       if (isTyping(e)) return;
       if (PREVENT.has(e.code)) e.preventDefault();
       this.keys.add(e.code);
+      if (!e.repeat) this._tapped.add(e.code);
       this.usingPad = false;
     };
     this._onKeyUp = (e) => {
       this.keys.delete(e.code);
     };
-    this._onBlur = () => this.keys.clear();
+    this._onBlur = () => {
+      this.keys.clear();
+      this._tapped.clear();
+    };
     target.addEventListener('keydown', this._onKeyDown);
     target.addEventListener('keyup', this._onKeyUp);
     window.addEventListener('blur', this._onBlur);
@@ -118,7 +126,7 @@ export class Input {
   _key(action) {
     const codes = KEYS[action];
     if (!codes) return false;
-    for (let i = 0; i < codes.length; i++) if (this.keys.has(codes[i])) return true;
+    for (let i = 0; i < codes.length; i++) if (this._live.has(codes[i])) return true;
     return false;
   }
   _padButton(action) {
@@ -150,6 +158,13 @@ export class Input {
     const prev = this._prev;
     const now = this._now;
     for (const k in now) prev[k] = now[k];
+
+    // latch taps: held keys plus anything pressed since the last update
+    const live = this._live;
+    live.clear();
+    for (const c of this.keys) live.add(c);
+    for (const c of this._tapped) live.add(c);
+    this._tapped.clear();
 
     const p = this.pad;
     const dz = this.deadzone;

@@ -532,7 +532,7 @@ export function create(game, race) {
     }
     return false;
   }
-  const needsBlockTest = (p) => p.far || DEF[p.t].prio >= 2 || p.prio >= 2 || p.t === T.CHEVRON || p.t === T.ARROW || p.t === T.DIST;
+  const needsBlockTest = (p) => p.far || DEF[p.t].prio >= 2 || DEF[p.t].blockTest || p.prio >= 2 || p.t === T.CHEVRON || p.t === T.ARROW || p.t === T.DIST;
 
   // -------------------------------------------------------------------------- chunk meshes
   function chunkReady(c, st, dt) {
@@ -575,6 +575,7 @@ export function create(game, race) {
         }
       }
       p.y = y; p.gx = gx; p.gz = gz;
+      p.drawn = 1; // meshed (tools/test_race2.mjs measures hold points against drawn pieces)
       if (SOLID_SET.has(p.t)) addSetWalls(p, ci);
       const tpl = kit.get(p.t, p.v, p.w, p.cx || 0);
       list.push(p, tpl);

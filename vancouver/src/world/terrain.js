@@ -22,10 +22,10 @@
 //
 // Debug: ?terrainData=<relative dir>/ loads height.bin etc. from another folder (tools/make_test_terrain.mjs).
 import * as THREE from 'three';
-import { HALF, WORLD, HCELL, HN, HEIGHT_SCALE, HEIGHT_OFFSET } from '../core/config.js';
+import { HALF, WORLD, HCELL, HN, HEIGHT_SCALE, HEIGHT_OFFSET, LC } from '../core/config.js';
 import { fetchBin, fetchJSONOptional, fetchImageBitmap, dataUrl, netQueue } from '../core/loader.js';
 import { decodeHeightsAsync } from '../core/heightcodec.js';
-import { sharedUniforms, GLSL } from '../render/shaderlib.js';
+import { sharedUniforms, tubeCutUniforms, GLSL } from '../render/shaderlib.js';
 import {
   MAX_LEVEL, CANOPY_MAX_M, buildIndexVariants, buildTerrainChunk, pyramidSteps, synthLandclass,
 } from './mesh/terrainMesh.js';
@@ -34,6 +34,17 @@ import { WATER_GLSL, getRippleTexture } from './water.js';
 
 const HS = HN + 1;
 const INV_CELL = 1 / HCELL;
+
+// --- data patches ------------------------------------------------------------------------------
+// Slivers of land the 16 m grid cannot show. The land component around the world point [x, z] becomes sea (its
+// cells LC.SEA, their height samples down to the sea bed next to them) unless it has more than maxCells cells:
+// then the data has changed and the entry must be looked at again. The right fix is in the terrain data.
+//   Tsawwassen ferry terminal breakwater: 24 ROCK cells, one cell wide and 0.4 m above the sea, in a diagonal
+//   line of 290 m: the mesh can only draw that as a stair-stepped slab lying in the sea south-west of the berths.
+const SEA_SLIVERS = [[-18650, 23000, 60]];
+const SLIVER_BED_MAX = -0.3; // m: the sea bed around a sliver must be at least this deep
+const NEIGHBOUR_DI = [1, -1, 0, 0];
+const NEIGHBOUR_DJ = [0, 0, 1, -1];
 
 // --- level of detail ---------------------------------------------------------------------------
 const FINE_RADIUS = 1700; // m: everything this close to the focus is drawn at the finest level
@@ -104,6 +115,8 @@ uniform sampler2D uMap;
 uniform sampler2D uDetA;
 uniform sampler2D uDetB;
 uniform float uUseMap;
+uniform vec4 uTubeCut;
+uniform vec2 uTubeCutW;
 varying vec3 vLight;
 varying vec3 vWorldPos;
 varying vec2 vUv;
@@ -113,6 +126,14 @@ varying vec4 vW0;
 varying vec4 vW1;
 varying vec3 vMisc;
 void main() {
+  // camera inside a closed road tube: no ground inside it (see tubeCutUniforms in render/shaderlib.js)
+  if (uTubeCutW.x > 0.0 && vWorldPos.y < uTubeCutW.y) {
+    vec2 td = uTubeCut.zw - uTubeCut.xy;
+    float tl = max(length(td), 1.0);
+    vec2 tr = vWorldPos.xz - uTubeCut.xy;
+    float ta = dot(tr, td) / tl;
+    if (ta > 0.0 && ta < tl && abs(tr.x * td.y - tr.y * td.x) / tl < uTubeCutW.x) discard;
+  }
   // albedo: basemap tile, or land-class colour where there is none / where alpine rock and snow take over
   vec3 base = mix(vCol.rgb, texture2D(uMap, vUv).rgb, uUseMap * (1.0 - vCol.a));
   // distant forest canopy hull (with the night grade of the tree shaders: trees.js NIGHT_FOLIAGE)
@@ -298,6 +319,39 @@ class TerrainSystem {
   // ------------------------------------------------------------------------------------------
   // loading
 
+  /** Applies SEA_SLIVERS to the height and land class grids (before anything is built from them). */
+  _sinkSlivers() {
+    const H = this.heights, lc = this.landclass;
+    for (const [x, z, maxCells] of SEA_SLIVERS) {
+      const i0 = Math.floor((x + HALF) * INV_CELL), j0 = Math.floor((z + HALF) * INV_CELL);
+      if (!(i0 >= 0 && j0 >= 0 && i0 < HN && j0 < HN) || lc[j0 * HN + i0] === LC.SEA) continue;
+      const cells = [j0 * HN + i0];
+      const seen = new Set(cells);
+      let bed = 65535; // lowest height sample of the sea cells around the component
+      for (let n = 0; n < cells.length && cells.length <= maxCells; n++) {
+        const i = cells[n] % HN, j = (cells[n] - i) / HN;
+        for (let d = 0; d < 4; d++) {
+          const a = i + NEIGHBOUR_DI[d], b = j + NEIGHBOUR_DJ[d];
+          if (a < 0 || b < 0 || a >= HN || b >= HN) continue;
+          const k = b * HN + a;
+          if (lc[k] === LC.SEA) {
+            const s = b * HS + a;
+            bed = Math.min(bed, H[s], H[s + 1], H[s + HS], H[s + HS + 1]);
+          } else if (!seen.has(k)) {
+            seen.add(k);
+            cells.push(k);
+          }
+        }
+      }
+      if (cells.length > maxCells || !(bed * HEIGHT_SCALE + HEIGHT_OFFSET < SLIVER_BED_MAX)) continue;
+      for (const k of cells) {
+        const i = k % HN, s = ((k - i) / HN) * HS + i;
+        lc[k] = LC.SEA;
+        H[s] = H[s + 1] = H[s + HS] = H[s + HS + 1] = bed;
+      }
+    }
+  }
+
   async init(game) {
     game.world.terrain = this;
     const dir = game.params.get('terrainData');
@@ -337,6 +391,7 @@ class TerrainSystem {
       }
     }
     if (canopyBuf && canopyBuf.byteLength >= HN * HN) this.canopy = new Uint8Array(canopyBuf, 0, HN * HN);
+    this._sinkSlivers();
     this.ready = true; // physics can query from here on
 
     // LOD pyramid (min / max / error per node), spread over several tasks
@@ -413,6 +468,7 @@ class TerrainSystem {
     this._detail = [dataTexture(det.a, det.size), dataTexture(det.b, det.size)];
     this._common = {
       ...sharedUniforms,
+      ...tubeCutUniforms,
       uDetA: { value: this._detail[0] },
       uDetB: { value: this._detail[1] },
       uRipple: { value: getRippleTexture() },

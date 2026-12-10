@@ -618,9 +618,32 @@ function placeCurves(st) {
 function wantsUtilityPoles(st) {
   const e = st.e;
   if (st.lc !== LC.RES && !(st.lc === LC.IND && e.cls >= 4)) return false;
-  if (e.cls === 6) return e.len > 40 && h32(strHash(e.name || '') ^ (e.a * 7), 60) % 10 < 7; // back lanes: the Vancouver classic
+  if (e.cls === 6) return isBackLane(e, st.ctx) && h32(strHash(e.name || '') ^ (e.a * 7), 60) % 10 < 7; // back lanes: the Vancouver classic
   if (e.cls < 4 || e.cls > 5) return false;
   return h32(strHash(e.name || String(e.id)), 61) % 10 < 4;
+}
+/**
+ * A service road that is a real back lane: straight, longer than LANE_MIN_LEN, and running from street to
+ * street (both end nodes touch a cls 3-5 road). Mall parking aisles and ring roads are service roads in
+ * residential cells too; they hang off other service roads or bend, and got rows of poles and wires
+ * (Lansdowne Centre, Richmond). Without junction data (edgesAt) only the geometry is tested.
+ */
+const LANE_MIN_LEN = 60;
+const LANE_STRAIGHT = 0.97; // chord / length
+function isBackLane(e, ctx) {
+  if (e.len <= LANE_MIN_LEN) return false;
+  const p = e.pts, n = p.length / 3;
+  const chord = Math.hypot(p[(n - 1) * 3] - p[0], p[(n - 1) * 3 + 2] - p[2]);
+  if (chord / e.len < LANE_STRAIGHT) return false;
+  const streetAt = (node) => {
+    const list = ctx && ctx.edgesAt ? ctx.edgesAt(node) : null;
+    if (!list) return null;
+    if (list.length === 2) return true; // the lane only continues (split at a tile border): not a junction
+    for (let i = 0; i < list.length; i++) if (list[i] !== e && list[i].cls >= 3 && list[i].cls <= 5) return true;
+    return false;
+  };
+  const a = streetAt(e.a), b = streetAt(e.b);
+  return (a === null || a) && (b === null || b);
 }
 function poleSide(e) {
   return h32(strHash(e.name || String(e.id)), 62) & 1 ? 1 : -1;

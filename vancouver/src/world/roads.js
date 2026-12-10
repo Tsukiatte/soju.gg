@@ -12,6 +12,10 @@
 //   roads.stats() -> {blocks, ready, edges, chunks, full, triangles (in range), pending, bridges,
 //                    drawCalls, drawnTriangles (submitted by the renderer last frame)}
 //   roads.available / roads.material
+//   roads.tubes : [{ax, az, bx, bz, len, hw, yTop}]   closed tubes (tunnel edges over water) among the loaded
+//                                             edges, portal to portal; the shader hides their middle from outside.
+//                                             Their walls are solid: a collider provider (world.colliderProviders)
+//                                             returns one wall segment per polyline segment and side.
 // Events: blockLoaded / blockUnloaded {layer: 'roads', key}.
 // URL: ?roadsData=<folder under data/> (default "roads"; "roads_test" = synthetic fixture).
 //
@@ -28,6 +32,8 @@ import { dataUrl, fetchBin, fetchJSONOptional, netQueue } from '../core/loader.j
 import { distToBoxXZ } from '../core/geo.js';
 import { createRoadDecoder, FLAG } from './formats/roads.js';
 import { createRoadMaterial } from './roadMaterial.js';
+import { TUBE_STUB, TUBE_TOP, tubeLimits } from './mesh/roadMesh.js';
+import { tubeCutUniforms } from '../render/shaderlib.js';
 
 const CHUNK = 1024; // render chunk size inside a block (m)
 const GLOBAL_CHUNK = 4096; // chunk size of bridges.bin meshes
@@ -51,6 +57,13 @@ const SW_WIDTH = 2.0;
 const SW_HEIGHT = 0.15;
 const SURFACE_OF = [SURFACE.ASPHALT, SURFACE.CONCRETE, SURFACE.DIRT, SURFACE.CONCRETE];
 const EMPTY = Object.freeze([]);
+// Closed tubes (see roadMaterial.js): the whole tube is drawn while the camera is inside it, or low and in line
+// with it on an approach (from there the portal structure hides the outside of the tube).
+const TUBE_APPROACH = 600; // m before a portal from which the tube is drawn for a camera in line with it
+const TUBE_SIDE = 3.5; // m beside the tube walls that still count as "in line"
+const TUBE_APPROACH_UP = 6; // m above the roof that still count as "low" on an approach
+const TUBE_JOIN = 60; // portals closer than this belong to the same tube (the two carriageways)
+const TUBE_CUT_INSET = 0.3; // the ground cut inside a tube stops this far inside its outer wall face
 
 export function create(game) {
   const sys = new RoadSystem(game);
@@ -69,6 +82,24 @@ class RoadSystem {
     this._blocks = new Map(); // key -> block record
     this._active = []; // blocks whose physics data is ready
     this._index = null; // Set of block keys, null until loaded
+    this.tubes = [];
+    this._tubeEdges = new Set(); // loaded edges with tunnel + over-water flags
+    this._tubesDirty = false;
+    this._tubeWalls = []; // {x1, z1, x2, z2, y0, y1} wall segments of the loaded tubes
+    this._tubeBox = [0, 0, 0, 0]; // their bounds: minX, minZ, maxX, maxZ
+    this._tubeProvider = {
+      queryObstacles: (minX, minZ, maxX, maxZ, out, count) => {
+        const w = this._tubeWalls, b = this._tubeBox;
+        if (!w.length || b[0] > maxX || b[2] < minX || b[1] > maxZ || b[3] < minZ) return count;
+        for (let i = 0; i < w.length; i++) {
+          const s = w[i];
+          if ((s.x1 < minX && s.x2 < minX) || (s.x1 > maxX && s.x2 > maxX)) continue;
+          if ((s.z1 < minZ && s.z2 < minZ) || (s.z1 > maxZ && s.z2 > maxZ)) continue;
+          out[count++] = s;
+        }
+        return count;
+      },
+    };
     this._folder = game.params.get('roadsData') || 'roads';
     this._decodeQ = [];
     this._uploadQ = [];
@@ -119,6 +150,7 @@ class RoadSystem {
     this._worker.onerror = (ev) => console.error('[roads] worker error', ev.message || ev);
     this._onTeleport = () => (this._timer = 0);
     game.events.on('teleport', this._onTeleport);
+    game.world.colliderProviders?.push(this._tubeProvider);
 
     // far-visible bridges first (the worker remembers their piers so blocks do not repeat them)
     try {
@@ -155,12 +187,142 @@ class RoadSystem {
       this._stream();
     }
     if (this._decodeQ.length || this._uploadQ.length) this._pump(DECODE_EDGES_PER_FRAME, UPLOAD_BYTES_PER_FRAME);
+    if (this._tubesDirty) this._rebuildTubes();
+    if (this.tubes.length) this._updateTubes();
+  }
+
+  /** Group the loaded tube edges into tubes: one axis from portal cluster to portal cluster. */
+  _rebuildTubes() {
+    this._tubesDirty = false;
+    this.tubes.length = 0;
+    tubeCutUniforms.uTubeCutW.value.set(0, 0);
+    // solid walls: the inner wall faces of every tube edge (same clear widths as the mesh, see tubeLimits)
+    const walls = this._tubeWalls, box = this._tubeBox;
+    walls.length = 0;
+    box[0] = box[1] = Infinity;
+    box[2] = box[3] = -Infinity;
+    const tubeList = [...this._tubeEdges];
+    for (const e of tubeList) {
+      const limL = new Float64Array(e.n), limR = new Float64Array(e.n);
+      tubeLimits(e, tubeList, limL, limR);
+      const p = e.pts;
+      for (let i = 0; i < e.n - 1; i++) {
+        const ax = p[i * 3], az = p[i * 3 + 2], bx = p[i * 3 + 3], bz = p[i * 3 + 5];
+        const l = Math.hypot(bx - ax, bz - az);
+        if (l < 1e-3) continue;
+        const qx = -(bz - az) / l, qz = (bx - ax) / l; // right of the travel direction
+        const y0 = Math.min(p[i * 3 + 1], p[i * 3 + 4]) - 1, y1 = Math.max(p[i * 3 + 1], p[i * 3 + 4]) + TUBE_TOP;
+        for (let side = -1; side <= 1; side += 2) {
+          const lim = side < 0 ? limL : limR;
+          const s = {
+            x1: ax + qx * side * lim[i], z1: az + qz * side * lim[i],
+            x2: bx + qx * side * lim[i + 1], z2: bz + qz * side * lim[i + 1], y0, y1,
+          };
+          walls.push(s);
+          box[0] = Math.min(box[0], s.x1, s.x2);
+          box[1] = Math.min(box[1], s.z1, s.z2);
+          box[2] = Math.max(box[2], s.x1, s.x2);
+          box[3] = Math.max(box[3], s.z1, s.z2);
+        }
+      }
+    }
+    // portals = tube-edge ends where no other tube edge continues
+    const portals = [];
+    for (const e of this._tubeEdges) {
+      for (let end = 0; end < 2; end++) {
+        const l = this._nodes.get(end ? e.b : e.a) || EMPTY;
+        let cont = false;
+        for (let k = 0; k < l.length; k++) if (l[k] !== e && isTube(l[k])) cont = true;
+        if (cont) continue;
+        const i = end ? (e.n - 1) * 3 : 0;
+        portals.push({ x: e.pts[i], y: e.pts[i + 1], z: e.pts[i + 2], hw: e.width / 2, group: -1 });
+      }
+    }
+    // cluster portals that stand side by side
+    const groups = [];
+    for (const p of portals) {
+      let g = groups.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < TUBE_JOIN);
+      if (!g) groups.push((g = { x: p.x, z: p.z, y: p.y, hw: p.hw, n: 0, sx: 0, sz: 0, list: [] }));
+      g.n++;
+      g.sx += p.x;
+      g.sz += p.z;
+      g.y = Math.max(g.y, p.y);
+      g.list.push(p);
+    }
+    for (const g of groups) {
+      g.x = g.sx / g.n;
+      g.z = g.sz / g.n;
+    }
+    // every tube edge lies between two portal groups: the nearest group at each of its ends, walking the chain
+    const seen = new Set();
+    for (const e of this._tubeEdges) {
+      if (seen.has(e)) continue;
+      // flood the chain this edge belongs to, collect its portal ends
+      const stack = [e], endsXZ = [];
+      let yMax = -Infinity;
+      seen.add(e);
+      while (stack.length) {
+        const c = stack.pop();
+        for (let i = 1; i < c.pts.length; i += 3) if (c.pts[i] > yMax) yMax = c.pts[i];
+        for (let end = 0; end < 2; end++) {
+          const l = this._nodes.get(end ? c.b : c.a) || EMPTY;
+          let cont = false;
+          for (let k = 0; k < l.length; k++) {
+            const o = l[k];
+            if (o === c || !isTube(o)) continue;
+            cont = true;
+            if (!seen.has(o)) { seen.add(o); stack.push(o); }
+          }
+          if (!cont) { const i = end ? (c.n - 1) * 3 : 0; endsXZ.push(c.pts[i], c.pts[i + 2]); }
+        }
+      }
+      if (endsXZ.length !== 4) continue; // chain not fully loaded yet (or a loop): leave it drawn in full
+      const near = (x, z) => groups.reduce((b, g) => (Math.hypot(g.x - x, g.z - z) < Math.hypot(b.x - x, b.z - z) ? g : b));
+      const ga = near(endsXZ[0], endsXZ[1]), gb = near(endsXZ[2], endsXZ[3]);
+      if (ga === gb || this.tubes.some((t) => (t.ga === ga && t.gb === gb) || (t.ga === gb && t.gb === ga))) {
+        const t = this.tubes.find((q) => (q.ga === ga && q.gb === gb) || (q.ga === gb && q.gb === ga));
+        if (t) t.yTop = Math.max(t.yTop, yMax + TUBE_TOP);
+        continue;
+      }
+      const len = Math.hypot(gb.x - ga.x, gb.z - ga.z);
+      if (len < 2.5 * TUBE_STUB) continue; // too short to have a middle worth hiding
+      const dx = (gb.x - ga.x) / len, dz = (gb.z - ga.z) / len;
+      // half width: the portal centrelines' spread about the axis + carriageway + shelf and wall
+      let hw = 0;
+      for (const p of [...ga.list, ...gb.list]) hw = Math.max(hw, Math.abs((p.x - ga.x) * dz - (p.z - ga.z) * dx) + p.hw + 0.6);
+      this.tubes.push({ ax: ga.x, az: ga.z, bx: gb.x, bz: gb.z, dx, dz, len, hw, yTop: yMax + TUBE_TOP, ga, gb });
+    }
+  }
+
+  /** Per frame: tell the shader about the nearest tube and whether the camera may see its middle section. */
+  _updateTubes() {
+    const cam = this.game.camera.position;
+    let best = null, bestD = Infinity, bestAlong = 0, bestLat = 0;
+    for (const t of this.tubes) {
+      const along = (cam.x - t.ax) * t.dx + (cam.z - t.az) * t.dz;
+      const lat = Math.abs((cam.x - t.ax) * t.dz - (cam.z - t.az) * t.dx);
+      const d = Math.max(0, -along, along - t.len) + lat;
+      if (d < bestD) { bestD = d; best = t; bestAlong = along; bestLat = lat; }
+    }
+    const u = this.material.uniforms;
+    const t = best;
+    u.uTube.value.set(t.ax + t.dx * TUBE_STUB, t.az + t.dz * TUBE_STUB, t.bx - t.dx * TUBE_STUB, t.bz - t.dz * TUBE_STUB);
+    const between = bestAlong >= 0 && bestAlong <= t.len;
+    const inLine = bestLat < t.hw + TUBE_SIDE && bestAlong > -TUBE_APPROACH && bestAlong < t.len + TUBE_APPROACH;
+    const show = inLine && cam.y < t.yTop + (between ? 0 : TUBE_APPROACH_UP);
+    u.uTubeShow.value = show ? 1 : 0;
+    // the ground is cut out of the tube only for cameras that see into it (terrain shader)
+    tubeCutUniforms.uTubeCut.value.set(t.ax, t.az, t.bx, t.bz);
+    tubeCutUniforms.uTubeCutW.value.set(show ? t.hw - TUBE_CUT_INSET : 0, t.yTop);
   }
 
   dispose() {
     if (this._worker) this._worker.terminate();
     this._worker = null;
     if (this._onTeleport) this.game.events.off('teleport', this._onTeleport);
+    const ps = this.game.world.colliderProviders;
+    if (ps && ps.indexOf(this._tubeProvider) >= 0) ps.splice(ps.indexOf(this._tubeProvider), 1);
+    tubeCutUniforms.uTubeCutW.value.set(0, 0);
     for (const blk of [...this._blocks.values()]) this._unload(blk, false);
     for (const m of this._globalMeshes) m.mesh.geometry.dispose();
     this._globalMeshes.length = 0;
@@ -294,6 +456,7 @@ class RoadSystem {
     i = this._uploadQ.indexOf(blk);
     if (i >= 0) this._uploadQ.splice(i, 1);
     for (const e of blk.edgeList) {
+      if (this._tubeEdges.delete(e)) this._tubesDirty = true;
       if (this.edges.get(e.id) === e) this.edges.delete(e.id);
       this._dropNode(e.a, e);
       this._dropNode(e.b, e);
@@ -400,6 +563,10 @@ class RoadSystem {
     this.edges.set(e.id, e);
     this._addNode(e.a, e);
     this._addNode(e.b, e);
+    if (isTube(e)) {
+      this._tubeEdges.add(e);
+      this._tubesDirty = true;
+    }
   }
   _addNode(id, e) {
     const l = this._nodes.get(id);
@@ -627,6 +794,7 @@ function sidewalkAt(e, lat, s) {
   return (e.flags & FLAG.SIDEWALK_L) !== 0 && (isDeck(e) || (s >= e.swAL && s <= e.len - e.swBL));
 }
 const isDeck = (e) => (e.flags & (FLAG.BRIDGE | FLAG.OVER_WATER)) !== 0;
+const isTube = (e) => (e.flags & FLAG.TUNNEL) !== 0 && (e.flags & FLAG.OVER_WATER) !== 0;
 
 function releaseArray() {
   this.array = null; // the GPU copy is all we need for static chunks

@@ -32,7 +32,7 @@ export const SKIRT = 0.35; // every model extends this far below its origin (hid
 export const T = Object.freeze({
   JERSEY: 0, WATER: 1, TYRES: 2, CONE: 3, CHEVRON: 4, ARROW: 5, CLOSED: 6, FENCE: 7, BUNTING: 8,
   FLAG: 9, HAY: 10, FOAM: 11, DIST: 12, GANTRY: 13, HUT: 14, STAND: 15, CROWD: 16, TOWER: 17,
-  CANNON: 18, ARCH: 19, PYLON: 20, BANNER: 21, TRUCK: 22,
+  CANNON: 18, ARCH: 19, PYLON: 20, BANNER: 21, TRUCK: 22, RAIL: 23,
 });
 
 // hx / hz: ground footprint half extents along local X / Z (metres). len: nominal length used when
@@ -47,7 +47,7 @@ export const DEF = Object.freeze({
   [T.CHEVRON]: { name: 'chevron', hx: 0.8, hz: 0.1, h: 2.3, tris: 20, prio: 0 }, // v bit1 = big (hx 1.2)
   [T.ARROW]: { name: 'arrow', hx: 0.65, hz: 0.12, h: 2.4, tris: 20, prio: 1 },
   [T.CLOSED]: { name: 'closed', hx: 1.25, hz: 0.4, h: 2.0, tris: 44, solid: true, prio: 0 },
-  [T.FENCE]: { name: 'fence', hx: 1.75, hz: 0.26, h: 2.0, tris: 16, solid: true, prio: 3 },
+  [T.FENCE]: { name: 'fence', hx: 1.75, hz: 0.26, h: 2.0, tris: 16, solid: true, prio: 3, blockTest: true },
   [T.BUNTING]: { name: 'bunting', span: true, hx: 0.12, hz: 0.12, h: 7, tris: 40, trisPerM: 3, prio: 3 },
   [T.FLAG]: { name: 'flag', hx: 0.3, hz: 0.3, h: 4.2, tris: 14, prio: 3 },
   [T.HAY]: { name: 'hay', hx: 0.5, hz: 0.25, h: 0.8, tris: 20, solid: true, prio: 2 },
@@ -63,6 +63,8 @@ export const DEF = Object.freeze({
   [T.PYLON]: { name: 'pylon', hx: 0.28, hz: 0.28, h: 4.2, tris: 30, prio: 0 },
   [T.BANNER]: { name: 'banner', span: true, hx: 0.12, hz: 0.12, h: 7, tris: 30, trisPerM: 0, prio: 2 },
   [T.TRUCK]: { name: 'truck', hx: 1.05, hz: 2.75, h: 2.2, tris: 130, solid: true, prio: 2 },
+  // low barrier closing the kerb line wherever nothing else stands on it (v0 red / white plastic, v1 low concrete)
+  [T.RAIL]: { name: 'rail', hx: 1.75, hz: 0.27, h: 0.85, tris: 28, solid: true, prio: 0, blockTest: true },
 });
 
 export const BRAND_COUNT = 12; // fictional sponsor banners in the atlas (trackModels.js)
@@ -357,7 +359,7 @@ export function layoutTrack(route, opts = {}) {
       if (insideCorridor(fp[k])) { dropped.corridor++; return null; }
       if (!boxFree(fp[k])) { dropped.overlap++; return null; }
     }
-    if (!force && isBlocked && d.checkBlocked !== false && (p.far || d.prio >= 2 || p.t === T.CHEVRON || p.t === T.ARROW || p.t === T.DIST)) {
+    if (!force && isBlocked && d.checkBlocked !== false && (p.far || d.prio >= 2 || d.blockTest || p.t === T.CHEVRON || p.t === T.ARROW || p.t === T.DIST)) {
       for (let k = 0; k < nb; k++) {
         if (isBlocked(fp[k].x, fp[k].z, p.yaw, fp[k].hx, fp[k].hz)) { dropped.blocked++; return null; }
       }
@@ -579,6 +581,32 @@ export function layoutTrack(route, opts = {}) {
     walls.push(wallY(cx - ux * ext - nx * face, cz - uz * ext - nz * face, cx + ux * ext - nx * face, cz + uz * ext - nz * face,
       1.15, { kind: 'opening', opening: c.oi, side }));
     c.rowWidth = Wc;
+    // A mouth line that hugs the kerb (oblique side street on a bend) can leave the corridor again beyond the
+    // trimmed row: such end pieces get a line of cones with their own collider (lions_gate_grouse_run opening 2
+    // had 1.1 m open at one end).
+    for (const dir of [-1, 1]) {
+      const tEdge = dir < 0 ? t0 : t1, tEnd = dir * W * 0.5;
+      let a = null;
+      const flush = (b) => {
+        if (a == null) return;
+        const lo = Math.min(a, b), hi = Math.max(a, b);
+        a = null;
+        if (hi - lo < 0.5) return;
+        const nC = Math.max(2, Math.round((hi - lo) / 0.7) + 1);
+        for (let k = 0; k < nC; k++) {
+          const t = lo + ((hi - lo) * k) / (nC - 1);
+          add({ t: T.CONE, x: o.x + ux * t + nx * (shift + 0.05), z: o.z + uz * t + nz * (shift + 0.05), yaw, tag: 'closure', prio: 0 });
+        }
+        walls.push(wallY(o.x + ux * (lo - 0.2) + nx * shift, o.z + uz * (lo - 0.2) + nz * shift, o.x + ux * (hi + 0.2) + nx * shift, o.z + uz * (hi + 0.2) + nz * shift,
+          1.0, { kind: 'opening', opening: c.oi, side }));
+      };
+      for (let t = tEdge + dir * 0.25; dir * (tEnd - t) >= -1e-6; t += dir * 0.25) {
+        const okHere = intrusion(t, shift + 0.25) <= 0;
+        if (okHere && a == null) a = t;
+        if (!okHere) flush(t - dir * 0.25);
+      }
+      flush(tEnd);
+    }
 
     if (kind !== 'side') continue;
     // ---- set dressing behind the row (in the closed street)
@@ -839,6 +867,7 @@ export function layoutTrack(route, opts = {}) {
   };
   const startDist = (s) => { const v = Math.abs(s - sStart); return closed ? Math.min(v, total - v) : v; };
   const PANEL = 3.56;
+  const fenceCover = [[], []]; // station intervals covered by placed fence panels, per side
   for (const side of [-1, 1]) {
     const [f0, f1] = [0, total];
     for (const [a, b] of freeSpans(side, f0, f1, 1.0)) {
@@ -852,10 +881,11 @@ export function layoutTrack(route, opts = {}) {
         const brand0 = (rnd() * BRAND_COUNT) | 0;
         const bannerEvery = nearStart ? 1 : 2;
         const run = edgeLine(side, s, e, {
-          type: T.FENCE, len: 3.5, gap: 0.06, off: 0.95, wallOff: 0.8, wallH: 2.0, jitter: 0.03, tag: 'fence', prio: 3,
+          // prio 0: a fence panel carries a collider, so the budget must never take the panel and leave the wall
+          type: T.FENCE, len: 3.5, gap: 0.06, off: 0.95, wallOff: 0.8, wallH: 2.0, jitter: 0.03, tag: 'fence', prio: 0,
           variant: (k) => (k % bannerEvery === 0 ? 1 + ((brand0 + ((k / bannerEvery) | 0)) % BRAND_COUNT) : 0),
         });
-        for (const p of run) p.score = score;
+        for (const p of run) { p.score = score; fenceCover[sideIdx(side)].push([p.s - DEF[T.FENCE].hx - 0.1, p.s + DEF[T.FENCE].hx + 0.1]); }
         // spectators behind the fence near the action
         if (score < 70 || nearStart) {
           for (let q = s + 2.2; q < e - 2; q += 4.3) {
@@ -873,6 +903,46 @@ export function layoutTrack(route, opts = {}) {
         }
         s = e + (nearStart ? 6 + rnd() * 8 : 24 + rnd() * 30);
       }
+    }
+  }
+  // ---- close the kerb line: every stretch of edge that is neither claimed (closures, corner walls, set
+  // pieces, partial lines) nor covered by fence panels gets a low barrier, so the corridor edge race.js holds
+  // (_holdInCorridor) is always a wall the player can see. Wide roads get low concrete, the rest red / white
+  // plastic. A barrier dropped because a building stands there leaves the building as the visible wall.
+  const RAIL_LEN = DEF[T.RAIL].hx * 2;
+  const RAIL_BRIDGE = 3.2; // m: claims shorter than this between two rail spans get a collider across them
+  for (const side of [-1, 1]) {
+    const si = sideIdx(side);
+    for (const iv of fenceCover[si]) claims[si].push(iv);
+    const [f0, f1] = clampSpan(0, total);
+    let prevEnd = -Infinity;
+    for (const [a, b] of freeSpans(side, f0, f1, 0.05)) {
+      if (b - a < 0.8) continue;
+      // a short claim between two filled spans (checkpoint pylon, sign, gantry leg) keeps the collider line
+      // closed: the piece standing there is the visible part (a 1.5 m slot beside a pylon let a car out)
+      if (a - prevEnd < RAIL_BRIDGE) {
+        const e0 = edgePoint(prevEnd, side, 0.12, {}), e1 = edgePoint(a, side, 0.12, {});
+        walls.push(wallY(e0.x, e0.z, e1.x, e1.z, 1.0, { kind: 'rail', side }));
+      }
+      prevEnd = b;
+      P.at((a + b) * 0.5, A);
+      const concrete = A.hw >= 7 ? 1 : 0;
+      const placed = edgeLine(side, a, b, {
+        type: T.RAIL, len: RAIL_LEN, gap: 0.04, off: 0.36, wallOff: 0.12, wallH: 1.0, jitter: 0.02, tag: 'rail', prio: 0,
+        variant: () => concrete,
+      });
+      // the line stops up to 0.65 of a panel before the end of the span: a short plastic block closes it
+      const last = placed.length ? placed[placed.length - 1].s + DEF[T.RAIL].hx : a;
+      if (b - last > 0.5) {
+        const sm = Math.max(a + 1.0, b - 1.0);
+        edgePoint(sm, side, 0.36, pa);
+        const q = add({ t: T.WATER, x: pa.x, z: pa.z, yaw: yawFacingTrack(pa.yaw, side), v: placed.length & 1, tag: 'rail', prio: 0 });
+        if (q) {
+          const e0 = edgePoint(sm - 1.0, side, 0.12, {}), e1 = edgePoint(sm + 1.0, side, 0.12, {});
+          walls.push(wallY(e0.x, e0.z, e1.x, e1.z, 1.0, { kind: 'rail', side }));
+        }
+      }
+      claim(side, a, b);
     }
   }
   // bunting across a few straights

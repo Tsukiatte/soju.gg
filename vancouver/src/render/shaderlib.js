@@ -30,6 +30,18 @@ export const sharedUniforms = {
   uGroundColor: { value: new THREE.Color(0.25, 0.26, 0.25) },
 };
 
+/**
+ * Ground cut for closed road tubes (George Massey Tunnel): the terrain is not burned down to tunnel roads, so
+ * near the portals the ground stands above the carriageway inside the tube. While the camera is in a tube (or on
+ * its approach) roads.js describes it here and the terrain shader discards its fragments inside that box; from
+ * outside nothing is cut, the ground simply covers the hidden tube.
+ *   uTubeCut   xz of the two portals            uTubeCutW  x = half width (0 = no cut), y = world y of the roof
+ */
+export const tubeCutUniforms = {
+  uTubeCut: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uTubeCutW: { value: new THREE.Vector2(0, 0) },
+};
+
 const FOG_FN = /* glsl */ `
 float vsFogFactor(vec3 worldPos, vec3 camPos, float density, float falloff, float maxOpacity) {
   vec3 v = worldPos - camPos;

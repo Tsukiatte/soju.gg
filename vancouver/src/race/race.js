@@ -54,6 +54,8 @@ const GHOST_BLINK_HZ = 9;
 // (trackLayout.js: wallOff of the fence runs), half a car is 0.95 m.
 const HOLD_EDGE = -0.05; // m beyond halfWidth where the centre of a car is held
 const HOLD_MAX = 4; // m: a car already further out than this is left to the rescue logic (no big jumps)
+const HOLD_OTHER_STRETCH = -1.0; // m (margin): deeper than this inside another stretch of the corridor = not held
+const HOLD_LOG_MAX = 300; // hold start points kept in stats.holdAt (tools/test_race2.mjs measures them against the barriers)
 const HOLD_END_FREE = 6; // m at both ends of an open route where nothing is held (run-out after the line)
 const SPIN_RATE = 7.5; // rad/s of a spin-out
 const SPIN_KEEP = 0.5; // share of its speed a car keeps through a spin-out
@@ -72,6 +74,7 @@ const START_GOOD = [-1.15, -0.55]; // small boost
 const START_BOG = -1.6; // held since before this: wheelspin, bog down
 const BOG_SECONDS = 0.85;
 const START_BOOSTS = [null, [4.5, 0.8], [7.5, 1.3]]; // [accel m/s^2, seconds] per level
+const START_TEXT = ['WHEELSPIN!', '', 'GOOD START!', 'ROCKET START!']; // by level + 1 (-1 bog, 0 none, 1 good, 2 perfect)
 const FINISH_SLOWMO = 0.3;
 const FINISH_SLOWMO_SECONDS = 2.4; // real seconds
 const RESCUE_OFF_TRACK = 25; // m beyond the corridor edge
@@ -399,6 +402,7 @@ class RaceSystem {
     this.stats.worldWalls = 0;
     this.stats.kerbs = 0;
     this.stats.holds = 0;
+    this.stats.holdAt = []; // where a hold started: { id, s, x, z } (the first HOLD_LOG_MAX)
     this._propSeen = new WeakSet();
     this._propT = 0;
     this._blocks = 0;
@@ -907,6 +911,9 @@ class RaceSystem {
    * therefore held for every local racer everywhere: the part of the car's position that is beyond it is taken
    * back and so is its speed across the line; the speed along it stays, the car slides on as along a wall.
    * Called once per frame with last frame's projection (a car gets a few centimetres out at most).
+   * Since race-pass4 the dressing closes the whole kerb line with visible barriers (trackLayout.js T.RAIL), so
+   * the hold acts where the player sees a barrier. Not held: a car standing inside the corridor of another
+   * stretch of the route (a loop that crosses its own junction: no barrier can stand there, it is track).
    */
   _holdInCorridor(r, v) {
     const g = this.geom;
@@ -919,6 +926,7 @@ class RaceSystem {
     const d = Math.hypot(dx, dz);
     const over = d - (_s2.halfWidth + HOLD_EDGE);
     if (over <= 0 || over > HOLD_MAX || d < 1e-3) return;
+    if (g.inCorridor(v.pos.x, v.pos.z, HOLD_OTHER_STRETCH)) return;
     const ox = dx / d;
     const oz = dz / d;
     v.pos.x -= ox * over;
@@ -932,7 +940,11 @@ class RaceSystem {
       v.vel.x -= ox * out;
       v.vel.z -= oz * out;
     }
-    if (this.time - (r.heldT ?? -9) > 1) this.stats.holds = (this.stats.holds | 0) + 1;
+    if (this.time - (r.heldT ?? -9) > 1) {
+      this.stats.holds = (this.stats.holds | 0) + 1;
+      const log = this.stats.holdAt || (this.stats.holdAt = []);
+      if (log.length < HOLD_LOG_MAX) log.push({ id: r.id, s: Math.round(p.s), x: +v.pos.x.toFixed(1), z: +v.pos.z.toFixed(1), side: Math.sign(dx * Math.cos(_s2.yaw) + dz * Math.sin(_s2.yaw)) || 1 });
+    }
     r.heldT = this.time;
   }
 
@@ -1402,7 +1414,9 @@ class RaceSystem {
         this._emit('boost', { kind: 'start', level, duration: START_BOOSTS[level][1] });
       } else if (level < 0) this._bogT = BOG_SECONDS;
       this.stats.startBoost = level;
-      this._emit('raceStartBoost', { level });
+      this._emit('raceStartBoost', { level, text: START_TEXT[level + 1] });
+      // on-screen word for the start (the HUD only flashes the boost gauge): the 'toast' event of src/ui/ui.js
+      if (!this._autoPlayer && t0 != null && START_TEXT[level + 1]) this._emit('toast', { text: START_TEXT[level + 1], kind: level < 0 ? 'bad' : 'good', ms: 1800 });
       // a few AI drivers nail the start too
       for (const r of this.racers) {
         if (r.isAI && r.vehicle?.boost && Math.random() < 0.3 * (this.ai.drivers.get(r)?.pace ?? 0.9)) r.vehicle.boost(4.5, 0.8);

@@ -33,6 +33,9 @@
 .ex-card-kicker { font: italic 700 calc(var(--u) * 13)/1 var(--f-display); letter-spacing: .22em; text-transform: uppercase; color: #c2410c; }
 .ex-card-name { margin: calc(var(--u) * 4) 0 calc(var(--u) * 1); font: italic 900 calc(var(--u) * 27)/1 var(--f-display); text-transform: uppercase;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-card.is-long .ex-card-name { font-size: calc(var(--u) * 21); line-height: 1.02; white-space: normal;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ex-card.is-long .ex-card-blurb { -webkit-line-clamp: 2; }
 .ex-card-city { font: 600 calc(var(--u) * 14)/1.1 var(--f-text); color: #4b5578; }
 .ex-card-blurb { flex: 1; margin: calc(var(--u) * 5) 0 calc(var(--u) * 6); font: 500 calc(var(--u) * 13)/1.25 var(--f-text); color: #2a3352;
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

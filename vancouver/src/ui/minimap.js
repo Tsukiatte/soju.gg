@@ -21,6 +21,7 @@ const DEFAULT_SIZE = 212; // CSS px when the host does not dictate a size
 const MIN_HOST_SIZE = 64; // CSS px: a smaller #hud-minimap is treated as "not sized by the HUD"
 const REDRAW_HZ = 30;
 const CONTEXT_HZ = 2; // street / area events
+const STREET_LEVEL_DY = 4; // m: a road this far above / below the car is on another level
 const RANGE_SLOW = 190; // metres from the player to the top edge when standing still
 const RANGE_FAST = 520; // ... at RANGE_FAST_SPEED
 const RANGE_FAST_SPEED = 52; // m/s (~190 km/h)
@@ -135,7 +136,19 @@ class Minimap {
   _emitContext(force) {
     const g = this.game;
     const p = this._readPose();
-    const road = g.world.nearestRoad(p.x, p.z, STREET_SNAP);
+    let road = g.world.nearestRoad(p.x, p.z, STREET_SNAP);
+    // on a bridge or under one, the closest centreline in plan can be the street on the other level: skip edges
+    // whose height there is far from the car's (Granville Bridge used to read "Johnston Street")
+    const vy = g.player?.vehicle?.pos?.y;
+    if (road && Number.isFinite(vy) && Math.abs(road.y - vy) > STREET_LEVEL_DY) {
+      const first = road;
+      const skip = new Set();
+      for (let i = 0; i < 3 && road && Math.abs(road.y - vy) > STREET_LEVEL_DY; i++) {
+        skip.add(road.edge);
+        road = g.world.nearestRoad(p.x, p.z, STREET_SNAP, (e) => !skip.has(e));
+      }
+      if (!road || Math.abs(road.y - vy) > STREET_LEVEL_DY) road = first; // airborne or nothing level: keep the closest
+    }
     const street = road?.edge?.name || '';
     if (street !== this.street || force) {
       this.street = street;

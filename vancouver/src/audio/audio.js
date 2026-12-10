@@ -34,12 +34,8 @@ const PAN_WIDTH = 0.85;
 const PARAM_TC = 0.035; // s, smoothing of loop gain / pitch changes
 const FADE_TC = 0.06; // s, bus fades (pause, tab hidden)
 const AMBIENT_TRIM = 0.8; // ambient bus follows sfxVolume at this ratio
-// music bus trim under the musicVolume setting. Measured in the running game (docs/status/audio-pass2.md): with the
-// tracks at -14 LUFS the radio sat 1-4 dB over the engine at 50 km/h; 0.7 (-3 dB) leaves the engine on par or above
-// and one-shots 10-14 dB over both
-const MUSIC_TRIM = 0.7;
-// engine bus trim over the engineVolume setting (+1.6 dB): keeps the engine level with the radio while driving
-const ENGINE_TRIM = 1.2;
+// The music / engine balance measured in docs/status/audio-pass2.md (music -3 dB, engine +1.6 dB) is part of the
+// musicVolume / engineVolume defaults in src/core/settings.js (saves migrated once): the buses follow the sliders 1:1.
 const GROUP_ORDER = ['ui', 'drive', 'race', 'ambient']; // lazy loading order (engine sets load on demand)
 const DRIVE_MODES = new Set(['roam', 'race', 'garage', 'photo']);
 
@@ -288,11 +284,11 @@ class AudioSystem {
     };
     const sfx = v('sfxVolume');
     set(b.master, v('masterVolume'));
-    set(b.music, v('musicVolume') * MUSIC_TRIM);
+    set(b.music, v('musicVolume'));
     set(b.sfx, sfx);
     set(b.ui, sfx);
     set(b.ambient, sfx * AMBIENT_TRIM);
-    set(b.engine, v('engineVolume') * ENGINE_TRIM);
+    set(b.engine, v('engineVolume'));
   }
 
   // ------------------------------------------------------------------ manifest + loading

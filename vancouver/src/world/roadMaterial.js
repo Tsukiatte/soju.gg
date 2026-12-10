@@ -10,9 +10,16 @@
 //   * paint is computed analytically in the fragment shader from (u = metres right of the centreline,
 //     s = arclength) and box-filtered with screen-space derivatives, so it is part of the asphalt
 //     surface (no decal geometry, no z-fighting) and thins out instead of shimmering with distance.
+//
+// Closed tubes (George Massey Tunnel; vertices flagged X_TUBE by the mesher): uTube holds the two ends (xz) of the
+// middle section of the nearest tube, i.e. the tube minus TUBE_STUB m behind each portal. While uTubeShow is 0
+// (camera outside, see roads.js) that section is discarded, so the river shows instead of a box lying on it, and
+// the bulkhead that closes each stub is drawn; while it is 1 the whole tube is drawn and the bulkheads are not.
+// Inside faces (ribbon, shelf, walls, ceiling) are lit by the tunnel's own lamps instead of the sky.
 import * as THREE from 'three';
 import { GLSL, sharedUniforms } from '../render/shaderlib.js';
 import { makeRoadDetail } from './textures/road.js';
+import { X_TUBE, TUBE_STUB } from './mesh/roadMesh.js';
 
 const VERT = /* glsl */ `
 ${GLSL.uniforms}
@@ -43,6 +50,8 @@ ${GLSL.uniforms}
 ${GLSL.fog}
 uniform sampler2D uRoadTex;
 uniform float uPaintFar;
+uniform vec4 uTube;
+uniform float uTubeShow;
 varying vec3 vWorldPos;
 varying vec3 vLight;
 varying vec3 vUS;
@@ -50,6 +59,10 @@ varying float vShade;
 flat varying vec4 vEA;
 flat varying vec4 vEB;
 
+const float X_TUBE = ${X_TUBE.toFixed(1)};
+const float TUBE_STUB = ${TUBE_STUB.toFixed(1)};
+const vec3 TUBE_LAMP = vec3(1.0, 0.86, 0.62);     // sodium-warm tunnel lighting
+const vec3 TUBE_TILE = vec3(0.60, 0.61, 0.57);
 const vec3 ASPHALT = vec3(0.066, 0.068, 0.074);
 const vec3 CONCRETE_ROAD = vec3(0.30, 0.295, 0.28);
 const vec3 GRAVEL = vec3(0.235, 0.20, 0.155);
@@ -75,6 +88,17 @@ float dashCov(float x, float w, float P, float D) {
 void main() {
   float kind = vEA.w;
   vec2 wp = vWorldPos.xz;
+  // ---- closed tube: hide its middle from outside cameras; depth = metres behind the nearer portal
+  bool tube = vEB.w > X_TUBE - 0.5;
+  float tubeDepth = 0.0;
+  if (tube) {
+    vec2 td = uTube.zw - uTube.xy;
+    float tl = max(length(td), 1.0);
+    float ta = dot(wp - uTube.xy, td) / tl;       // metres along the middle section
+    if (kind > 6.5) { if (uTubeShow > 0.5) discard; }
+    else if (uTubeShow < 0.5 && ta > 0.0 && ta < tl) discard;
+    tubeDepth = min(ta, tl - ta) + TUBE_STUB;
+  }
   vec4 tFine = texture2D(uRoadTex, wp * 0.171);
   vec4 tBig = texture2D(uRoadTex, wp * 0.0193 + vec2(0.37, 0.11));
   float grain = tFine.r;
@@ -186,7 +210,7 @@ void main() {
     vec3 a = ASPHALT * (0.80 + 0.40 * grain) * (0.84 + 0.34 * blotch);
     col = mix(a, SHOULDER * (0.6 + 0.8 * grain), smoothstep(0.0, 0.35, vUS.x));
     gloss = 0.3;
-  } else if (kind < 5.5) {
+  } else if (kind < 5.5 || kind > 6.5) {
     col = STRUCTURE * (0.9 + 0.2 * grain) * (0.88 + 0.24 * blotch);
     col *= 1.0 - 0.16 * dashCov(vUS.x, max(fwidth(vUS.x), 1e-4), 3.0, 0.05) * (1.0 - smoothstep(80.0, 240.0, dist));
     gloss = 0.3;
@@ -195,10 +219,38 @@ void main() {
     gloss = 0.5;
   }
 
+  // ---- inside faces of a tube: tiled lower walls, lamp rows on the ceiling, their own light
+  bool inTube = tube && (kind < 1.5 || (kind > 4.5 && kind < 5.5 && vUS.z > 0.5));
+  vec3 glow = vec3(0.0);
+  float lampK = 0.0;
+  if (inTube) {
+    lampK = smoothstep(3.0, 26.0, tubeDepth);     // daylight reaches a little way in
+    float pool = 0.5 + 0.5 * cos(6.2832 * vUS.y / 8.0);
+    if (kind > 4.5) {
+      if (vUS.z < 1.5) {
+        // wall: us = (metres along, height)
+        float hgt = vUS.y, wh = max(fwidth(vUS.y), 1e-4), wa = max(fwidth(vUS.x), 1e-4);
+        float tile = 1.0 - smoothstep(2.55, 2.65, hgt);
+        vec3 tc = TUBE_TILE * (0.92 + 0.16 * grain);
+        tc *= 1.0 - 0.22 * clamp(dashCov(hgt, wh, 0.6, 0.03) + dashCov(vUS.x, wa, 1.2, 0.03), 0.0, 1.0) * (1.0 - smoothstep(40.0, 120.0, dist));
+        col = mix(col * 0.55, tc, tile);
+        col = mix(col, vec3(0.75, 0.52, 0.10), lineCov(hgt - 2.78, 0.09, wh) * 0.8);   // amber guide stripe
+        pool = 0.5 + 0.5 * cos(6.2832 * vUS.x / 8.0);
+        col *= 0.8 + 0.3 * pool;
+      } else if (vUS.z < 2.5) {
+        // ceiling: us = (metres across, metres along); two rows of lamps
+        float wu = max(fwidth(vUS.x), 1e-4), ws = max(fwidth(vUS.y), 1e-4);
+        float lamp = lineCov(abs(vUS.x) - 2.1, 0.28, wu) * dashCov(vUS.y + 2.8, ws, 8.0, 1.6);
+        col *= 0.55;
+        glow = TUBE_LAMP * 1.25 * lamp;
+      } else col *= 0.7 + 0.25 * pool;
+    } else col *= 1.25 + 0.9 * pool;             // asphalt is dark: pools of light under the lamps
+  }
+
   col *= vShade;
-  vec3 lit = col * vLight;
+  vec3 lit = mix(col * vLight, col * TUBE_LAMP * 0.95 + glow, lampK);
   // wet look: darker, with a sky-coloured sheen that grows at grazing angles and in blotchy puddles
-  if (uWet > 0.001) {
+  if (uWet > 0.001 && lampK < 0.5) {
     vec3 V = normalize(cameraPosition - vWorldPos);
     float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
     // dark wet asphalt that keeps its grain, with glossy streaks where the water stands: a uniform sheen
@@ -232,6 +284,8 @@ export function createRoadMaterial() {
       ...sharedUniforms,
       uRoadTex: { value: createRoadDetailTexture() },
       uPaintFar: { value: 650 },
+      uTube: { value: new THREE.Vector4(0, 0, 0, 0) }, // hidden middle of the nearest closed tube (ax, az, bx, bz)
+      uTubeShow: { value: 0 }, // 1 while the camera is inside that tube or on its approach (roads.js)
     },
     vertexShader: VERT,
     fragmentShader: FRAG,

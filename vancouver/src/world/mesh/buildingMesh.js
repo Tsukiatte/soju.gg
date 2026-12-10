@@ -743,14 +743,12 @@ function addRoofPlant(w, b, cls, area, yRoof, dirX, dirZ, height) {
 const RINGS = [];
 const ROOF_RINGS = [];
 
-// Footprints that are open underneath in reality but came without a usable min_height, so they would stand
-// as walls (and colliders) across a street. Every record taller than hMin whose outer ring contains the
-// world point is left out: [x, z, hMin]. The right fix is in the data (pipeline/buildings.py: min_height);
-// remove the entry then.
-//   Smithe Street between Hornby and Howe (reported by race-pass3): of the three stacked Law Courts /
-//   Robson Square parts the upper two (3.2-6.4 m and "0"-9.6 m) reach across the carriageway, 1.6 m above
-//   the road and from the ground; the 3.2 m podium beside the street stays.
-const DROP_AT = [[-18408.5, -7944.5, 4.0]];
+// Footprints that stand on a carriageway because the road under them is drawn at ground level: every record
+// taller than hMin whose outer ring contains the world point is left out (mesh and collider): [x, z, hMin].
+// The right fix is in the data (pipeline/buildings.py); remove the entry then.
+//   George Massey Tunnel, north portal: a 27 x 6 m, 2.5 m high building lies across both tubes 0-6 m inside
+//   the mouth (in reality it stands above the tunnel). The car hit it at 125 km/h (tools/wf_tunnel_drive.mjs).
+const DROP_AT = [[-15183.0, 9558.2, 0.5]];
 
 function droppedAt(ring, h, ox, oz) {
   const n = ring.length >> 1;
@@ -770,7 +768,7 @@ function droppedAt(ring, h, ox, oz) {
 function addBuilding(w, b, base, cls, ox, oz, segs) {
   const H = b.height;
   if (!(H > 0.4)) return;
-  if (cls !== CLS.MINOR && droppedAt(b.rings[0], H, ox, oz)) return;
+  if (droppedAt(b.rings[0], H, ox, oz)) return;
   const minH = b.minHeight > 0.05 && b.minHeight < H - 0.3 ? b.minHeight : 0;
   const tol = cls === CLS.MINOR ? 0.3 : cls === CLS.MAJOR ? 0.25 : 0.2;
   let outer = cleanRing(b.rings[0], tol, true);

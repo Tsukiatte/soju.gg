@@ -17,6 +17,9 @@ const STATIC_LEAD_S = 0.2; // the static burst leads the new station by this muc
 const RESULTS_MUSIC_DELAY_S = 6; // silence under the finish fanfare before the results music
 const TUNE_IN_TAIL_S = 30; // a tuned-in track never starts closer than this to its end
 const DRIVING_MODES = new Set(['roam', 'race']);
+// the wanted track list must stay the same this long before a deck starts fetching it: a menu -> roam -> race
+// hop or a fast run through the stations no longer starts (and then aborts) half-loaded mp3 requests
+const SETTLE_S = 0.35;
 
 const STATION_ORDER = ['drive', 'rock', 'lofi', 'funk'];
 const STATION_META = {
@@ -41,6 +44,8 @@ export function createRadio(game, audio) {
   let hidden = false;
   let failStreak = 0;
   let pendingBurst = false;
+  let settleKey; // last desiredKey() seen and when it first appeared (performance.now() seconds)
+  let settleAt = 0;
 
   const stationKey = () => (radio.index >= 0 && stations[radio.index] ? 'st:' + stations[radio.index].id : null);
 
@@ -300,9 +305,22 @@ export function createRadio(game, audio) {
       }
       if (!ctx || ctx.state !== 'running') return;
       const key = desiredKey();
+      const now = performance.now() / 1000;
+      if (key !== settleKey) {
+        settleKey = key;
+        settleAt = now;
+      }
+      // switching to silence is immediate; starting a list waits until the choice has settled
       if (key !== wantKey) {
-        wantKey = key;
-        switchTo(key);
+        if (key === null || now - settleAt >= SETTLE_S) {
+          wantKey = key;
+          switchTo(key);
+        } else if (playingKey) {
+          // fade the old music out right away while the new choice settles (keep the station-change burst)
+          const burst = pendingBurst;
+          switchTo(null);
+          pendingBurst = burst;
+        }
       }
     },
     setHidden(h) {

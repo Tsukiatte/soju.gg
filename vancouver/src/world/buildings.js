@@ -42,7 +42,8 @@ const MAJOR_KEEP = 700;
 const TOWER_GROUP = 4; // tower sections are merged per 4x4 blocks (8192 m)
 const WORKER_COUNT = 2;
 const JOBS_PER_WORKER = 2;
-const UPLOADS_PER_FRAME = 2;
+const UPLOADS_PER_FRAME = 2; // while catching up (boot, teleport) ...
+const UPLOAD_BACKLOG = 6; // ... i.e. with more than this many meshes waiting; otherwise one mesh per frame
 const UPLOAD_BYTES_PER_FRAME = 2.5 * 1024 * 1024;
 const BASE_BUDGET_MS = 1.2; // main-thread time per frame spent sampling base elevations
 const SCAN_INTERVAL = 0.2; // s between streaming scans
@@ -384,7 +385,9 @@ export function create(game) {
     fresh.length = 0;
     let bytes = 0;
     let n = 0;
-    while (uploadQueue.length && n < UPLOADS_PER_FRAME && bytes < UPLOAD_BYTES_PER_FRAME) {
+    // one mesh per frame while driving: attach + upload of two major blocks in one frame was a 20-30 ms frame
+    const max = uploadQueue.length > UPLOAD_BACKLOG ? UPLOADS_PER_FRAME : 1;
+    while (uploadQueue.length && n < max && bytes < UPLOAD_BYTES_PER_FRAME) {
       const { g, d } = uploadQueue.shift();
       if (g.dead) continue;
       bytes += attach(g, d);

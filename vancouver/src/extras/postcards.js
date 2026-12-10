@@ -12,6 +12,8 @@ import { h, clear, fmtMoney } from '../ui/widgets/dom.js';
 import { screenFrame } from '../ui/widgets/layout.js';
 import { REGIONS, regionOf, cityName, shortBlurb, fmtDate, setGps, teleportTo, sectionTabs, switchSection } from './common.js';
 
+const LONG_NAME = 17; // characters: above this the discovery card title wraps at a smaller size
+
 const CARD_MS = 6500; // on screen, including the slide in / out
 const THUMB_W = 256;
 const THUMB_H = 144;
@@ -77,6 +79,8 @@ export function createPostcards(game, store, layer) {
   function show(p) {
     const lm = landmarks()?.get?.(p.landmarkId) || {};
     nameEl.textContent = p.name || lm.name || 'Landmark';
+    // long names ("Tsawwassen Ferry Terminal") wrap to two smaller lines instead of ending in "..."
+    card.classList.toggle('is-long', nameEl.textContent.length > LONG_NAME);
     cityEl.textContent = cityName(p.city || lm.city);
     blurbEl.textContent = shortBlurb(p.blurb || lm.blurb);
     countEl.textContent = p.total ? `${p.count} / ${p.total}` : '';

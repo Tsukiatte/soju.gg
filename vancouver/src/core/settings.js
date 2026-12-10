@@ -9,6 +9,9 @@ export const DEFAULTS = {
   trafficDensity: 0.5, // 0 .. 1
   tod: 'day', // 'day' | 'sunset' | 'night' | 'overcast' | 'cycle'
   masterVolume: 0.8,
+  // Former bus trims of src/audio/audio.js folded into the defaults (sliders are squared into bus gain):
+  // engine 0.88^2 = 0.8^2 x 1.2 (+1.6 dB, docs/status/audio-pass2.md). Music back at 0.5: measured on Highway 99
+  // (tools/audio/mix_hwy99.mjs) the 0.7 trim left the radio 7-8 dB under the engine above 100 km/h.
   musicVolume: 0.5,
   sfxVolume: 0.9,
   cameraMode: 'chase',
@@ -19,13 +22,18 @@ export const DEFAULTS = {
   fov: 62,
   showFps: false,
   motionBlur: true, // subtle speed trails (frame feedback)
-  engineVolume: 0.8,
+  engineVolume: 0.88,
   freeSpawn: true, // every car can be spawned without buying it
   timeProgress: false, // time of day advances on its own
   weather: 'clear', // 'clear' | 'overcast' | 'rain' | 'fog'
   playerName: '',
   radioStation: 0,
+  audioMix: 2, // version of the volume defaults; older saves are migrated once (see MIX_MIGRATE)
 };
+
+// Saves written before audioMix 2 hold an engine slider meant for the old x1.2 bus trim (squared into gain,
+// hence the square root). Music had a x0.7 trim that is dropped on purpose (see musicVolume).
+const MIX_MIGRATE = { engineVolume: Math.sqrt(1.2) };
 
 export class Settings {
   constructor(events) {
@@ -35,6 +43,12 @@ export class Settings {
       const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
       for (const k of Object.keys(DEFAULTS)) {
         if (k in saved && typeof saved[k] === typeof DEFAULTS[k]) this.values[k] = saved[k];
+      }
+      if (saved.audioMix !== DEFAULTS.audioMix) {
+        for (const k in MIX_MIGRATE) {
+          if (typeof saved[k] === 'number') this.values[k] = Math.min(1, Math.max(0, saved[k] * MIX_MIGRATE[k]));
+        }
+        this.values.audioMix = DEFAULTS.audioMix;
       }
     } catch {
       /* ignore corrupt storage */

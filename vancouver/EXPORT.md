@@ -89,7 +89,7 @@ Default: everything except `terrainmesh`, `landmarks` and `cars`.
   are stored one by one are exported (streets, parks, forest edges), not the deep forest.
 * Props come twice, use one: `meshes/props_baked_*.glb` (everything in place, exact) or
   `models/props.glb` + `instances/props.*` (one model per type to instance yourself; sign faces are blank).
-* Cars: 42 vehicles, LOD 0 with separate nodes `wheel_FL / FR / RL / RR` and a material named `Paint`
+* Cars: 42 vehicles (the 30 player cars and 12 traffic models), LOD 0 with separate nodes `wheel_FL / FR / RL / RR` and a material named `Paint`
   (change its colour to repaint), plus `<id>_lod1.glb`. No logos or badges exist on the models.
 
 ---
@@ -151,9 +151,11 @@ logs in to Roblox or uploads anything for you.
 
 | Region (roblox preset) | Meshes | Triangles | Files to import | Size on disk |
 |---|---|---|---|---|
-| 0.5 x 0.5 km (`radius 250`) | 77 | 42 877 | 5 | 3.7 MB |
-| 1 x 1 km (`radius 500`) | 225 | 223 356 | 6 | 16.6 MB |
-| 1.6 x 1.6 km (`radius 800`) | 477 | 560 128 | 10 | 40.5 MB |
+| 0.5 x 0.5 km (`radius 250`) | 77 | 41 806 | 5 | 3.6 MB |
+| 1 x 1 km (`radius 500`) | 225 | 215 020 | 6 | 15.9 MB |
+| 1.6 x 1.6 km (`radius 800`) | 477 | 529 505 | 10 | 38.2 MB |
+
+(Measured with the final map data; "files to import" counts the `meshes/*.glb` files plus `models/trees.glb`.)
 
 Start with 1 km. 1 to 2 km of city is a sensible Roblox place; do not try the whole region in one place.
 Build bigger worlds as several places or leave out layers (`--layers terrain,buildings,roads`).
@@ -167,7 +169,7 @@ Open `roblox/IMPORT_STEPS.txt` in the export: it repeats the steps below with **
 
 ### 2. Terrain (optional, recommended)
 
-1. New place > delete the Baseplate. Open **Terrain Editor** (Home tab > Editor) > **Import**.
+1. New place > delete the Baseplate. Open **Terrain Editor** (Home tab > Editor) > **Create** > **Import**.
 2. *Heightmap*: `terrain/heightmap.png`. If Studio does not accept the 16-bit file, use
    `terrain/heightmap_8bit.png` (same picture, coarser height steps).
 3. *Colormap*: `terrain/roblox_colormap.png`. Its colours are Roblox's material key colours, so grass,
@@ -188,7 +190,8 @@ For **each** file listed in `IMPORT_STEPS.txt` (`meshes/*.glb`, `models/trees.gl
 1. **File > Import 3D** (or Home > Import 3D), choose the file.
 2. In the import dialog, set once and reuse:
    *Import Only As Model* on, *Upload To Roblox* on, *Add To Workspace* on, *Insert Using Scene
-   Position* on, *Anchored* on, *Scale Unit* **Stud**, *Merge Meshes* **off**.
+   Position* on, *Set Pivot To Scene Origin* **off**, *Anchored* on, *Scale Unit* **Stud**, *Merge Meshes*
+   **off**; leave *World Forward* / *World Up* at the file's defaults (the files are already Y up).
 3. Check the preview: the file's dimensions should be a few hundred to a few thousand studs.
 4. Import and wait for the upload to finish before starting the next file.
 
@@ -206,8 +209,8 @@ For **each** file listed in `IMPORT_STEPS.txt` (`meshes/*.glb`, `models/trees.gl
 The script finds every imported MeshPart **by name**, moves it to the position stored in the manifest,
 anchors it, fixes its size if the scale unit was wrong, sets collision (precise for roads and buildings,
 none for lane paint, props and water), sorts everything into `Workspace.VancouverSim.Buildings / Roads /
-Rail / Props / Water / Landmarks`, and clones the tree templates to every tree position
-(`Trees/Instances`). It prints what it placed and what is still missing, and it can be run again after
+Rail / Terrain / Props / Water / Landmarks / Cars`, and clones the tree templates (kept in
+`ServerStorage.VancouverSimTemplates`) to every tree position (`Workspace.VancouverSim.Trees`). It prints what it placed and what is still missing, and it can be run again after
 importing more files. Options, for example only some layers or a dry run:
 
 ```lua
@@ -240,16 +243,18 @@ quality of collision on large merged meshes.
 
 ## Numbers and limits
 
-* Time: 1 km of downtown exports in about 3 to 15 s on a laptop (CLI), 17 s in the browser.
-* Generic preset, 1 km downtown with terrain meshes: 103 meshes, 241 782 triangles, 16.8 MB.
-* Car pack: 84 GLB files (42 cars x 2 LODs), 119 739 triangles, 4.7 MB. Landmark pack: 11 models, 20 340 triangles.
+* Time: 1 km of downtown exports in about 7 s on a laptop (CLI), 17 s in the browser.
+* Generic preset (GLB), 1 km downtown, default layers: 94 meshes, 215 014 triangles, 14.8 MB, 6 s
+  (`terrainmesh` adds one textured mesh per 512 m tile).
+* Car pack: 84 GLB files (42 cars x 2 LODs), 119 739 triangles, 4.7 MB. Landmark pack: one GLB per landmark model (70; triangle count not re-measured since the first 11).
   Race-track kit: 46 pieces (barriers, cones, signs, fences, gantry, arches, grandstand, trucks ...), 1 928 triangles,
   each GLB carries the shared 256 px atlas; span pieces (gantry, arch, bunting, banner) are 12 m wide.
-* The dev build of the map only has data for central Vancouver; regions outside export terrain only.
+* The map covers all of Greater Vancouver (about 65 x 65 km); any region inside it exports buildings, roads,
+  trees and props. Beyond the edge of the data only terrain comes out.
 * Underground SkyTrain sections are not exported as geometry (they are in `data/rail.json`).
-* Landmark models exist only for the hand-built ones (11 when this was written; `data/landmarks.json`
-  has the positions of all landmarks). In a region export they are placed in the world like buildings; the
-  pack has them in their own frame with position and yaw in `landmarks/index.json`.
+* Landmark models: 70 hand-built landmarks (bridges, towers, stadiums, ...; positions of all of them are
+  in `data/landmarks.json`). In a region export (layer `landmarks`, off by default) they are placed in the
+  world like buildings; the pack has them in their own frame with position and yaw in `landmarks/index.json`.
 * Textures in GLB files are embedded; `--no-embed` writes them only as PNG files next to the meshes.
 
 ## Licence of the exported data

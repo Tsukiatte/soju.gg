@@ -11,6 +11,11 @@
 import { clamp, damp, lerp, smoothstep } from '../core/geo.js';
 import { SURFACE } from '../core/config.js';
 
+// Road hum and wind at full speed. Measured on Highway 99 at 164 km/h (tools/audio/mix_hwy99.mjs): with 0.55 / 0.85
+// the sfx bus (wind + hum + traffic) sat 2 dB over the engine; these keep the engine on top at speed.
+const HUM_MAX = 0.45;
+const WIND_MAX = 0.6;
+
 const ACTIVE_MODES = new Set(['roam', 'race']);
 const RATE_MIN = 0.45; // playback-rate limits of one engine layer
 const RATE_MAX = 2.4;
@@ -295,12 +300,12 @@ export function createEngineSound(game, audio) {
     s.gravel.setPitch(0.8 + speed / 70);
     s.grass.setVolume(soft ? g * smoothstep(0.5, 14, speed) * (0.65 + 0.35 * slip) : 0);
     s.grass.setPitch(0.8 + speed / 70);
-    s.hum.setVolume(hard ? g * smoothstep(4, 40, speed) * 0.55 : 0);
+    s.hum.setVolume(hard ? g * smoothstep(4, 40, speed) * HUM_MAX : 0);
     s.hum.setPitch(0.7 + speed / 75);
     s.wet.setVolume(hard ? g * wet * smoothstep(3, 28, speed) * 0.6 : 0);
     s.wet.setPitch(0.85 + speed / 90);
     const w = speed / 52;
-    s.wind.setVolume(st.fade * clamp(w * w, 0, 1) * 0.85);
+    s.wind.setVolume(st.fade * clamp(w * w, 0, 1) * WIND_MAX);
     s.wind.setPitch(0.8 + speed / 130);
     if (st.scrapeT > 0) st.scrapeT -= dt;
     s.scrape.setVolume(st.scrapeT > 0 ? st.fade * clamp(st.scrapeSpeed / 14, 0.25, 1) : 0);

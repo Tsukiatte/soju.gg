@@ -53,8 +53,75 @@ function progress(label, frac) {
   if (loadingBar) loadingBar.style.width = Math.round(phaseFrac * 100) + '%';
 }
 
+/** Full-screen message for problems the game cannot recover from by itself (no WebGL2, lost GPU context). */
+function showFatal(title, text, withReload) {
+  let el = document.getElementById('fatal');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'fatal';
+    el.setAttribute('role', 'alert');
+    el.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;' +
+      'justify-content:center;gap:14px;padding:24px;background:#070c1cf2;color:#fff;text-align:center;' +
+      'font:500 17px/1.45 system-ui,sans-serif';
+    document.body.appendChild(el);
+  }
+  el.replaceChildren();
+  const h = document.createElement('div');
+  h.style.cssText = 'font:800 30px/1.1 system-ui,sans-serif;letter-spacing:.04em;color:#ffc83a;text-transform:uppercase';
+  h.textContent = title;
+  const p = document.createElement('div');
+  p.style.maxWidth = '620px';
+  p.textContent = text;
+  el.append(h, p);
+  if (withReload) {
+    const b = document.createElement('button');
+    b.textContent = 'Reload';
+    b.style.cssText = 'margin-top:6px;padding:10px 28px;border:0;background:#ffc83a;color:#111;font:800 17px system-ui,sans-serif;cursor:pointer';
+    b.addEventListener('click', () => location.reload());
+    el.append(b);
+  }
+  el.style.display = 'flex';
+  return el;
+}
+
+function hasWebGL2() {
+  try {
+    return !!document.createElement('canvas').getContext('webgl2');
+  } catch {
+    return false;
+  }
+}
+
 async function boot() {
   const canvas = document.getElementById('game');
+  if (!hasWebGL2()) {
+    if (loadingEl) loadingEl.style.display = 'none';
+    showFatal('Graphics not supported',
+      'Vancouver Sim needs WebGL 2, which this browser or graphics driver does not provide. Try an up-to-date ' +
+      'Chrome, Edge or Firefox, and check that hardware acceleration is switched on in the browser settings.', false);
+    console.error('[boot] WebGL2 is not available');
+    return;
+  }
+  // GPU reset / driver crash: tell the player instead of freezing on the last frame. Many world meshes free their
+  // CPU-side arrays after upload, so a restored context cannot be refilled in place: save and reload instead.
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    console.warn('[boot] WebGL context lost');
+    const g = window.__game;
+    try {
+      g?.stop?.();
+      g?.systems?.profile?.save?.();
+      g?.settings?.save?.();
+    } catch (err) {
+      console.warn('[boot] save before reload failed', err);
+    }
+    showFatal('Graphics reset', 'The graphics driver was reset. The game reloads by itself as soon as it comes ' +
+      'back (your progress is saved); if nothing happens in a few seconds, press Reload.', true);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    console.warn('[boot] WebGL context restored: reloading');
+    location.reload();
+  });
   const game = new Game(canvas);
   game.events.on('loadProgress', ({ label }) => progress(label, null));
 
@@ -92,4 +159,6 @@ async function boot() {
 boot().catch((err) => {
   console.error('[boot] fatal', err);
   if (loadingText) loadingText.textContent = 'Failed to start: ' + (err && err.message);
+  showFatal('Could not start', 'Something went wrong while starting the game (' + ((err && err.message) || 'unknown error') +
+    '). Reloading usually fixes it.', true);
 });

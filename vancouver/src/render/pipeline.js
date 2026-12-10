@@ -24,6 +24,11 @@
 //   pipeline.post.uFlarePos      xy = sun position in screen uv, z = lens-flare strength (0 = off); written
 //   pipeline.post.uFlareColor    by the sky system. The flare is drawn inside the blit pass (no draw call)
 //                                and is occluded by scene depth around the sun.
+//   pipeline.samples             MSAA samples of the scene target (0 = off). Setting 'antialias' (default
+//                                true, declared here) switches it; ?msaa=0|2|4|8 overrides it for A/B tests.
+//                                Edges are resolved at the LOW resolution, so pixels stay chunky: only the
+//                                staircase on kerbs, roof lines and wires is softened. Colour and the float
+//                                depth are both resolved before any pass samples them.
 import * as THREE from 'three';
 
 // internal render height per quality preset; 0 = derived (see setSize)
@@ -35,6 +40,7 @@ const QUALITY = {
 const MAX_OUT_PIXELS = 1920 * 1200;
 const TRAIL_MAX = 0.55; // previous-frame weight at the screen edge at 60 fps when uTrail = 1
 const TRAIL_ZOOM = 0.01; // the history is sampled slightly zoomed in: trails streak outwards
+const MSAA_SAMPLES = 4; // scene target samples when the 'antialias' setting is on
 
 export class RenderPipeline {
   constructor(canvas, settings, events) {
@@ -66,13 +72,30 @@ export class RenderPipeline {
     this.cssHeight = 1;
     this.info = { drawCalls: 0, triangles: 0 };
 
+    settings.define?.('antialias', true);
+    const urlMsaa = new URLSearchParams(globalThis.location?.search || '').get('msaa');
+    this._msaaOverride = urlMsaa !== null && urlMsaa !== '' && Number.isFinite(+urlMsaa) ? Math.max(0, +urlMsaa | 0) : -1;
+    this._maxSamples = r.capabilities.maxSamples || 0;
+    try {
+      // what the driver really offers for the two formats of the scene target (both are mandatory in WebGL 2,
+      // this only guards against a driver that says otherwise: an incomplete framebuffer would be a black screen)
+      const gl = r.getContext();
+      for (const fmt of [gl.RGBA8, gl.DEPTH_COMPONENT32F]) {
+        const s = gl.getInternalformatParameter(gl.RENDERBUFFER, fmt, gl.SAMPLES);
+        this._maxSamples = Math.min(this._maxSamples, s && s.length ? Math.max(...s) : 0);
+      }
+    } catch {
+      /* keep capabilities.maxSamples */
+    }
+    this.samples = this._wantSamples();
+
     this.sceneRT = new THREE.WebGLRenderTarget(2, 2, {
       type: THREE.UnsignedByteType,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       generateMipmaps: false,
       stencilBuffer: false,
-      samples: 0,
+      samples: this.samples,
       depthTexture: new THREE.DepthTexture(2, 2, THREE.FloatType), // -> DEPTH_COMPONENT32F
     });
     this.sceneRT.texture.colorSpace = THREE.SRGBColorSpace; // SRGB8_ALPHA8: GPU encodes on write
@@ -214,7 +237,7 @@ export class RenderPipeline {
     this._lastT = performance.now();
 
     events?.on('settingsChanged', ({ key, value }) => {
-      if (key === 'quality' || key === 'renderHeight' || key === 'dither') this.setSize(this.cssWidth, this.cssHeight);
+      if (key === 'quality' || key === 'renderHeight' || key === 'dither' || key === 'antialias') this.setSize(this.cssWidth, this.cssHeight);
       if (key === 'motionBlur') this._trailOn = value !== false;
     });
   }
@@ -254,6 +277,11 @@ export class RenderPipeline {
     const k = Math.min(1, f.t / f.dur);
     this.post.uFade.value = f.from + (f.to - f.from) * (k * k * (3 - 2 * k));
     if (k >= 1) this._endFade(true);
+  }
+  /** MSAA sample count the scene target should have right now. */
+  _wantSamples() {
+    const want = this._msaaOverride >= 0 ? this._msaaOverride : this.settings.get('antialias') === false ? 0 : MSAA_SAMPLES;
+    return Math.min(want, this._maxSamples);
   }
   _histTarget(i) {
     if (!this._hist) {
@@ -309,6 +337,12 @@ export class RenderPipeline {
     this.renderer.setSize(outW, outH, false);
     this.canvas.style.width = cssW + 'px';
     this.canvas.style.height = cssH + 'px';
+    const samples = this._wantSamples();
+    if (samples !== this.sceneRT.samples) {
+      // the sample count is baked into the GL framebuffer: drop it, three rebuilds it on the next render
+      this.sceneRT.samples = this.samples = samples;
+      this.sceneRT.dispose();
+    }
     this.sceneRT.setSize(w, h);
     this.post.uLowRes.value.set(w, h);
     this.post.uOutRes.value.set(outW, outH);

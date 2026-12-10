@@ -40,6 +40,51 @@ async function readCounted(res) {
   return out.buffer;
 }
 
+// Network robustness: a request that fails at the network level or with a 5xx / 408 / 429 status is retried
+// (RETRY_DELAYS_MS between attempts). After the last attempt the player gets one on-screen notice (the game keeps
+// running with whatever loaded); 404s are not retried (optional data is allowed to be missing).
+const RETRY_DELAYS_MS = [600, 1800, 4000];
+const RETRY_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+let noticeShown = false;
+
+function showNetworkNotice(url) {
+  console.error(`[loader] giving up on ${url} after ${RETRY_DELAYS_MS.length + 1} attempts`);
+  if (noticeShown || typeof document === 'undefined' || !document.body) return;
+  noticeShown = true;
+  const el = document.createElement('div');
+  el.className = 'net-notice';
+  el.setAttribute('role', 'alert');
+  el.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:9999;max-width:min(560px,90vw);' +
+    'padding:10px 16px;background:#0b1430ee;border:2px solid #ffc83a;color:#fff;font:600 15px/1.35 system-ui,sans-serif;' +
+    'text-align:center;cursor:pointer';
+  el.textContent = 'Part of the city could not be downloaded (network problem). Some areas may stay empty. ' +
+    'Check your connection and reload the page. Click to dismiss.';
+  el.addEventListener('click', () => el.remove());
+  document.body.appendChild(el);
+}
+
+/** fetch() with retries on network errors and transient HTTP statuses (see RETRY_DELAYS_MS). */
+export async function fetchRetry(url, init = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt >= RETRY_DELAYS_MS.length;
+    try {
+      const res = await fetch(url, init);
+      if (res.ok || !RETRY_STATUS.has(res.status) || last) {
+        if (!res.ok && last && RETRY_STATUS.has(res.status)) showNetworkNotice(url);
+        return res;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw err;
+      if (last) {
+        showNetworkNotice(url);
+        throw err;
+      }
+    }
+    await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+    if (init.signal && init.signal.aborted) throw new DOMException('aborted', 'AbortError');
+  }
+}
+
 async function gunzip(buf) {
   const ds = new DecompressionStream('gzip');
   const stream = new Blob([buf]).stream().pipeThrough(ds);
@@ -51,7 +96,7 @@ async function gunzip(buf) {
  * Robust to servers that already decoded it (checks the gzip magic).
  */
 export async function fetchBin(url, opts = {}) {
-  const res = await fetch(url, { signal: opts.signal });
+  const res = await fetchRetry(url, { signal: opts.signal });
   if (!res.ok) throw new Error(`fetchBin ${url}: HTTP ${res.status}`);
   const raw = bootBytes.tracking ? await readCounted(res) : await res.arrayBuffer();
   const u8 = new Uint8Array(raw, 0, Math.min(2, raw.byteLength));
@@ -60,7 +105,7 @@ export async function fetchBin(url, opts = {}) {
 }
 
 export async function fetchJSON(url, opts = {}) {
-  const res = await fetch(url, { signal: opts.signal });
+  const res = await fetchRetry(url, { signal: opts.signal });
   if (!res.ok) throw new Error(`fetchJSON ${url}: HTTP ${res.status}`);
   return res.json();
 }
@@ -78,7 +123,7 @@ export async function fetchJSONOptional(url, fallback = null) {
 
 /** Decode an image off the main thread. Returns an ImageBitmap (top row first). */
 export async function fetchImageBitmap(url, opts = {}) {
-  const res = await fetch(url, { signal: opts.signal });
+  const res = await fetchRetry(url, { signal: opts.signal });
   if (!res.ok) throw new Error(`fetchImageBitmap ${url}: HTTP ${res.status}`);
   const blob = await res.blob();
   return createImageBitmap(blob, {

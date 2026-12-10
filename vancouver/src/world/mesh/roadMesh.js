@@ -18,12 +18,18 @@
 //                  nearStart, indexCount, vertexCount, min:[x,y,z], max:[x,y,z], center:[x,y,z], radius }  (local to ox/oz)
 //   buildRoadGrid(edges, cell)    ->   { x0, z0, nx, nz, cell, cellStart, items, segEdge, segPt, segCount }
 //   pierKey(x, z)                      dedupe key for pier records (block files vs bridges.bin)
+//   tubeLimits(e, tubes, outL, outR)   clear half widths of tube edge e per point (twin tubes share a central wall)
+//   X_TUBE, TUBE_STUB, TUBE_TOP        closed tubes (tunnel + over-water edges), shared with roads.js and the shader:
+//        every vertex of a tube edge carries X_TUBE in its extra bits; the road shader draws the part of a tube
+//        further than TUBE_STUB m from its portals only while the camera is in the tube or on its approach
+//        (from outside the water shows instead of a slab on the river), and lights the inside with lamps.
 //
 // Vertex layout (one shared layout for asphalt, paint, sidewalks, bridge structure):
 //   position  f32 x3   metres, local to the chunk origin (ox, 0, oz)
 //   us        f32 x3   ROAD: u = metres right of the centreline (looking A->B), s = arclength from A, len
 //                      SIDEWALK: u = metres from the kerb, s = metres from the strip start, strip length
-//                      others: u, s = face coordinates in metres (u across / along, s = height above base)
+//                      others: u, s = face coordinates in metres (u across / along, s = height above base);
+//                      the third component names the inside faces of a tube: 1 wall, 2 ceiling, 3 shelf (else 0)
 //   edgeA     u8  x4   lanesF, lanesB, style bits, KIND
 //   edgeB     u8  x4   trimA, trimB, width (all 0.25 m units), extra bits (surface in bits 0-1)
 //   normal    i8  x4   xyz normalised (x127), w = baked shade 0..127 (ambient occlusion / gradients)
@@ -32,7 +38,10 @@
 //          far ("lite") version draws [0, liteCount), the full version [fullStart, nearStart) and the
 //          near version [fullStart, indexCount).
 
-export const KIND = Object.freeze({ ROAD: 0, CAP: 1, SIDEWALK: 2, KERB: 3, SHOULDER: 4, CONCRETE: 5, STEEL: 6 });
+// BULKHEAD = the wall that closes a tube stub towards the river; drawn only while the tube middle is hidden
+export const KIND = Object.freeze({ ROAD: 0, CAP: 1, SIDEWALK: 2, KERB: 3, SHOULDER: 4, CONCRETE: 5, STEEL: 6, BULKHEAD: 7 });
+export const X_TUBE = 128; // extra-bits flag (aEdgeB.w): this vertex belongs to a closed tube
+export const TUBE_STUB = 30; // m of tube behind each portal that is always drawn
 
 const HALF = 32768;
 const F_BRIDGE = 2, F_TUNNEL = 4, F_GLOBAL = 32, F_JA = 128, F_JB = 256, F_DA = 512, F_DB = 1024;
@@ -47,6 +56,12 @@ const SW_HEIGHT = 0.15;
 const SW_BACK_DROP = 2.0; // back face of a sidewalk reaches this far below the road surface
 const SKIRT_W = 1.2; // shoulder bank: this far out ...
 const SKIRT_DROP = 2.0; // ... and this far down
+// Median side of a divided carriageway (style bit dividedLeft): the partner carriageway is a few metres away and
+// both are burned into the terrain, so the ground between them is never far below. A short, shallow bank there
+// lets the ground show in the median; the deep bank lined narrow medians with a grey V-shaped ditch.
+const MEDIAN_SKIRT_W = 0.6;
+const MEDIAN_SKIRT_DROP = 0.4;
+const S_DIVIDED_LEFT = 128; // style bit
 const DECK_THICK = 1.0; // slab + girder depth of the big bridges in bridges.bin
 const DECK_THICK_LOCAL = 2.0; // block-file decks (overpasses, raised ground roads): girder down to the burned terrain
 const BARRIER_H = 1.05;
@@ -54,6 +69,13 @@ const BARRIER_W = 0.3;
 const SHELF_W = 0.25; // gutter strip between carriageway edge and barrier when there is no sidewalk
 const ABUT_DEPTH = 10; // abutment wall height below the deck
 const TUBE_H = 5.2; // clear height of the closed tube
+const TUBE_ROOF = 0.4; // roof slab over the clear height
+const TUBE_BOTTOM = 4.0; // outer walls reach this far below the road (the tube stands in the water, never above it)
+const BULKHEAD_INSET = 2.0; // the bulkhead stands this far inside the always-drawn stub
+export const TUBE_TOP = TUBE_H + TUBE_ROOF; // roof top above the road
+const FACE_WALL = 1, FACE_CEILING = 2, FACE_SHELF = 3; // us.z of the inside faces of a tube
+const TUBE_PARTNER_MIN = 1.0; // a partner tube runs at least this far to the side ...
+const TUBE_PARTNER_REACH = 6.0; // ... and is still used this far beyond the end of one of its segments
 const MITRE_MIN_COS = 0.5; // do not mitre joins sharper than 60 degrees
 const MITRE_MAX_SCALE = 2.5;
 const KERB_INSET = 0.08; // the kerb face stands this far inside the ribbon edge (lets strips be simplified)
@@ -63,6 +85,53 @@ const LITE_TOL_Y = 0.15; // their vertical tolerance (the terrain is cut to the 
 const LITE = 0, MID = 1, DETAIL = 2, NEAR = 3; // index lists
 
 export const pierKey = (x, z) => Math.round(x * 2) + ':' + Math.round(z * 2);
+
+/**
+ * Clear half widths of a closed tube at every point of the tube edge e: metres from the centreline to the inner
+ * wall face on the left (outL) and right (outR). Normally width / 2 + the gutter shelf. The two carriageways of a
+ * twin tunnel lie closer together in the data than their widths (each tube would stand inside the other, its
+ * outer wall across the neighbour's lanes): on that side the wall goes on the mid line between the two centre
+ * lines, so the tubes share one central wall. tubes = every tube edge of the file ({pts, width}).
+ * Used by the mesher and by roads.js (wall colliders). Returns true when a side of e is shared.
+ */
+export function tubeLimits(e, tubes, outL, outR) {
+  const p = e.pts, n = p.length / 3;
+  const full = e.width / 2 + SHELF_W;
+  let shared = false;
+  for (let i = 0; i < n; i++) {
+    const x = p[i * 3], z = p[i * 3 + 2];
+    const i0 = i > 0 ? i - 1 : 0, i1 = i < n - 1 ? i + 1 : n - 1;
+    let dx = p[i1 * 3] - p[i0 * 3], dz = p[i1 * 3 + 2] - p[i0 * 3 + 2];
+    const dl = Math.hypot(dx, dz) || 1;
+    dx /= dl;
+    dz /= dl;
+    let l = full, r = full;
+    for (const o of tubes) {
+      if (o === e) continue;
+      const q = o.pts, m = q.length / 3;
+      for (let k = 0; k < m - 1; k++) {
+        const ax = q[k * 3], az = q[k * 3 + 2];
+        const bx = q[k * 3 + 3] - ax, bz = q[k * 3 + 5] - az;
+        const bl = Math.hypot(bx, bz);
+        if (bl < 1e-3) continue;
+        const along = ((x - ax) * bx + (z - az) * bz) / bl; // metres along the partner segment
+        if (along < -TUBE_PARTNER_REACH || along > bl + TUBE_PARTNER_REACH) continue;
+        const t = Math.max(0, Math.min(1, along / bl));
+        const ex = ax + bx * t - x, ez = az + bz * t - z;
+        const d = Math.hypot(ex, ez);
+        const side = ex * -dz + ez * dx; // metres to the right of our direction
+        const lat = Math.abs(side);
+        if (lat < TUBE_PARTNER_MIN || lat > 2 * full || lat < 0.7 * d) continue;
+        if (side > 0) r = Math.min(r, lat / 2);
+        else l = Math.min(l, lat / 2);
+      }
+    }
+    outL[i] = l;
+    outR[i] = r;
+    if (l < full - 1e-3 || r < full - 1e-3) shared = true;
+  }
+  return shared;
+}
 
 // ------------------------------------------------------------------------------------------ builder
 class ChunkBuilder {
@@ -289,18 +358,19 @@ function cutRange(e, n, s0, s1) {
 const shadeOf = (v) => Math.max(0, Math.min(127, Math.round(v * 127)));
 
 // --------------------------------------------------------------------------------------- pieces
-function emitRibbon(ck, e, n, hw) {
+function emitRibbon(ck, e, n, hw, limL, limR) {
   const p = e.pts;
   const L = cum[n - 1];
   let pl = -1, pr = -1;
   for (let i = 0; i < n; i++) {
+    const hl = limL ? Math.min(hw, limL[i]) : hw, hr = limR ? Math.min(hw, limR[i]) : hw; // tube: up to the wall
     const g = i < n - 1 ? (i > 0 ? (gr[i] + gr[i - 1]) / 2 : gr[0]) : gr[n - 2];
     const d = i < n - 1 ? i : n - 2;
     const il = 1 / Math.hypot(g, 1);
     const nx = -g * fx[d] * il, nz = -g * fz[d] * il;
     const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
-    const l = ck.v(x - rx[i] * hw, y, z - rz[i] * hw, nx, il, nz, -hw, cum[i], L, KIND.ROAD, 127);
-    const r = ck.v(x + rx[i] * hw, y, z + rz[i] * hw, nx, il, nz, hw, cum[i], L, KIND.ROAD, 127);
+    const l = ck.v(x - rx[i] * hl, y, z - rz[i] * hl, nx, il, nz, -hl, cum[i], L, KIND.ROAD, 127);
+    const r = ck.v(x + rx[i] * hr, y, z + rz[i] * hr, nx, il, nz, hr, cum[i], L, KIND.ROAD, 127);
     if (i > 0) ck.quad(DETAIL, pl, pr, r, l);
     pl = l;
     pr = r;
@@ -366,6 +436,8 @@ function emitCap(ck, e, n, hw, end, withSkirt, segs) {
 
 /** Shoulder skirt along [s0, s1] on one side (sgn = +1 right, -1 left). */
 function emitSkirt(ck, e, n, hw, sgn, s0, s1) {
+  const median = sgn < 0 && (e.style & S_DIVIDED_LEFT) !== 0;
+  const out = median ? MEDIAN_SKIRT_W : SKIRT_W, drop = median ? MEDIAN_SKIRT_DROP : SKIRT_DROP;
   const m = cutRange(e, n, s0, s1);
   let pt = -1;
   for (let k = 0; k < m; k++) {
@@ -373,7 +445,7 @@ function emitSkirt(ck, e, n, hw, sgn, s0, s1) {
     const ul = Math.hypot(ux, uz) || 1;
     const nx = (ux / ul) * 0.55, nz = (uz / ul) * 0.55;
     const t = ck.v(cX[k] + ux * hw, cY[k], cZ[k] + uz * hw, nx, 0.83, nz, 0, cS[k], 0, KIND.SHOULDER, 127);
-    ck.v(cX[k] + ux * (hw + SKIRT_W), cY[k] - SKIRT_DROP, cZ[k] + uz * (hw + SKIRT_W), nx, 0.83, nz, 1, cS[k], 0, KIND.SHOULDER, 100);
+    ck.v(cX[k] + ux * (hw + out), cY[k] - drop, cZ[k] + uz * (hw + out), nx, 0.83, nz, 1, cS[k], 0, KIND.SHOULDER, 100);
     if (k > 0) ck.quad(NEAR, pt, pt + 1, t + 1, t);
     pt = t;
   }
@@ -452,17 +524,29 @@ function emitSidewalk(ck, e, n, inner, sgn, s0, s1, withBack, lite) {
 
 /**
  * Bridge deck structure along the whole edge: gutter shelf or walkway, barriers, fascia, underside.
- * tube = closed box (walls + roof) for the over-water tunnel. Returns the slab half widths [left, right].
+ * tube = closed box (walls + roof) for the over-water tunnel; limL / limR = its clear half widths per point
+ * (tubeLimits): a side narrower than the shelf line is a wall shared with the partner tube and gets the inner
+ * face only. Returns the slab half widths [left, right] (at the first point for a tube).
  */
-function emitDeck(ck, e, n, hw, tube, deepFascia) {
+function emitDeck(ck, e, n, hw, tube, deepFascia, limL, limR) {
   const p = e.pts;
   const swL = !tube && (e.flags & F_SWL) !== 0, swR = !tube && (e.flags & F_SWR) !== 0;
   const L = cum[n - 1];
   if (swL) emitSidewalk(ck, e, n, hw, -1, 0, L, false, true);
   if (swR) emitSidewalk(ck, e, n, hw, 1, 0, L, false, true);
   const oL = hw + (swL ? SW_WIDTH : SHELF_W), oR = hw + (swR ? SW_WIDTH : SHELF_W);
+  let sharedL = false, sharedR = false;
+  if (tube && limL) {
+    for (let i = 0; i < n; i++) {
+      if (limL[i] < oL - 1e-3) sharedL = true;
+      if (limR[i] < oR - 1e-3) sharedR = true;
+    }
+  }
+  // inner wall offset and outer slab extent of a side at point i
+  const inner = (side, i) => (tube && limL ? (side ? limR[i] : limL[i]) : side ? oR : oL);
+  const outer = (side, i) => inner(side, i) + ((side ? sharedR : sharedL) ? 0 : BARRIER_W);
   const wallH = tube ? TUBE_H : BARRIER_H;
-  const bottom = tube ? 1.5 : deepFascia ? 3.0 : e.flags & F_GLOBAL ? DECK_THICK : DECK_THICK_LOCAL;
+  const bottom = tube ? TUBE_BOTTOM : deepFascia ? 3.0 : e.flags & F_GLOBAL ? DECK_THICK : DECK_THICK_LOCAL;
   const prev = [-1, -1];
   let prevU = -1, prevRoof = -1;
   for (let i = 0; i < n; i++) {
@@ -470,48 +554,51 @@ function emitDeck(ck, e, n, hw, tube, deepFascia) {
     const s = cum[i];
     for (let side = 0; side < 2; side++) {
       const sgn = side ? 1 : -1;
-      const o = side ? oR : oL;
+      const o = inner(side, i);
+      const shared = side ? sharedR : sharedL;
       const sw = side ? swR : swL;
       const ux = rx[i] * sgn, uz = rz[i] * sgn;
       const ul = Math.hypot(ux, uz) || 1;
       const hx = ux / ul, hz = uz / ul;
       const base = y + (sw ? SW_HEIGHT : 0);
-      const top = y + wallH + (tube ? 0.4 : 0);
+      const top = y + wallH + (tube ? TUBE_ROOF : 0);
       const xi = x + ux * o, zi = z + uz * o;
       const xo = x + ux * (o + BARRIER_W), zo = z + uz * (o + BARRIER_W);
-      const xe = x + ux * hw, ze = z + uz * hw;
+      const he = Math.min(hw, o);
+      const xe = x + ux * he, ze = z + uz * he;
       // 0,1 shelf (carriageway edge -> barrier foot)   2,3 inner face   4,5 barrier top   6,7 outer face / fascia
-      const v0 = ck.v(xe, y, ze, 0, 1, 0, 0, s, 0, KIND.CONCRETE, 105);
-      ck.v(xi, y, zi, 0, 1, 0, SHELF_W, s, 0, KIND.CONCRETE, 96);
-      ck.v(xi, base, zi, -hx, 0, -hz, s, 0, 0, KIND.CONCRETE, tube ? 70 : 92);
-      ck.v(xi, y + wallH, zi, -hx, 0, -hz, s, wallH, 0, KIND.CONCRETE, tube ? 95 : 122);
+      const v0 = ck.v(xe, y, ze, 0, 1, 0, 0, s, tube ? FACE_SHELF : 0, KIND.CONCRETE, 105);
+      ck.v(xi, y, zi, 0, 1, 0, SHELF_W, s, tube ? FACE_SHELF : 0, KIND.CONCRETE, 96);
+      ck.v(xi, base, zi, -hx, 0, -hz, s, 0, tube ? FACE_WALL : 0, KIND.CONCRETE, tube ? 100 : 92);
+      ck.v(xi, y + wallH, zi, -hx, 0, -hz, s, wallH, tube ? FACE_WALL : 0, KIND.CONCRETE, tube ? 112 : 122);
       ck.v(xi, top, zi, 0, 1, 0, s, 0, 0, KIND.CONCRETE, 127);
       ck.v(xo, top, zo, 0, 1, 0, s, BARRIER_W, 0, KIND.CONCRETE, 127);
       ck.v(xo, top, zo, hx, 0, hz, s, top - y + bottom, 0, KIND.CONCRETE, 122);
       ck.v(xo, y - bottom, zo, hx, 0, hz, s, 0, 0, KIND.CONCRETE, 84);
       const q = prev[side];
       if (q >= 0) {
-        if (!sw) ck.quad(MID, q, q + 1, v0 + 1, v0);
+        if (!sw && !shared) ck.quad(MID, q, q + 1, v0 + 1, v0);
         ck.quad(MID, q + 2, q + 3, v0 + 3, v0 + 2);
         if (!tube) ck.quad(MID, q + 4, q + 5, v0 + 5, v0 + 4);
-        ck.quad(MID, q + 6, q + 7, v0 + 7, v0 + 6);
+        if (!shared) ck.quad(MID, q + 6, q + 7, v0 + 7, v0 + 6);
       }
       prev[side] = v0;
     }
     // underside (left outer -> right outer), facing down
-    const lx = x - rx[i] * (oL + BARRIER_W), lz = z - rz[i] * (oL + BARRIER_W);
-    const rx2 = x + rx[i] * (oR + BARRIER_W), rz2 = z + rz[i] * (oR + BARRIER_W);
+    const eL = outer(0, i), eR = outer(1, i), iL = inner(0, i), iR = inner(1, i);
+    const lx = x - rx[i] * eL, lz = z - rz[i] * eL;
+    const rx2 = x + rx[i] * eR, rz2 = z + rz[i] * eR;
     const u = ck.v(lx, y - bottom, lz, 0, -1, 0, -oL, s, 0, KIND.CONCRETE, 52);
     ck.v(rx2, y - bottom, rz2, 0, -1, 0, oR, s, 0, KIND.CONCRETE, 52);
     if (prevU >= 0) ck.quad(MID, prevU, prevU + 1, u + 1, u);
     prevU = u;
     if (tube) {
       // roof: inside ceiling (facing down) and outside top (facing up)
-      const il = x - rx[i] * oL, ilz = z - rz[i] * oL, ir = x + rx[i] * oR, irz = z + rz[i] * oR;
-      const r0 = ck.v(il, y + wallH, ilz, 0, -1, 0, -oL, s, 0, KIND.CONCRETE, 60);
-      ck.v(ir, y + wallH, irz, 0, -1, 0, oR, s, 0, KIND.CONCRETE, 60);
-      ck.v(lx, y + wallH + 0.4, lz, 0, 1, 0, -oL, s, 0, KIND.CONCRETE, 120);
-      ck.v(rx2, y + wallH + 0.4, rz2, 0, 1, 0, oR, s, 0, KIND.CONCRETE, 120);
+      const il = x - rx[i] * iL, ilz = z - rz[i] * iL, ir = x + rx[i] * iR, irz = z + rz[i] * iR;
+      const r0 = ck.v(il, y + wallH, ilz, 0, -1, 0, -iL, s, FACE_CEILING, KIND.CONCRETE, 96);
+      ck.v(ir, y + wallH, irz, 0, -1, 0, iR, s, FACE_CEILING, KIND.CONCRETE, 96);
+      ck.v(lx, y + wallH + TUBE_ROOF, lz, 0, 1, 0, -eL, s, 0, KIND.CONCRETE, 120);
+      ck.v(rx2, y + wallH + TUBE_ROOF, rz2, 0, 1, 0, eR, s, 0, KIND.CONCRETE, 120);
       if (prevRoof >= 0) {
         ck.quad(MID, prevRoof, prevRoof + 1, r0 + 1, r0);
         ck.quad(MID, prevRoof + 2, prevRoof + 3, r0 + 3, r0 + 2);
@@ -519,7 +606,33 @@ function emitDeck(ck, e, n, hw, tube, deepFascia) {
       prevRoof = r0;
     }
   }
-  return [oL + BARRIER_W, oR + BARRIER_W];
+  return [outer(0, 0), outer(1, 0)];
+}
+
+/**
+ * Wall across the whole tube section at arclength s, facing dir (+1 towards B, -1 towards A): it closes the
+ * always-drawn stub behind a portal towards the hidden middle of the tube (KIND.BULKHEAD, see the header).
+ */
+function emitBulkhead(ck, e, n, s, dir, limL, limR, hw) {
+  const p = e.pts;
+  let i = 0;
+  while (i < n - 2 && cum[i + 1] < s) i++;
+  const l = cum[i + 1] - cum[i];
+  const t = l > 1e-6 ? Math.max(0, Math.min(1, (s - cum[i]) / l)) : 0;
+  // a shared (central) wall has no outer face: the bulkhead ends on it; elsewhere it covers the outer wall too
+  const ext = (lim) => { const o = lim[i] + (lim[i + 1] - lim[i]) * t; return o < hw + SHELF_W - 1e-3 ? o : o + BARRIER_W; };
+  const wl = ext(limL), wr = ext(limR);
+  const x = p[i * 3] + (p[i * 3 + 3] - p[i * 3]) * t;
+  const y = p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * t;
+  const z = p[i * 3 + 2] + (p[i * 3 + 5] - p[i * 3 + 2]) * t;
+  const qx = -fz[i], qz = fx[i];
+  const nx = fx[i] * dir, nz = fz[i] * dir;
+  const y0 = y - TUBE_BOTTOM, y1 = y + TUBE_TOP;
+  const a = ck.v(x - qx * wl, y1, z - qz * wl, nx, 0, nz, -wl, y1 - y0, 0, KIND.BULKHEAD, 112);
+  ck.v(x + qx * wr, y1, z + qz * wr, nx, 0, nz, wr, y1 - y0, 0, KIND.BULKHEAD, 112);
+  ck.v(x + qx * wr, y0, z + qz * wr, nx, 0, nz, wr, 0, 0, KIND.BULKHEAD, 78);
+  ck.v(x - qx * wl, y0, z - qz * wl, nx, 0, nz, -wl, 0, 0, KIND.BULKHEAD, 78);
+  ck.quad(MID, a, a + 1, a + 2, a + 3);
 }
 
 /** Abutment wall across the slab at an edge end, two-sided, from just under the surface downwards. */
@@ -695,6 +808,19 @@ export function buildRoadMeshes(data, opts = {}) {
     }
     return { others, bridges };
   };
+  const isTube = (e) => (e.flags & F_WATER) !== 0 && (e.flags & F_TUNNEL) !== 0;
+  const tubeEdges = edges.filter(isTube);
+  let tubeL = new Float64Array(64), tubeR = new Float64Array(64);
+  /** True when no other tube edge continues through the node at `end` of edge ei: that end is a portal. */
+  const isPortal = (ei, end) => {
+    const e = edges[ei];
+    const l = ends.get(end ? e.b : e.a);
+    for (let k = 0; k < l.length; k += 2) {
+      if (l[k] === ei && l[k + 1] === end) continue;
+      if (isTube(edges[l[k]])) return false;
+    }
+    return true;
+  };
 
   for (let ei = 0; ei < edges.length; ei++) {
     const e = edges[ei];
@@ -710,11 +836,17 @@ export function buildRoadMeshes(data, opts = {}) {
     const n = prepare(e, jA, jB);
     const hw = e.width / 2;
     const L = cum[n - 1];
-    const tube = (e.flags & F_WATER) !== 0 && (e.flags & F_TUNNEL) !== 0;
+    const tube = isTube(e);
+    const xb = tube ? e.extra | X_TUBE : e.extra; // extra bits written into this edge's vertices
+    ck.b3 = xb;
     const causeway = (e.flags & F_WATER) !== 0 && !tube;
     const deck = (e.flags & F_BRIDGE) !== 0 || tube || causeway;
 
-    emitRibbon(ck, e, n, hw);
+    if (tube) {
+      if (n > tubeL.length) { tubeL = new Float64Array(n * 2); tubeR = new Float64Array(n * 2); }
+      tubeLimits(e, tubeEdges, tubeL, tubeR);
+      emitRibbon(ck, e, n, hw, tubeL, tubeR);
+    } else emitRibbon(ck, e, n, hw);
     // caps are plain asphalt at junctions; elsewhere they continue the edge's surface variant
     // The skirt ring around a cap is only worth its triangles where the rim is exposed: dead ends
     // and roads without any sidewalk. Caps inside junctions are mostly covered, so they are coarser.
@@ -723,14 +855,18 @@ export function buildRoadMeshes(data, opts = {}) {
       if (end ? jB : jA) continue;
       const junction = (e.flags & (end ? F_JB : F_JA)) !== 0;
       const dead = (e.flags & (end ? F_DB : F_DA)) !== 0;
-      ck.b3 = junction ? e.extra & ~3 : e.extra;
+      ck.b3 = junction ? xb & ~3 : xb;
       emitCap(ck, e, n, hw, end, !deck && (dead || !anySw), junction ? (hw > 5.5 ? 6 : 5) : hw > 5.5 ? 8 : 6);
     }
-    ck.b3 = e.extra;
+    ck.b3 = xb;
 
     if (deck) {
-      const [wl, wr] = emitDeck(ck, e, n, hw, tube, causeway);
-      if (!tube) {
+      const [wl, wr] = emitDeck(ck, e, n, hw, tube, causeway, tube ? tubeL : null, tube ? tubeR : null);
+      if (tube) {
+        const sIn = TUBE_STUB - BULKHEAD_INSET;
+        if (L > sIn && isPortal(ei, 0)) emitBulkhead(ck, e, n, sIn, 1, tubeL, tubeR, hw);
+        if (L > sIn && isPortal(ei, 1)) emitBulkhead(ck, e, n, L - sIn, -1, tubeL, tubeR, hw);
+      } else {
         for (let end = 0; end < 2; end++) {
           const { others, bridges } = hasOtherBridge(ei, end);
           const isEnd = bridges === 0 && (others > 0 || data.global || (e.flags & (end ? F_DB : F_DA)) !== 0);

@@ -3,6 +3,8 @@
 // * loads data/landmarks.json (pipeline/landmarks.py) and the model modules listed in registry.js
 // * instantiates models in range (landmark.viewRange x drawDistance; a cheap `lod.far` version
 //   beyond lod.distance), ground-snapped to game.world.heightAt, at most one build per frame
+// * builds the models that are not in range yet ahead of time, nearest first, one per idle callback, while
+//   the game is not being played (menus, garage, map, pause, screen fades): see "idle prebuild" below
 // * exposes their colliders through game.world.colliderProviders (queryObstacles)
 // * discovery: first time the player is within landmark.discoverRadius -> profile.discover(id),
 //   profile.addMoney(reward) and event 'discovery' {landmarkId, name, count, total, reward, blurb, city, category}
@@ -40,6 +42,9 @@ const STAND_IN = true; // extrude landmark.standIn for replaced buildings that h
 // and the ones around the spawn point are built behind the loading screen instead of during the first drive.
 const PREWARM_RADIUS = 9000; // m around the spawn point
 const PREWARM_BUDGET_MS = 1800; // total main-thread time spent on that at boot
+const IDLE_RADIUS = 40000; // m from the focus: models closer than this are prebuilt in idle time
+const IDLE_TIMEOUT_MS = 1500; // an idle callback is forced after this long without an idle period
+const IDLE_FADE = 0.6; // screen fade above which a hitch cannot be seen
 const STAND_IN_WALL = 0xb9b5ab;
 const STAND_IN_ROOF = 0x8d8e8b;
 
@@ -500,6 +505,58 @@ export function create(game) {
   }
   let prewarmStats = null;
 
+  // ---- idle prebuild ---------------------------------------------------------------------------
+  // A model outside the prewarm radius used to be built in the frame it first came into range: one frame of
+  // 30-150 ms in the middle of a drive. Models are now built ahead of time and parked, nearest first, one per
+  // idle callback, and only while the game is not being played: a build blocks the main thread for its 30-150 ms,
+  // which shows as a stutter of the traffic even when the player's car stands still (measured: a 172 ms frame
+  // when the car pulled away while a build was running). A model whose shape follows data that is
+  // not loaded yet at that distance (module.signature: the road-fitted bridges) may be thrown away again by
+  // unpark() when it comes into range and is then built on demand, as before: wasted idle time, nothing worse.
+  let idleHandle = 0;
+  let idleBuilt = 0;
+  const ric = globalThis.requestIdleCallback
+    ? (fn) => globalThis.requestIdleCallback(fn, { timeout: IDLE_TIMEOUT_MS })
+    : (fn) => setTimeout(fn, 250);
+  const cancelRic = globalThis.cancelIdleCallback ? (h) => globalThis.cancelIdleCallback(h) : (h) => clearTimeout(h);
+
+  function idleAllowed() {
+    if (game.paused || !DISCOVER_MODES.has(game.mode)) return true; // pause, menus, garage, map
+    return (game.pipeline?.post?.uFade?.value ?? 0) > IDLE_FADE; // faded out: teleport, loading
+  }
+
+  function idleStep() {
+    idleHandle = 0;
+    if (!recs.length) return;
+    idleHandle = ric(idleStep);
+    if (building || pending || !idleAllowed()) return;
+    let best = null;
+    let loading = 0;
+    for (const rec of recs) {
+      if (rec.holder || rec.mod === null || rec.idleDone || !(rec.dist < IDLE_RADIUS)) continue;
+      if (rec.mod === false) {
+        loading++; // module on its way
+        continue;
+      }
+      if (!best || rec.dist < best.dist) best = rec;
+    }
+    if (!best) return;
+    if (best.mod === undefined) {
+      if (loading < 2) loadModule(best); // fetches the module; it is built in a later idle slot
+      return;
+    }
+    best.idleDone = true; // one attempt per model: a failed build is not retried here
+    building = true;
+    try {
+      buildLevel(best, false);
+      if (best.mod.lod && best.mod.lod.far) buildLevel(best, true);
+      park(best);
+      idleBuilt++;
+    } finally {
+      building = false;
+    }
+  }
+
   const sys = {
     name: 'landmarks',
     get list() {
@@ -553,6 +610,7 @@ export function create(game) {
       world.colliderProviders.push(provider);
       offs.push(game.events.on('teleport', () => (tEval = 1e9)));
       await prewarm();
+      idleHandle = ric(idleStep);
     },
 
     update(dt) {
@@ -606,11 +664,13 @@ export function create(game) {
       return {
         total: recs.length, models: Object.keys(MODELS).length, discovered: discoveredCount(),
         loaded, standIns, near, far, triangles: tris, colliders, beacons: beacons.filter((b) => b && b.visible).length,
-        prewarm: prewarmStats,
+        prewarm: prewarmStats, idleBuilt,
       };
     },
 
     dispose() {
+      if (idleHandle) cancelRic(idleHandle);
+      idleHandle = 0;
       for (const rec of recs) unload(rec);
       for (const b of beacons) {
         if (!b) continue;

@@ -411,6 +411,35 @@ function water(v) {
   return b.finish();
 }
 
+/**
+ * Low kerb-line barrier, 3.5 m: v0 = two water-filled plastic blocks (red | white) as one piece, v1 = a low
+ * concrete block. Sides + the two outer end caps only (no cap at the joint): 28 tris.
+ */
+function rail(v) {
+  const b = new Builder();
+  if (v === 1) {
+    const prof = [[-0.27, -SKIRT], [-0.27, 0.1], [-0.15, 0.34], [-0.12, 0.8], [0.12, 0.8], [0.15, 0.34], [0.27, 0.1], [0.27, -SKIRT]];
+    b.extrudeX(prof, -1.75, 1.75, C.concrete, RECT.jersey, true, {
+      vMin: 0, vMax: 0.8, capCol: hex(0xa9a69c), colorOf: (k) => (k === 3 ? [236, 234, 226] : C.concrete),
+    });
+    return b.finish();
+  }
+  const prof = [[-0.25, -SKIRT], [-0.25, 0.2], [-0.15, 0.85], [0.15, 0.85], [0.25, 0.2], [0.25, -SKIRT]];
+  for (const [x0, x1, col] of [[-1.75, 0, C.red], [0, 1.75, C.white]]) {
+    b.extrudeX(prof, x0, x1, col, RECT.water, false, { vMin: 0, vMax: 1.0, colorOf: (k) => (k === 2 ? col.map((c) => Math.min(255, c * 1.08)) : col) });
+  }
+  endCaps(b, prof, -1.75, 1.75, [190, 60, 52], [200, 200, 196]);
+  return b.finish();
+}
+function endCaps(b, prof, x0, x1, col0, col1 = col0) {
+  for (const [x, nx, col] of [[x0, -1, col0], [x1, 1, col1]]) {
+    const pts = nx < 0 ? prof.slice().reverse() : prof;
+    for (let k = 1; k < pts.length - 1; k++) {
+      b.tri([x, pts[0][1], pts[0][0]], [x, pts[k][1], pts[k][0]], [x, pts[k + 1][1], pts[k + 1][0]], col, RECT.white, { ao: 0.75 });
+    }
+  }
+}
+
 function tyres(v) {
   const b = new Builder();
   const col = v === 1 ? hex(0xe9e9e4) : v === 2 ? hex(0xd23a2e) : C.tyre;
@@ -810,7 +839,7 @@ const VARIANTS = {
   [T.JERSEY]: [0, 1], [T.WATER]: [0, 1], [T.TYRES]: [0, 1, 2], [T.CONE]: [0], [T.CHEVRON]: [0, 1, 2, 3], [T.ARROW]: [0, 1],
   [T.CLOSED]: [0], [T.FENCE]: [0, 1, 5], [T.BUNTING]: [0], [T.FLAG]: [0, 4], [T.HAY]: [0, 1], [T.FOAM]: [0, 1], [T.DIST]: [0, 1, 2],
   [T.GANTRY]: [0], [T.HUT]: [0], [T.STAND]: [0, 1], [T.CROWD]: [0, 1], [T.TOWER]: [0], [T.CANNON]: [0], [T.ARCH]: [0, 1, 2, 3],
-  [T.PYLON]: [0, 1], [T.BANNER]: [0], [T.TRUCK]: [0, 1, 2],
+  [T.PYLON]: [0, 1], [T.BANNER]: [0], [T.TRUCK]: [0, 1, 2], [T.RAIL]: [0, 1],
 };
 export function variantsOf(type) { return VARIANTS[type] || [0]; }
 
@@ -839,6 +868,7 @@ function make(type, v, w, cx) {
     case T.PYLON: return pylon(v);
     case T.BANNER: return streetBanner(w, cx);
     case T.TRUCK: return truck(v);
+    case T.RAIL: return rail(v);
     default: throw new Error('[track] unknown piece type ' + type);
   }
 }
