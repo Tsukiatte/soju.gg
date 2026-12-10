@@ -59,11 +59,22 @@ const SKIRT_DROP = 2.0; // ... and this far down
 // Median side of a divided carriageway (style bit dividedLeft): the partner carriageway is a few metres away and
 // both are burned into the terrain, so the ground between them is never far below. A short, shallow bank there
 // lets the ground show in the median; the deep bank lined narrow medians with a grey V-shaped ditch.
-// Widened to a near-flat apron: each side reaches 3.5 m toward its partner, so medians up to ~7 m are covered
-// edge to edge (the two aprons meet in a shallow 0.3 m dip; any overlap sits under the partner's surface).
-const MEDIAN_SKIRT_W = 3.5;
-const MEDIAN_SKIRT_DROP = 0.3;
+// Where the partner carriageway is found alongside, emitMedian fills the strip instead (no skirt there).
+const MEDIAN_SKIRT_W = 0.6;
+const MEDIAN_SKIRT_DROP = 0.4;
 const S_DIVIDED_LEFT = 128; // style bit
+// Median fill between the two carriageways of a divided road (emitMedian): a raised island whose two kerbs stand
+// on the two inner ribbon edges, its top following each edge's height (no trench, no step between the halves).
+const MED_MIN = 0.3; // inner edges closer than this: nothing to fill
+const MED_MAX = 14; // ... further apart than this: not a median, the sides keep their skirts
+const MED_NARROW = 3; // narrower medians are concrete, wider ones verge-coloured
+const MED_KERB = 0.15; // kerb height above the ribbon edge
+const MED_KERB_DROP = 0.1; // kerb face reaches this far below the ribbon edge
+const MED_STEP = 4; // m between pairing samples along the edge
+const MED_TAPER = 6; // m over which the island narrows to a nose where the pairing starts / stops
+const MED_JUNCTION = 0.5;
+const MED_PAVE_DROP = 0.04; // at-grade median paving sits this far below the ribbon edges // m kept clear beyond an edge's junction trim (crosswalk, turning traffic)
+const MED_COS = -0.9; // partner segment must run against our direction at least this much (cos)
 const DECK_THICK = 1.0; // slab + girder depth of the big bridges in bridges.bin
 const DECK_THICK_LOCAL = 2.0; // block-file decks (overpasses, raised ground roads): girder down to the burned terrain
 const BARRIER_H = 1.05;
@@ -459,6 +470,153 @@ function emitSkirt(ck, e, n, hw, sgn, s0, s1) {
   }
 }
 
+/**
+ * Median island on the left (median) side of the divided carriageway e, against its partner carriageways `cands`
+ * (same road, running the other way; each {e, x0, z0, x1, z1} with a plan bounding box). Sampled every MED_STEP m
+ * so the pairing can start and stop along the edge. Of each pair the eastbound side draws the island, kerb to
+ * kerb, so a pair is never filled twice; the other one only leaves out its skirt there. Both sides must be in this
+ * block's edge list (a pair split across block files keeps its narrow skirts). The island tapers
+ * to a nose where the pairing starts / stops and at square (junction, dead) ends: tapA / tapB.
+ * Returns the [s0, s1, ...] ranges along e where the median skirt is not needed.
+ */
+function emitMedian(ck, e, n, hw, cands, tapA, tapB) {
+  const p = e.pts, L = cum[n - 1];
+  // the ribbon runs on to the junction centre: the island stops where the junction box starts (trim + a margin)
+  const sLo = e.flags & F_JA ? e.trimA + MED_JUNCTION : 0, sHi = e.flags & F_JB ? L - e.trimB - MED_JUNCTION : L;
+  const S = []; // samples: [s, px, py, pz, lx, lz, qx, qy, qz, g, own, node]
+  for (let i = 0; i < n - 1; i++) {
+    const l = cum[i + 1] - cum[i];
+    const nk = Math.max(1, Math.ceil(l / MED_STEP));
+    const last = i === n - 2;
+    const ax = p[i * 3] - rx[i] * hw, az = p[i * 3 + 2] - rz[i] * hw, ay = p[i * 3 + 1];
+    const bx = p[i * 3 + 3] - rx[i + 1] * hw, bz = p[i * 3 + 5] - rz[i + 1] * hw, by = p[i * 3 + 4];
+    const lx = fz[i], lz = -fx[i];
+    // the carriageway heading east draws the island (its partner heads west): one owner at every spot, the same
+    // one along a whole road, so consecutive islands never overlap where the two sides split into edges differently
+    const own = fx[i] > 0 || (fx[i] === 0 && fz[i] > 0) ? 1 : 0;
+    for (let k = 0; k <= (last ? nk : nk - 1); k++) {
+      const t = k / nk;
+      const px = ax + (bx - ax) * t, py = ay + (by - ay) * t, pz = az + (bz - az) * t;
+      let best = null;
+      for (const c of cands) {
+        const o = c.e, ow = o.width / 2, R = MED_MAX + ow + 1;
+        if (px < c.x0 - R || px > c.x1 + R || pz < c.z0 - R || pz > c.z1 + R) continue;
+        const q = o.pts, m = q.length / 3;
+        for (let j = 0; j < m - 1; j++) {
+          const qax = q[j * 3], qaz = q[j * 3 + 2];
+          let dx = q[j * 3 + 3] - qax, dz = q[j * 3 + 5] - qaz;
+          const dl = Math.hypot(dx, dz);
+          if (dl < 1e-3) continue;
+          dx /= dl;
+          dz /= dl;
+          if (dx * fx[i] + dz * fz[i] > MED_COS) continue;
+          const a = (px - qax) * dx + (pz - qaz) * dz;
+          if (a < -0.5 || a > dl + 0.5) continue;
+          const tt = Math.max(0, Math.min(1, a / dl));
+          const qx = qax + dx * dl * tt + dz * ow, qz = qaz + dz * dl * tt - dx * ow; // partner's left (inner) edge
+          const g = (qx - px) * lx + (qz - pz) * lz;
+          if (g < MED_MIN || g > MED_MAX || (best && g >= best[9])) continue;
+          if (Math.abs((qx - px) * fx[i] + (qz - pz) * fz[i]) > 1 + 0.3 * g) continue;
+          const qy = q[j * 3 + 1] + (q[j * 3 + 4] - q[j * 3 + 1]) * tt;
+          if (Math.abs(qy - py) > Math.max(1, 0.3 * g)) continue;
+          best = [0, 0, 0, 0, 0, 0, qx, qy, qz, g, own, 0];
+        }
+      }
+      if (!best) { S.push(null); continue; }
+      best[0] = cum[i] + l * t; best[1] = px; best[2] = py; best[3] = pz; best[4] = lx; best[5] = lz; best[11] = k === 0 ? 1 : 0;
+      S.push(best);
+    }
+  }
+  const free = [];
+  let i = 0;
+  while (i < S.length) {
+    if (!S[i]) { i++; continue; }
+    let j = i;
+    while (j + 1 < S.length && S[j + 1] && S[j + 1][10] === S[i][10]) j++;
+    // the raised island keeps out of the junction boxes [sLo, sHi]; the rest of the run is paved at grade
+    let i2 = i, j2 = j;
+    while (i2 <= j && S[i2][0] < sLo) i2++;
+    while (j2 >= i && S[j2][0] > sHi) j2--;
+    if (S[j][0] - S[i][0] >= 2 * MED_STEP) {
+      free.push(S[i][0], S[j][0]);
+      if (S[i][10]) {
+        if (j2 > i2 && S[j2][0] - S[i2][0] >= 2 * MED_STEP) {
+          const tA = S[i2][0] > 0.5 || tapA, tB = S[j2][0] < L - 0.5 || tapB;
+          emitIsland(ck, S, i2, j2, tA, tB);
+          if (tA) {
+            let k = i2;
+            while (k < j2 && S[k][0] < S[i2][0] + MED_TAPER) k++;
+            emitPave(ck, S, i, k);
+          }
+          if (tB) {
+            let k = j2;
+            while (k > i2 && S[k][0] > S[j2][0] - MED_TAPER) k--;
+            emitPave(ck, S, k, j);
+          }
+        } else emitPave(ck, S, i, j);
+      }
+    }
+    i = j + 1;
+  }
+  return free;
+}
+
+/** Island over the samples S[i..j] (see emitMedian), tapered at the run ends tA / tB. */
+function emitIsland(ck, S, i, j, tA, tB) {
+  let gs = 0;
+  for (let k = i; k <= j; k++) gs += S[k][9];
+  const narrow = gs / (j - i + 1) < MED_NARROW;
+  const kind = narrow ? KIND.KERB : KIND.SHOULDER;
+  const sA = S[i][0], sB = S[j][0];
+  let prev = -1, gPrev = -1;
+  for (let k = i; k <= j; k++) {
+    const m = S[k];
+    const s = m[0];
+    let w = 1;
+    if (tA) w = Math.min(w, (s - sA) / MED_TAPER);
+    if (tB) w = Math.min(w, (sB - s) / MED_TAPER);
+    w = Math.max(0, w);
+    // straight stretches: skip samples that add nothing (kept: nodes, run ends, taper, a change in width)
+    if (k !== i && k !== j && w >= 1 && !m[11] && Math.abs(m[9] - gPrev) < 0.25) {
+      const nx = S[k + 1];
+      if (nx && nx[11] === 0 && Math.abs(nx[9] - gPrev) < 0.25) continue;
+    }
+    gPrev = m[9];
+    const px = m[1], py = m[2], pz = m[3], lx = m[4], lz = m[5];
+    const qx = px + (m[6] - px) * w, qy = py + (m[7] - py) * w, qz = pz + (m[8] - pz) * w;
+    const g = m[9] * w;
+    // 0 top near side, 1 top far side, 2/3 near kerb top/bottom, 4/5 far kerb top/bottom
+    const v = ck.v(px, py + MED_KERB, pz, 0, 1, 0, 1, s, 0, kind, 122);
+    ck.v(qx, qy + MED_KERB, qz, 0, 1, 0, 1 + g, s, 0, kind, 122);
+    ck.v(px, py + MED_KERB, pz, -lx, 0, -lz, 0, MED_KERB, 0, KIND.KERB, 112);
+    ck.v(px, py - MED_KERB_DROP, pz, -lx, 0, -lz, 0, 0, 0, KIND.KERB, 88);
+    ck.v(qx, qy + MED_KERB, qz, lx, 0, lz, 0, MED_KERB, 0, KIND.KERB, 112);
+    ck.v(qx, qy - MED_KERB_DROP, qz, lx, 0, lz, 0, 0, 0, KIND.KERB, 88);
+    if (prev >= 0) {
+      ck.quad(DETAIL, prev, prev + 1, v + 1, v);
+      ck.quad(NEAR, prev + 2, prev + 3, v + 3, v + 2); // kerb faces: near version only, like the skirts
+      ck.quad(NEAR, prev + 4, prev + 5, v + 5, v + 4);
+    }
+    prev = v;
+  }
+}
+
+/**
+ * Median paved at grade over the samples S[k0..k1]: beside a tapered nose and inside junction mouths, so no
+ * ground shows there. 4 cm low: under the ribbons and under the junction caps (CAP_DROP), never coplanar.
+ */
+function emitPave(ck, S, k0, k1) {
+  if (k1 <= k0) return;
+  let pv = -1;
+  for (let k = k0; k <= k1; k++) {
+    const m = S[k];
+    const a = ck.v(m[1], m[2] - MED_PAVE_DROP, m[3], 0, 1, 0, 0, m[0], 0, KIND.SHOULDER, 118);
+    ck.v(m[6], m[7] - MED_PAVE_DROP, m[8], 0, 1, 0, 0, m[0], 0, KIND.SHOULDER, 118);
+    if (pv >= 0) ck.quad(DETAIL, pv, pv + 1, a + 1, a);
+    pv = a;
+  }
+}
+
 /** Drop cut points that lie within tol of the chord between their kept neighbours (in place). */
 function simplifyCut(m, tol) {
   let w = 1, k0 = 0;
@@ -832,6 +990,32 @@ export function buildRoadMeshes(data, opts = {}) {
     return true;
   };
 
+  // Median candidates: one-way / divided ground carriageways, grouped by road (name, or class when unnamed)
+  const medKey = (e) => {
+    if (e.flags & (F_BRIDGE | F_WATER) || e.pts.length < 6) return null;
+    if (!(e.style & S_DIVIDED_LEFT) && e.lanesB !== 0) return null;
+    return e.name ? 'n' + e.name : 'c' + e.cls;
+  };
+  const medGroups = new Map();
+  for (const e of edges) {
+    if (skipGlobal && e.flags & F_GLOBAL) continue;
+    const key = medKey(e);
+    if (key === null) continue;
+    const q = e.pts;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < q.length; i += 3) {
+      if (q[i] < x0) x0 = q[i];
+      if (q[i] > x1) x1 = q[i];
+      if (q[i + 2] < z0) z0 = q[i + 2];
+      if (q[i + 2] > z1) z1 = q[i + 2];
+    }
+    const c = { e, x0, z0, x1, z1 };
+    const g = medGroups.get(key);
+    if (g) g.push(c);
+    else medGroups.set(key, [c]);
+  }
+  const medCands = [];
+
   for (let ei = 0; ei < edges.length; ei++) {
     const e = edges[ei];
     if (skipGlobal && e.flags & F_GLOBAL) continue;
@@ -892,6 +1076,28 @@ export function buildRoadMeshes(data, opts = {}) {
           // the gaps [0, s0] and [s1, L] are junction corners: the neighbouring ribbons and
           // sidewalks cover them, so no skirt is spent there
           if (s1 - s0 > 0.5) emitSidewalk(ck, e, n, hw, sgn, s0, s1, true, false);
+        } else if (sgn < 0 && medGroups.has(medKey(e))) {
+          // median side: island against the partner carriageway where there is one, the skirt elsewhere
+          medCands.length = 0;
+          const q = e.pts, R = MED_MAX + hw + 12;
+          let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+          for (let i = 0; i < q.length; i += 3) {
+            if (q[i] < x0) x0 = q[i];
+            if (q[i] > x1) x1 = q[i];
+            if (q[i + 2] < z0) z0 = q[i + 2];
+            if (q[i + 2] > z1) z1 = q[i + 2];
+          }
+          for (const c of medGroups.get(medKey(e))) {
+            if (c.e === e || c.x0 > x1 + R || c.x1 < x0 - R || c.z0 > z1 + R || c.z1 < z0 - R) continue;
+            medCands.push(c);
+          }
+          const free = medCands.length ? emitMedian(ck, e, n, hw, medCands, (e.flags & (F_JA | F_DA)) !== 0, (e.flags & (F_JB | F_DB)) !== 0) : [];
+          let s = 0;
+          for (let k = 0; k <= free.length; k += 2) {
+            const sEnd = k < free.length ? free[k] : L;
+            if (sEnd - s > 0.5) emitSkirt(ck, e, n, hw, sgn, s, sEnd);
+            if (k < free.length) s = free[k + 1];
+          }
         } else emitSkirt(ck, e, n, hw, sgn, 0, L);
       }
     }

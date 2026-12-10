@@ -479,7 +479,8 @@ export function buildGuideway(b, path, i0, i1, opts) {
 // ---- stations -----------------------------------------------------------------------------
 /**
  * Generic station around path point `st.pointIndex` of `path`. opts:
- *   y (render heights), heightAt, far (canopy + concourse only), halfSep (max |halfSep| in the platform zone)
+ *   y (render heights), heightAt, far (canopy + concourse only), halfSep (max |halfSep| in the platform zone),
+ *   groundOk(x, z, yGround) -> boolean   optional veto: no concourse / street stair where it would stand on a road
  * `signs` (MeshBuilder with uvs, or null) receives one name board per side; opts.signRow selects
  * the atlas row (0..rows-1) and opts.signRows the row count.
  */
@@ -522,9 +523,14 @@ export function buildStation(b, signs, st, path, opts) {
     }
   }
 
-  if (elevated) {
+  // ground-standing parts (concourse, street stairs) are left out where opts.groundOk vetoes a footprint point
+  const clear = (pts) => !opts.groundOk || pts.every(([u, w]) => {
+    const x = cx + rx * u + fx * w, z = cz + rz * u + fz * w;
+    return opts.groundOk(x, z, opts.heightAt(x, z));
+  });
+  const cw = Math.min(roofHalf - 0.6, hs + DECK_EDGE + 1.5);
+  if (elevated && clear([[0, 0], [-cw, 0], [cw, 0], [-cw, -9], [cw, -9], [cw, 9], [-cw, 9]])) {
     // concourse under the guideway
-    const cw = Math.min(roofHalf - 0.6, hs + DECK_EDGE + 1.5);
     const top = ry + DECK_BOTTOM - 0.05;
     box(b, cx, cz, fx, fz, -cw, cw, -9, 9, ground - 0.5, top - 1.0, C.concourse, C.concourse, C.concourse);
     box(b, cx, cz, fx, fz, -cw - 0.05, cw + 0.05, -9.05, 9.05, top - 1.0, top, C.band, C.band, C.band);
@@ -556,6 +562,7 @@ export function buildStation(b, signs, st, path, opts) {
       const xo = (u, w) => cx + rx * u + fx * w;
       const zo = (u, w) => cz + rz * u + fz * w;
       const a = so, c = so + 2.4, h = 2.6;
+      if (!clear([[a, w0], [c, w0], [a, w0 + run / 2], [c, w0 + run / 2], [a, w0 + run + 3], [c, w0 + run + 3]])) continue;
       // top (roof of the stair tube), outer side, inner side
       b.quad(xo(a, w0), ground + h, zo(a, w0), xo(c, w0), ground + h, zo(c, w0), xo(c, w0 + run), pTop + h, zo(c, w0 + run), xo(a, w0 + run), pTop + h, zo(a, w0 + run), C.stair);
       for (const sideU of [a, c]) {

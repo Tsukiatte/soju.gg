@@ -401,7 +401,7 @@ export function create(game) {
         signRow = names.length;
         names.push(s.name);
       }
-      buildStation(builder, signBuilder, s, s.path, { y: s.path.yr, heightAt, far: !full, halfSep: s.halfSep, signRow, signRows: SIGN_ROWS });
+      buildStation(builder, signBuilder, s, s.path, { y: s.path.yr, heightAt, far: !full, halfSep: s.halfSep, signRow, signRows: SIGN_ROWS, groundOk: pierOk });
       yield;
     }
     return { cx, cz, ox, oz, names };

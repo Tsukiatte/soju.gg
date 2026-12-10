@@ -7201,5 +7201,77 @@
   "blurb": "A little stadium wrapped in giant firs in Burnaby's Central Park, with a fine view of the North Shore mountains.",
   "parts": [],
   "standIn": []
+ },
+ {
+  "id": "second_narrows_rail_bridge",
+  "name": "Second Narrows Rail Bridge",
+  "city": "Vancouver / North Vancouver",
+  "category": "bridge",
+  "lat": 49.29469,
+  "lon": -123.02448,
+  "x": -11256.1,
+  "z": -9419.2,
+  "yaw": 0.0269,
+  "hasYaw": true,
+  "heightM": 66,
+  "footprint": [
+   620,
+   12
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 300.0,
+  "viewRange": 9000.0,
+  "reward": 1200,
+  "blurb": "CN's 1969 rail crossing beside the Ironworkers: its 152 m lift span rises between two steel towers to let ships through to the upper harbour.",
+  "parts": []
+ },
+ {
+  "id": "chinatown_millennium_gate",
+  "name": "Chinatown Millennium Gate",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.28069,
+  "lon": -123.1053,
+  "x": -17148.6,
+  "z": -7861.8,
+  "yaw": 1.8361,
+  "hasYaw": true,
+  "heightM": 14,
+  "footprint": [
+   23,
+   4
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 60.0,
+  "viewRange": 900.0,
+  "reward": 1200,
+  "blurb": "Opened in 2002 over West Pender at Taylor, the red-columned gate marks the way into one of North America's largest Chinatowns.",
+  "parts": []
+ },
+ {
+  "id": "amazing_laughter",
+  "name": "A-maze-ing Laughter",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.28757,
+  "lon": -123.14201,
+  "x": -19819.7,
+  "z": -8627.3,
+  "yaw": 4.7124,
+  "hasYaw": true,
+  "heightM": 3,
+  "footprint": [
+   20,
+   15
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 50.0,
+  "viewRange": 700.0,
+  "reward": 1200,
+  "blurb": "Fourteen giant bronze laughing men by Yue Minjun, across Beach Avenue from English Bay. Everybody copies the pose.",
+  "parts": []
  }
 ]
