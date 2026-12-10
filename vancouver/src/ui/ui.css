@@ -254,7 +254,7 @@
 .ui-input::selection { background: var(--accent); color: var(--navy); }
 
 /* ---- framework: toasts -------------------------------------------------------------------------- */
-.ui-toasts { position: absolute; left: 50%; bottom: calc(var(--u) * 104); transform: translateX(-50%); z-index: 4;
+.ui-toasts { position: absolute; left: 50%; bottom: calc(var(--u) * 132); /* clears the speedo panel even for long toasts */ transform: translateX(-50%); z-index: 4;
   display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 6); pointer-events: none; }
 .ui-toast { position: relative; z-index: 0; display: flex; align-items: center; gap: var(--s3); height: calc(var(--u) * 36);
   padding: 0 calc(var(--u) * 26) 0 calc(var(--u) * 14); white-space: nowrap;

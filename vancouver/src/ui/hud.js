@@ -25,6 +25,8 @@ const CHAT_CODES = ['KeyY', 'Enter', 'NumpadEnter'];
 const ORDINAL = ['TH', 'ST', 'ND', 'RD'];
 const KMH = 3.6;
 const MPH = 2.236936;
+const START_WORD_MS = 1900; // race start word under GO!
+const START_WORD_ROCKET = '#ffd23a';
 
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const SCALE_T = [];
@@ -104,13 +106,19 @@ export function createHud(game, ui, parent) {
   const popupBox = h('div', { class: 'hud-popups' });
   for (let i = 0; i < POPUPS; i++) popups.push(popupBox.appendChild(h('div', { class: 'hud-popup' }, h('b'), h('span'))));
   const count = h('div', { class: 'hud-count' });
+  // race start word ('ROCKET START!' / 'GOOD START!' / 'WHEELSPIN!') right under GO!; styled inline (race part)
+  const countSub = h('div', { class: 'hud-count-sub' });
+  countSub.style.cssText = 'position:absolute;left:50%;top:calc(36% + var(--u) * 122);opacity:0;white-space:nowrap;' +
+    'transform:translate(-50%,-50%);font:italic 900 calc(var(--u) * 58)/1 var(--f-display);letter-spacing:.08em;padding:0 .12em;' +
+    'color:var(--ink);-webkit-text-stroke:calc(var(--u) * 3) var(--navy);paint-order:stroke fill;' +
+    'text-shadow:calc(var(--u) * 5) calc(var(--u) * 5) 0 rgba(3,6,16,.8);pointer-events:none;';
   const banner = h('div', { class: 'hud-banner' }, h('b'), h('span'));
   const wrong = h('div', { class: 'hud-wrong', text: 'WRONG WAY' });
   // first-run coach (src/ui/coach.js): one short tip at a time in the top-centre column, over the sky
   const coach = createCoach(game, ui);
   const tc = h('div', { class: 'hud-tc' }, area, item, coach.el, radio);
 
-  const el = h('div', { id: 'hud', class: 'hud is-hidden' }, tl, tc, tr, bl, gauges, popupBox, count, banner, wrong, postcard);
+  const el = h('div', { id: 'hud', class: 'hud is-hidden' }, tl, tc, tr, bl, gauges, popupBox, count, countSub, banner, wrong, postcard);
   parent.appendChild(el);
 
   // ---- state -----------------------------------------------------------------------------------
@@ -287,6 +295,22 @@ export function createHud(game, ui, parent) {
     count.className = 'hud-count' + (n > 0 ? '' : ' is-go');
     restart(count, 'is-show');
   }
+  function showStartWord(text, level) {
+    countSub.getAnimations?.().forEach((a) => a.cancel());
+    if (!text) {
+      countSub.style.opacity = '0';
+      return;
+    }
+    countSub.textContent = text;
+    countSub.style.color = level >= 2 ? START_WORD_ROCKET : level < 0 ? 'var(--bad)' : 'var(--ink)';
+    const tf = 'translate(-50%,-50%)';
+    countSub.animate?.([
+      { opacity: 0, transform: tf + ' scale(1.9) skewX(-10deg)' },
+      { opacity: 1, transform: tf + ' scale(1)', offset: 0.1 },
+      { opacity: 1, transform: tf + ' scale(1)', offset: 0.8 },
+      { opacity: 0, transform: tf + ' scale(.85)' },
+    ], { duration: START_WORD_MS, easing: 'ease-out', fill: 'both' });
+  }
   function startCombo() {
     score.classList.add('is-on');
     scoreHide = 0;
@@ -374,6 +398,7 @@ export function createHud(game, ui, parent) {
     }
   });
   on('raceCountdown', (p) => showCount(p.n));
+  on('raceStartBoost', (p) => showStartWord(p.text, p.level | 0));
   on('racePosition', (p) => {
     posNum.textContent = String(p.pos);
     posSuf.textContent = ordinal(p.pos);

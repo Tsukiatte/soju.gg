@@ -366,6 +366,8 @@ export function create(game) {
       sound('error');
       return false;
     }
+    // the street-marker hint must not sit on top of the Race Select buttons
+    if (name === 'raceSelect') for (const t of [...layerToast.children]) dropToast(t);
     const t = top();
     if (t && t.entry === entry) {
       if (params !== undefined) {

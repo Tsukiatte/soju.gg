@@ -76,6 +76,12 @@ export const TUBE_TOP = TUBE_H + TUBE_ROOF; // roof top above the road
 const FACE_WALL = 1, FACE_CEILING = 2, FACE_SHELF = 3; // us.z of the inside faces of a tube
 const TUBE_PARTNER_MIN = 1.0; // a partner tube runs at least this far to the side ...
 const TUBE_PARTNER_REACH = 6.0; // ... and is still used this far beyond the end of one of its segments
+// Data defects the mesher leaves out (visual only: physics, traffic and the minimap still read these edges).
+// Key = road block 'bx_bz', value = edge ids. Delete an entry once the roads data is fixed.
+//   8_20 / 90809: unnamed service road (class 6) that crosses OVER the George Massey Tunnel 22 m inside the
+//                 north portal, 1.8 m above the tube road: its ribbon and gravel skirt hung inside the tube
+//                 (docs/status/world-fix.md REQUESTS 3a).
+const DROP_EDGES = new Map([['8_20', new Set([90809])]]);
 const MITRE_MIN_COS = 0.5; // do not mitre joins sharper than 60 degrees
 const MITRE_MAX_SCALE = 2.5;
 const KERB_INSET = 0.08; // the kerb face stands this far inside the ribbon edge (lets strips be simplified)
@@ -733,7 +739,9 @@ function emitPier(ck, p) {
 export function buildRoadMeshes(data, opts = {}) {
   const cell = opts.cellSize ?? (data.global ? 4096 : 1024);
   const skipGlobal = opts.skipGlobal ?? !data.global;
-  const edges = data.edges;
+  const drop = data.global ? null : DROP_EDGES.get(data.bx + '_' + data.bz);
+  // dropped edges are removed before the node map is built, so their neighbours get ordinary caps
+  const edges = drop ? data.edges.filter((e) => !drop.has(e.id)) : data.edges;
   const chunks = new Map();
   // block files: keep every edge inside the block's own chunk cells (bounded draw calls per block)
   const per = data.global ? 0 : Math.max(1, Math.round(2048 / cell));

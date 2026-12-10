@@ -12,7 +12,7 @@ export default {
     parts: [{ t: 'box', x: [0, 0.3], y: [0.88, 0.975], s: [0.85, 1.45], m: 'paint', topIn: 0.05, topInZ: 0.12, skip: 's3' }],
   },
   'bmw-m3-competition-g80': {
-    head: 'slim', grille: 'kidney', tail: 'slim', rim: 'multi', rimColor: 0x2a2b2e, exhaust: 4, roof: 'black', flare: 0.015, planNose: 0.78,
+    head: 'slim', grille: 'kidney', tail: 'rect', tailBox: [0.5, -0.15, 0.97, -0.035], tailFrame: true, rim: 'multi', rimColor: 0x2a2b2e, exhaust: 4, roof: 'black', flare: 0.015, planNose: 0.78,
     hoodArc: 0.035, wing: { t: 'lip', h: 0.03, span: 0.7, m: 'black' },
   },
   'tesla-model-3-performance': {
@@ -21,6 +21,9 @@ export default {
   },
   'audi-rs6-avant-c8': {
     head: 'slim', grille: 'big', tail: 'bar', tailBox: [0, -0.12, 0.96, -0.05], rim: 'multi', rimColor: 0x2a2b2e, exhaust: 2, flare: 0.022, planNose: 0.8,
+    // Avant: long roof that ends late over an upright tailgate, black roof rails
+    rhdr: 0.96, pillarC: 0.08, tailFrame: true,
+    parts: [{ t: 'box', x: [0.53, 0.575], y: [1.38, 1.472], s: [2.45, 4.05], m: 'trim', topInZ: 0.04 }],
   },
   'nissan-gt-r-r35': {
     head: 'tall', grille: 'big', tail: 'round2', rim: 'multi', rimColor: 0x26272a, exhaust: 4, planNose: 0.8, planTail: 0.9, tailRound: 3,

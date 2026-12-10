@@ -36,6 +36,8 @@ const READY_TIMEOUT_MS = 15000;
 const READY_RADIUS = 300;
 const SNAP_RADIUS = 1500; // m searched for a road once the destination is loaded
 const PRE_SNAP_RADIUS = 120; // m: an already loaded road this close is used straight away
+const SERVICE_CLS = 6; // road class service / alley (docs/ARCHITECTURE.md 2.4)
+const PREFER_MAIN_EXTRA = 80; // m: a non-service road up to this much further than the nearest service lane wins
 const FADE_OUT_MS = 220;
 const FADE_IN_MS = 380;
 const COL = { navy: '#0b1020', accent: '#ffc400', bg: '#1b2a44', grid: 'rgba(120,160,220,.14)', district: '#d9e8ff' };
@@ -738,8 +740,14 @@ class MapScreen {
   /** Final placement once roads around the target are loaded: on a lane, facing along the road. */
   _roadSnap(x, z, yawHint, radius) {
     const world = this.game.world;
-    const r = world.nearestRoad(x, z, radius);
+    let r = world.nearestRoad(x, z, radius);
     if (!r) return null;
+    // A service lane (ferry holding lanes, parking aisles) is a poor arrival spot: prefer a through road
+    // when one is not much further away (Tsawwassen terminal: holding lane 27 m, Ferry Causeway 60 m).
+    if (r.edge?.cls === SERVICE_CLS) {
+      const main = world.nearestRoad(x, z, Math.min(radius, r.dist + PREFER_MAIN_EXTRA), (e) => e.cls !== SERVICE_CLS);
+      if (main) r = main;
+    }
     let yaw = r.yaw ?? yawHint ?? 0;
     let dir = 1;
     const e = r.edge;

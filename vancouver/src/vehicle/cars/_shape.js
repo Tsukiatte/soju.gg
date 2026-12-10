@@ -37,7 +37,7 @@ const MATS = {
   plate: mat(0xe6e8ea, { r: 0.15, m: 0.5, g: 8 }),
   plateBand: mat(0x24408e, { r: 0.15, m: 0.5, g: 8 }),
   head: mat(0xdde7ee, { r: 0.9, m: 0, l: 1, g: 9 }),
-  tail: mat(0x7c0d11, { r: 0.4, m: 0, l: 2, g: 9 }),
+  tail: mat(0x9a1015, { r: 0.4, m: 0, l: 2, g: 9 }), // unlit tail lens reads red (not maroon) from the chase camera
   rev: mat(0xd5d9dc, { r: 0.5, m: 0, l: 3, g: 9 }),
   indR: mat(0xc9720f, { r: 0.4, m: 0, l: 5, g: 9 }),
   indL: mat(0xc9720f, { r: 0.4, m: 0, l: 4, g: 9 }),
@@ -483,10 +483,15 @@ export function buildCarMesh(spec, lod = 0) {
       if (fx === 0.72) note(lamps.tail, c);
     }
   } else {
+    // optional dark housing behind the lens so the lamp shape reads on red / dark paint
+    if (o.tailFrame && !lod) mb.decalGrid('rear', [Math.max(0, X(tr[0]) - 0.016), tr[1] - 0.013, X(tr[2]) + 0.016, tr[3] + 0.013], 1, 1, MATS.trim, { lift: 0.008 });
     note(lamps.tail, lampRect('rear', tr, 'tail', lod ? 1 : 2));
   }
   if (!lod && o.tailWrap > 0 && o.tail !== 'low' && !noTail) {
-    mb.decal('right', [[Z(L - 0.045), tr[1] + 0.01], [Z(L - 0.045), tr[3]], [Z(L - 0.045 - o.tailWrap), lerp(tr[1], tr[3], 0.6)]], MATS.tail, { lift: 0.014, maxDepth: 0.6 });
+    // wrap-around: a short trapezoid that narrows forward (reads as a lamp, not a pointed flag)
+    const sw0 = Z(L - 0.045);
+    const sw1 = Z(L - 0.045 - o.tailWrap);
+    mb.decal('right', [[sw0, tr[1] + 0.01], [sw0, tr[3]], [sw1, tr[3] - 0.006], [sw1, lerp(tr[1], tr[3], 0.55)]], MATS.tail, { lift: 0.014, maxDepth: 0.6 });
   }
   if (!lod && !noTail) {
     const mid = lerp(tr[0], tr[2], 0.5);
@@ -524,7 +529,8 @@ export function buildCarMesh(spec, lod = 0) {
     const wm = M(wg.m ?? 'paint');
     if (wg.t === 'roof') {
       const g = gh[gh.length - 2];
-      mb.box(0, g.t[0] - 0.01, g.c[1] - 0.035, g.c[1] + 0.005, g.c[2] - 0.03, g.c[2] + (wg.len ?? 0.16), wm, { skip: 's3' });
+      // sits on the roof edge (no gap under its sides) and tapers to a thin trailing lip
+      mb.box(0, g.t[0] - 0.015, Math.min(g.c[1] - 0.035, g.t[1] - 0.004), g.c[1] + 0.012, g.c[2] - 0.03, g.c[2] + (wg.len ?? 0.16), wm, { skip: 's3', topInZ: 0.04 });
     } else if (wg.t === 'lip' || wg.t === 'duck') {
       const h = wg.h ?? (wg.t === 'duck' ? 0.07 : 0.03);
       const s1 = L - (wg.back ?? 0.03);

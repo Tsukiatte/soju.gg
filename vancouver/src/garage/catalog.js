@@ -252,7 +252,7 @@ export function describe(spec) {
 
 // ---- economy -----------------------------------------------------------------------------------------
 export const EARN_HINTS = [
-  'Thread through traffic: near-miss combos pay cash when you bank them.',
+  'Near misses in traffic pay cash when you bank the combo.', // one line: the row is cut with an ellipsis
   'Win Grand Prix races for the big prize money.',
   'Discover landmarks around Greater Vancouver for a finder’s fee.',
 ];

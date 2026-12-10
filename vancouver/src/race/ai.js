@@ -28,8 +28,11 @@
 //     other car's speed (no brake checks). Cars alongside are given room.
 //   * Recovery: stuck -> short reverse towards the line; rescue by the race only as the last resort.
 //   * Rubber band: target speed scaled by the gap to the local player within the difficulty's band, slowly.
+//   * Route zones (routeZones.js): one-lane stretches are driven in single file, tight hairpins with a planned
+//     speed cap; ai.ghostZone(racer) tells race.js which cars drive through each other there.
 import { wrapAngle } from './routes.js';
 import { DIFFICULTY } from './classes.js';
+import { zonesFor, zoneAt } from './routeZones.js';
 
 // ---- tunables ---------------------------------------------------------------------------------
 const G = 9.81;
@@ -91,6 +94,7 @@ const STUCK_TIME = 0.9; // s before reversing
 const REVERSE_TIME = 1.1; // s
 const RESCUE_TIME = 3.0; // s out of bounds before asking the race for a rescue
 const STUCK_RESCUE_COUNT = 7; // back-and-forth moves of a turn between the barriers before the race puts the car back
+const ZONE_GHOST_TIME = 2.0; // s a car stuck inside a route zone drives through the other cars
 const REVERSE_BLOCKED_TIME = 0.7; // s in reverse without moving back = blocked behind // reversing this often without getting away asks for a rescue
 
 export const DRIVER_NAMES = [
@@ -151,6 +155,7 @@ export class RaceAI {
   prepare(geom, carHalfWidth = 0.95) {
     this.geom = geom;
     this._half = carHalfWidth;
+    this.zones = zonesFor(geom.id);
     const m = geom.m;
     this.line = new Float32Array(m);
     this.lineK = new Float32Array(m);
@@ -248,6 +253,15 @@ export class RaceAI {
         const inside = APEX_RADIUS_SHARE / kMax;
         if (a + b + c < 0) this.limL[i] = Math.min(this.limL[i], inside);
         else this.limR[i] = Math.min(this.limR[i], inside);
+      }
+    }
+    // route zones with `latMax`: the line stays near the path centre (no wide entry onto the outer barrier)
+    for (const z of this.zones || []) {
+      if (!(z.latMax >= 0)) continue;
+      for (let i = 0; i < m; i++) {
+        if (g.cum[i] < z.s0 || g.cum[i] > z.s1) continue;
+        if (this.limL[i] > z.latMax) this.limL[i] = z.latMax;
+        if (this.limR[i] > z.latMax) this.limR[i] = z.latMax;
       }
     }
     if (this._walls) for (const w of this._walls) this._narrowWall(w, null, null);
@@ -449,6 +463,14 @@ export class RaceAI {
   detach(racer) {
     this.drivers.delete(racer);
   }
+
+  /** True while the racer's driver is inside a hairpin zone (race.js: no car-to-car collisions there). */
+  ghostZone(racer) {
+    const d = this.drivers.get(racer);
+    if (!d || !this.zones || !this.zones.length) return false;
+    const z = zoneAt(this.zones, d.s);
+    return !!z && z.kind === 'hairpin';
+  }
   clear() {
     this.drivers.clear();
   }
@@ -471,6 +493,10 @@ export class RaceAI {
       const c = Math.abs(k[i < last ? i + 1 : g.closed ? 1 : last]);
       kk[i] = Math.max(a, b, c, 1e-4);
       v[i] = Math.min(d.vPlan, Math.sqrt(d.aLat / kk[i]));
+    }
+    for (const z of this.zones || []) {
+      if (!(z.vMax > 0)) continue;
+      for (let i = 0; i < m; i++) if (g.cum[i] >= z.s0 && g.cum[i] <= z.s1 && v[i] > z.vMax) v[i] = z.vMax;
     }
     const passes = g.closed ? 2 : 1;
     for (let pass = 0; pass < passes; pass++) {
@@ -529,7 +555,13 @@ export class RaceAI {
     const sp = v.speed;
     const list = race.racers;
     const opening = !d.isPlayer && (racer.u ?? 0) < OPENING_DIST; // the pack before it has strung out
-    const followGap = opening ? Math.min(OPENING_GAP, FOLLOW_GAP + Math.abs(v.speed) * 0.2) : FOLLOW_GAP; // grows with speed: the launch stays tight
+    let followGap = opening ? Math.min(OPENING_GAP, FOLLOW_GAP + Math.abs(v.speed) * 0.2) : FOLLOW_GAP; // grows with speed: the launch stays tight
+    // one-lane zone (or about to enter it): queue in order, no overtaking
+    const zSingle = zoneAt(this.zones, d.s, 1);
+    const single = zSingle && zSingle.kind === 'single' ? zSingle : null;
+    const inSingle = !!single && d.s >= single.s0;
+    if (single) followGap = Math.max(followGap, single.gap || FOLLOW_GAP);
+    if (single) d.sideT = 0;
     if (d.sideT > 0) d.sideT -= 0.05;
     if (d.crowded > 0) d.crowded -= 0.05;
     for (let n = 0; n < list.length; n++) {
@@ -549,11 +581,11 @@ export class RaceAI {
       const horizon = Math.max(AVOID_MIN, closing * AVOID_HORIZON + 8);
       if (ds > 1 && ds < 14) d.crowded = 0.4;
       if (ds > 1 && ds < horizon && closing > -1.5) {
-        if (Math.abs(gapLat) < LANE_OVERLAP && ds < followGap + 2 + Math.max(0, closing) * 0.9) {
-          // in my lane and close: never run into its tail
+        if ((inSingle || Math.abs(gapLat) < LANE_OVERLAP) && ds < followGap + 2 + Math.max(0, closing) * 0.9) {
+          // in my lane and close: never run into its tail (in a one-lane zone every car ahead is in my lane)
           vCap = Math.min(vCap, Math.max(2, os + (ds - followGap) * 0.8));
         }
-        if (launch || ds >= nearest || Math.abs(gapLat) > AVOID_SIDE + 0.6) continue;
+        if (single || launch || ds >= nearest || Math.abs(gapLat) > AVOID_SIDE + 0.6) continue;
         nearest = ds;
         // pass the nearest car ahead on the side with room (and stick to that side for a while)
         let side = Math.abs(gapLat) > 0.5 ? Math.sign(gapLat) : lineHere >= olat ? 1 : -1;
@@ -585,6 +617,8 @@ export class RaceAI {
         d.crowded = 0.4;
         // squeezed against the edge with the other car's nose ahead: back out of it
         if (ds > 0.5 && Math.abs(gapLat) < LANE_OVERLAP && (away > 0 ? t2 > limR : t2 < -limL)) vCap = Math.min(vCap, Math.max(3, os - 1.5));
+        // two abreast at a one-lane entry: the car whose nose is behind lets the other one in
+        else if (single && ds > 0.2) vCap = Math.min(vCap, Math.max(2, os - 2.5));
       } else if (!launch && nearest === Infinity && ds < -2 && ds > -DEFEND_BEHIND && closing < -1.5 && d.pace > 0.96 && !d.isPlayer) {
         // defend: drift towards the attacker's side of the road, gently
         target = lineHere + clamp(olat - lineHere, -1.4, 1.4) * 0.6;
@@ -732,6 +766,8 @@ export class RaceAI {
           d.revT = 0;
           d.stuckT = 0;
           d.stuckCount++;
+          // inside a route zone a car locked into another one drives through it for a moment instead of a rescue
+          if (d.stuckCount >= 2 && zoneAt(this.zones, d.s)) this.race.ghostFor?.(racer, ZONE_GHOST_TIME);
         }
       } else if (sp > 5) {
         d.stuckT = 0;

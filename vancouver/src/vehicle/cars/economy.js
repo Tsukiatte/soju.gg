@@ -5,7 +5,9 @@ export default {
     head: 'rect', headBox: [0.5, -0.17, 0.93, -0.03], grille: 'slot', mirrors: 'trim', exhaust: 1, tail: 'low',
     planNose: 0.93, noseRound: 4, tumble: 0.06, ghW: 0.9, ghWR: 0.9, hdr: 0.95, headWrap: 0, tailWrap: 0, sill: 0.3, rearLip: 0.42,
   },
-  'toyota-corolla-le': { head: 'slim', grille: 'big', tail: 'slim', rim: 'multi', exhaust: 1, planNose: 0.78, pillarC: 0.12 },
+  'toyota-corolla-le': {
+    head: 'slim', grille: 'big', tail: 'slim', tailBox: [0.3, -0.12, 0.975, -0.03], tailFrame: true, rim: 'multi', exhaust: 1, planNose: 0.78, pillarC: 0.12,
+  },
   'mini-cooper-f56': {
     head: 'round', headR: 0.105, headX: 0.64, grille: 'mouth', tail: 'tall', tailBox: [0.62, -0.3, 0.95, -0.04],
     roof: 'white', pillars: 'black', mirrors: 'white', rim: 'twin5', exhaust: 'c2', planNose: 0.82, planTail: 0.93, tumble: 0.09,

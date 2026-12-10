@@ -50,6 +50,7 @@ const GHOST_AFTER_SPIN = 0.8; // s a car stays ghosted to other cars after a spi
 const GHOST_AFTER_RESCUE = 2.0; // s after being put back on the track
 const GHOST_CLEAR_DIST = 5.2; // m to the nearest car before a ghosted car turns solid again
 const GHOST_BLINK_HZ = 9;
+const ZONE_GHOST_HOLD = 0.6; // s an AI car stays ghosted after leaving a hairpin zone (then turns solid once clear)
 // The corridor is closed everywhere (see _holdInCorridor): the fence line of the dressing is at halfWidth + 0.8 m
 // (trackLayout.js: wallOff of the fence runs), half a car is 0.95 m.
 const HOLD_EDGE = -0.05; // m beyond halfWidth where the centre of a car is held
@@ -63,7 +64,7 @@ const SPIN_SLIDE_MIN = 6; // m/s: slower cars spin on the spot
 const SLOW_SHARE = 0.55; // 'slow' hits hold a car to this share of the class top speed
 const SLOW_DECEL = 14; // m/s^2 at which a 'slow' hit takes the speed off
 const INTRO_WORLD_TIMEOUT = 14;
-const INTRO_TRACK_TIMEOUT = 9; // s the countdown waits for the track dressing (barriers + their colliders) at most
+const INTRO_TRACK_TIMEOUT = 20; // s the countdown waits for the track dressing (barriers + their colliders) at most (a busy CPU delayed it 6 s past 9 s once)
 const PROP_SCAN_INTERVAL = 0.5; // s between looks for foreign objects standing in the corridor
 const PROP_SCAN_RADIUS = 420; // m around the streaming focus
 const SPLITS_KEY = 'vansim.raceSplits.v1'; // localStorage: best checkpoint splits per route / lap count / class
@@ -402,6 +403,7 @@ class RaceSystem {
     this.stats.worldWalls = 0;
     this.stats.kerbs = 0;
     this.stats.holds = 0;
+    this.stats.zoneGhosts = 0;
     this.stats.holdAt = []; // where a hold started: { id, s, x, z } (the first HOLD_LOG_MAX)
     this._propSeen = new WeakSet();
     this._propT = 0;
@@ -790,6 +792,10 @@ class RaceSystem {
       if (!v || r.isRemote) continue;
       const spinning = r.spinUntil > t && r.spinKind !== 'slow';
       if (spinning) r.ghostUntil = Math.max(r.ghostUntil ?? -1e9, r.spinUntil + GHOST_AFTER_SPIN);
+      // AI cars in a hairpin zone (routeZones.js) drive through each other, without blinking
+      const zone = r.isAI && !r.finished && this.ai.ghostZone?.(r);
+      if (zone) r.ghostUntil = Math.max(r.ghostUntil ?? -1e9, t + ZONE_GHOST_HOLD);
+      r._zoneGhost = !!zone || (r._zoneGhost && (r.ghostUntil ?? -1e9) > t);
       let want = (r.ghostUntil ?? -1e9) > t;
       if (!want && r.ghost) {
         // turn solid only when no car overlaps (two boxes inside each other would be thrown apart)
@@ -801,8 +807,15 @@ class RaceSystem {
         }
       }
       if (want !== !!r.ghost) this._setGhost(r, want);
-      if (r.ghost && r.isAI && r.car?.root) r.car.root.visible = Math.floor(t * GHOST_BLINK_HZ * 2) % 2 === 0;
+      if (r.ghost && r.isAI && r.car?.root) r.car.root.visible = r._zoneGhost || Math.floor(t * GHOST_BLINK_HZ * 2) % 2 === 0;
     }
+  }
+
+  /** A car stuck inside a route zone (ai.js) drives through the other cars for `sec` seconds. */
+  ghostFor(racer, sec) {
+    if (!racer || racer.isRemote) return;
+    racer.ghostUntil = Math.max(racer.ghostUntil ?? -1e9, this.time + sec);
+    this.stats.zoneGhosts = (this.stats.zoneGhosts || 0) + 1;
   }
 
   _setGhost(r, on) {
@@ -1414,9 +1427,8 @@ class RaceSystem {
         this._emit('boost', { kind: 'start', level, duration: START_BOOSTS[level][1] });
       } else if (level < 0) this._bogT = BOG_SECONDS;
       this.stats.startBoost = level;
+      // the HUD shows `text` in the countdown slot right under GO! (src/ui/hud.js showStartWord)
       this._emit('raceStartBoost', { level, text: START_TEXT[level + 1] });
-      // on-screen word for the start (the HUD only flashes the boost gauge): the 'toast' event of src/ui/ui.js
-      if (!this._autoPlayer && t0 != null && START_TEXT[level + 1]) this._emit('toast', { text: START_TEXT[level + 1], kind: level < 0 ? 'bad' : 'good', ms: 1800 });
       // a few AI drivers nail the start too
       for (const r of this.racers) {
         if (r.isAI && r.vehicle?.boost && Math.random() < 0.3 * (this.ai.drivers.get(r)?.pace ?? 0.9)) r.vehicle.boost(4.5, 0.8);

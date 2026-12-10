@@ -18,6 +18,9 @@ export default function optionsScreen(game, ui) {
       selectRow({ label: 'Quality', hint: 'Internal resolution. PS2 is the authentic 448 lines, Native is the sharpest and the heaviest.',
         options: [{ value: 'ps2', label: 'PS2  448 lines' }, { value: 'ps2hd', label: 'PS2 HD' }, { value: 'native', label: 'Native' }], ...bind('quality') }),
       toggleRow({ label: 'Dither', hint: 'Ordered dithering of the final image, like a console of the era.', ...bind('dither') }),
+      // 'antialias' is declared by src/render/pipeline.js (default on); an undefined value reads as on.
+      toggleRow({ label: 'Anti-aliasing', hint: 'Smooths jagged edges (4x MSAA). Turn off on slow machines.',
+        get: () => s.get('antialias') !== false, set: (v) => s.set('antialias', !!v) }),
       sliderRow({ label: 'Draw Distance', hint: 'How far buildings, roads and trees are drawn. Lower it on slow machines.',
         min: 0.5, max: 1.5, step: 0.1, format: pct, ...bind('drawDistance') }),
       toggleRow({ label: 'Motion Blur', hint: 'Subtle speed trails at high speed.', ...bind('motionBlur') }),
