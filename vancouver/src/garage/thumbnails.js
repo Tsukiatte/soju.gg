@@ -74,7 +74,7 @@ export function createThumbnails(game, deps) {
     ensure();
     let car;
     try {
-      car = deps.buildCar(spec, likeSample(job.color, defaultColor(spec)), { lod: 1 });
+      car = deps.buildCar(spec, likeSample(job.color, defaultColor(spec)), { lod: 1, scale: 1 });
     } catch (err) {
       if (!failed.has(spec.id)) console.error(`[garage] thumbnail: buildCar failed for "${spec.id}"`, err);
       failed.add(spec.id);

@@ -78,12 +78,19 @@ const NITRO_RECHARGE = 22; // s to refill
 const BOOST_SPEED_BONUS = 1.12; // top-speed limiter is raised by this while boosting
 
 // arcade handling
-const ARC_GRIP = 1.22; // grip multiplier
+const ARC_GRIP = 1.35; // grip multiplier
+const ARC_STEER_IN = [5.0, 1.5]; // arcade steering rates (keyboard friendly: quick when slow, calm when fast)
+const ARC_STEER_OUT = [8.0, 4.5];
+const ARC_ESC_MAX = 0.75; // stronger yaw-stability torque limit in arcade (steerAssist treated as 1)
+const ARC_HIT_PAUSE = 0.25; // s without stability assist after a hit in arcade (no pinball spins)
+const ARC_TC_RHO = [1.0, 1.8]; // tighter traction control: no power spin-outs
+const ARC_OFFROAD_GRIP = 0.85; // minimum surface grip factor in arcade (grass / dirt still drivable)
+const ARC_ROLL_SCALE = 0.35; // share of the surface rolling drag kept in arcade
 const ARC_DRIFT_REAR = 0.8; // rear cornering grip while drifting
 const ARC_DRIFT_ANGLE = [0.24, 0.17]; // rad: drift angle held with neutral steering, +/- this with full steering in / out
 const ARC_DRIFT_KB = 9; // 1/s^2 yaw acceleration per rad of drift-angle error
 const ARC_DRIFT_KR = 3; // 1/s yaw-rate tracking of the cornering path
-const ARC_DRIFT_PUSH = 2.2; // m/s^2 forward push (x throttle) that makes up for the tyre scrub while drifting
+const ARC_DRIFT_PUSH = 3.0; // m/s^2 forward push (x throttle) that makes up for the tyre scrub while drifting
 const ARC_DRIFT_MIN_SPEED = 11; // m/s to start a drift, ends below 0.65 x this
 const ARC_DRIFT_STEER = 0.25; // steering input needed to start
 const ARC_DRIFT_LEVELS = [0.8, 1.7, 2.8]; // s of charge for level 1 / 2 / 3
@@ -191,7 +198,8 @@ export class Vehicle {
     this.kind = opts.kind || 'racer';
     const p = (this.p = vehicleParams(spec));
     this.mass = p.mass;
-    this.half = { x: p.width / 2, y: p.height / 2, z: p.length / 2 };
+    // collision hull in plan matches the drawn car, which is 0.84 x life size (carFactory CAR_DRAW_SCALE)
+    this.half = { x: (p.width / 2) * 0.84, y: p.height / 2, z: (p.length / 2) * 0.84 };
     this.comLocal = new THREE.Vector3(0, p.cgH, p.L * (0.5 - p.frontWeight));
 
     this.pos = new THREE.Vector3();
@@ -377,7 +385,7 @@ export class Vehicle {
   _recordHit(kind, impulse, speed, x, y, z, other = null) {
     if (this.hits.length < 8) this.hits.push({ kind, impulse, speed, x, y, z, other });
     this._hitCount++;
-    if (impulse > this.p.mass * 2.5) this._escOff = ESC_HIT_PAUSE;
+    if (impulse > this.p.mass * 2.5) this._escOff = this.handling === 'arcade' ? ARC_HIT_PAUSE : ESC_HIT_PAUSE;
   }
 
   _endArcadeDrift() {
@@ -526,7 +534,7 @@ export class Vehicle {
       }
     }
     const spin = spinN ? 0.6 * (spinSum / spinN) + 0.4 * spinMax : 0; // one unloaded wheel alone does not cut the power
-    const tcR = driftIntent && !arcade ? TC_RHO_DRIFT : TC_RHO;
+    const tcR = arcade ? (this._arcDrift !== 0 ? TC_RHO : ARC_TC_RHO) : driftIntent ? TC_RHO_DRIFT : TC_RHO;
     const tcTarget = 1 - smooth(tcR[0], tcR[1], spin);
     this._tc += (tcTarget - this._tc) * Math.min(1, h * (tcTarget < this._tc ? 40 : 12));
     thr *= this._tc;
@@ -552,7 +560,11 @@ export class Vehicle {
     // arcade drift: neutral steering keeps turning into the drift, steering in / out tightens / widens it
     const sTarget = this._arcDrift !== 0 ? this._arcDrift * (0.55 + 0.45 * inp.steer * this._arcDrift) : inp.steer;
     const away = Math.abs(sTarget) > Math.abs(this.steer) && sTarget * this.steer >= 0;
-    const sRate = (away ? lerp(STEER_IN[0], STEER_IN[1], sf) : lerp(STEER_OUT[0], STEER_OUT[1], sf)) * h;
+    // keyboard-friendly rates for the human driver only (the race AI plans with the standard rates)
+    const kbSteer = arcade && this._arcDrift === 0 && this.kind === 'player';
+    const sIn = kbSteer ? ARC_STEER_IN : STEER_IN;
+    const sOut = kbSteer ? ARC_STEER_OUT : STEER_OUT;
+    const sRate = (away ? lerp(sIn[0], sIn[1], sf) : lerp(sOut[0], sOut[1], sf)) * h;
     this.steer += clamp(sTarget - this.steer, -sRate, sRate);
     let delta = this.steer * lock;
     let tauYaw = 0; // extra yaw torque from the assists (right +)
@@ -572,14 +584,15 @@ export class Vehicle {
         const dir = this._arcDrift;
         const want = ARC_DRIFT_ANGLE[0] + ARC_DRIFT_ANGLE[1] * inp.steer * dir;
         tauYaw += p.Iyaw * (dir * ARC_DRIFT_KB * (want + beta * dir) + ARC_DRIFT_KR * (dir * 0.85 * rMax - yawRate));
-      } else if (!driftIntent && this.steerAssist > 0 && vF > 6 && this._escOff <= 0) {
+      } else if (!driftIntent && (arcade || this.steerAssist > 0) && vF > 6 && this._escOff <= 0) {
+        const assist = arcade ? 1 : this.steerAssist;
         // rotation between zero and the (lagged) reference is free; anything beyond is damped out
         const ref = this._yawRef;
         // with the steering centred the band closes: the car holds its heading on camber and under torque steer
         const band = ESC_BAND[0] * clamp(Math.abs(this.steer) * 8, ESC_HOLD, 1) + ESC_BAND[1] * Math.abs(ref);
         const over = yawRate - clamp(yawRate, Math.min(0, ref) - band, Math.max(0, ref) + band);
-        const lim = ESC_MAX * p.mass * G * p.L * 0.5;
-        tauYaw -= clamp(this.steerAssist * ESC_GAIN * p.Iyaw * over, -lim, lim) * clamp((vF - 6) / 8, 0, 1);
+        const lim = (arcade ? ARC_ESC_MAX : ESC_MAX) * p.mass * G * p.L * 0.5;
+        tauYaw -= clamp(assist * ESC_GAIN * p.Iyaw * over, -lim, lim) * clamp((vF - 6) / 8, 0, 1);
       }
       this._yawRef += (rDes - this._yawRef) * Math.min(1, h / ESC_LAG);
     } else this._yawRef = 0;
@@ -751,7 +764,7 @@ export class Vehicle {
         w.vy = vcx * lx + vcy * ly + vcz * lz;
 
         const ls = clamp(1 - p.loadSens * (w.load / w.staticLoad - 1), 0.75, 1.1);
-        const mu = surf.grip * ls * gripScale;
+        const mu = (arcade ? Math.max(surf.grip, ARC_OFFROAD_GRIP) : surf.grip) * ls * gripScale;
         w.muY = p.muY * mu * GRIP_BIAS[w.front ? 0 : 1] * (this._arcDrift !== 0 && !w.front ? ARC_DRIFT_REAR : 1);
         w.muX = p.muX * mu * (w.driveT * (reversing ? -1 : 1) > 0 ? p.launchGrip : 1);
         // ABS: the foot brake may not ask for more than the tyre can give; handbrake + rolling drag on top
@@ -761,7 +774,7 @@ export class Vehicle {
           bt = Math.min(bt, w.muX * w.load * p.R * ABS_USE * Math.sqrt(1 - 0.75 * latUse));
         }
         if (!w.front) bt += hbTorque;
-        w.brakeT = bt + w.load * surf.roll * p.R;
+        w.brakeT = bt + w.load * surf.roll * (arcade ? ARC_ROLL_SCALE : 1) * p.R;
         stepTire(w, h, p.R, T);
 
         // forces on the body: normal load at the contact, tyre forces a little above it

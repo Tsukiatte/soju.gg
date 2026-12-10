@@ -8,7 +8,7 @@ import { KEY_BINDINGS, PAD_BINDINGS } from '../../core/input.js';
 
 const SCROLL_STEP = 0.3;
 const GROUPS = [
-  ['Driving', ['throttle', 'brake', 'steerLeft', 'steerRight', 'handbrake', 'nitro', 'shiftUp', 'shiftDown', 'horn', 'lights']],
+  ['Driving', ['throttle', 'brake', 'steerLeft', 'steerRight', 'handbrake', 'nitro', 'gearbox', 'shiftUp', 'shiftDown', 'horn', 'lights']],
   ['Camera and car', ['camera', 'lookBack', 'freeCam', 'reset', 'rewind']],
   ['Racing and activities', ['useItem', 'interact']],
   ['World and menus', ['map', 'garage', 'photo', 'timeOfDay', 'radioPrev', 'radioNext', 'chat', 'help', 'toggleHud', 'pause']],

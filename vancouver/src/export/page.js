@@ -147,7 +147,7 @@ async function carPack(onProgress) {
     const spec = ALL_CARS[i];
     for (const lod of [0, 1]) {
       const first = spec.colors && spec.colors[0];
-      const car = buildCar(spec, first ? first.hex ?? first : 0xb0121b, { lod });
+      const car = buildCar(spec, first ? first.hex ?? first : 0xb0121b, { lod, scale: 1 });
       if (first && car.setColor) car.setColor(first.hex ?? first);
       if (car.shadow) car.shadow.visible = false; // blob shadow: a game effect, not part of the model
       car.wheels.forEach((w, k) => (w.name = WHEEL_NAMES[k] || 'wheel_' + k));

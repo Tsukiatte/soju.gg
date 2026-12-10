@@ -283,9 +283,10 @@ export class TrafficSim {
     c.spec = o.spec;
     c.type = o.type | 0;
     c.color = o.color | 0;
-    c.half.x = dm.width / 2;
+    // traffic is drawn at 0.84 x life size (render.js CAR_DRAW); the hull in plan follows
+    c.half.x = (dm.width / 2) * 0.84;
     c.half.y = dm.height / 2;
-    c.half.z = dm.length / 2;
+    c.half.z = (dm.length / 2) * 0.84;
     c.mass = o.spec.mass || 1500;
     c.id = this.nextId++ & 0xffff;
     c.active = true;

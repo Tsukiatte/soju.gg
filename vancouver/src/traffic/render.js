@@ -22,6 +22,7 @@ const GLOW_RANGE2 = 520 * 520;
 const SHADOW_RANGE2 = 420 * 420;
 const SHADOW_LIFT = 0.035;
 const BLINK_HZ = 1.5;
+const CAR_DRAW = 0.84; // drawn size x life size; keep equal to carFactory CAR_DRAW_SCALE and the hull in driver.js
 
 const BODY_VS = /* glsl */ `
 ${GLSL.uniforms}
@@ -409,14 +410,16 @@ export class TrafficRenderer {
       // model axes in the world: X right, Y up, Z backwards (model forward is -Z)
       const zx = -sy * cp, zy = -sp, zz = cy * cp;
       const yx = -sy * sp, yz = cy * sp;
-      const px = c.pos.x - ox - zx * t.zc;
-      const py = c.pos.y - zy * t.zc;
-      const pz = c.pos.z - oz - zz * t.zc;
+      // drawn at CAR_DRAW (same as the player's car, carFactory CAR_DRAW_SCALE)
+      const zcS = t.zc * CAR_DRAW;
+      const px = c.pos.x - ox - zx * zcS;
+      const py = c.pos.y - zy * zcS;
+      const pz = c.pos.z - oz - zz * zcS;
       const m = t.mesh.instanceMatrix.array;
       let o = n * 16;
-      m[o] = cy; m[o + 1] = 0; m[o + 2] = sy; m[o + 3] = 0;
-      m[o + 4] = yx; m[o + 5] = cp; m[o + 6] = yz; m[o + 7] = 0;
-      m[o + 8] = zx; m[o + 9] = zy; m[o + 10] = zz; m[o + 11] = 0;
+      m[o] = cy * CAR_DRAW; m[o + 1] = 0; m[o + 2] = sy * CAR_DRAW; m[o + 3] = 0;
+      m[o + 4] = yx * CAR_DRAW; m[o + 5] = cp * CAR_DRAW; m[o + 6] = yz * CAR_DRAW; m[o + 7] = 0;
+      m[o + 8] = zx * CAR_DRAW; m[o + 9] = zy * CAR_DRAW; m[o + 10] = zz * CAR_DRAW; m[o + 11] = 0;
       m[o + 12] = px; m[o + 13] = py; m[o + 14] = pz; m[o + 15] = 1;
       const ci = (c.color % t.nColors) * 3;
       const col = t.mesh.instanceColor.array;
@@ -451,14 +454,14 @@ export class TrafficRenderer {
         const h = t.head;
         const tl = t.tail;
         for (let s = 0; s < 2; s++) {
-          const hx = h[s * 3], hy = h[s * 3 + 1], hz = h[s * 3 + 2];
-          const tx = tl[s * 3], ty = tl[s * 3 + 1], tz = tl[s * 3 + 2];
-          const hwx = px + cy * hx + yx * hy + zx * (hz + t.zc - 0.05);
-          const hwy = py + cp * hy + zy * (hz + t.zc);
-          const hwz = pz + sy * hx + yz * hy + zz * (hz + t.zc - 0.05);
-          const twx = px + cy * tx + yx * ty + zx * (tz + t.zc + 0.05);
-          const twy = py + cp * ty + zy * (tz + t.zc);
-          const twz = pz + sy * tx + yz * ty + zz * (tz + t.zc + 0.05);
+          const hx = h[s * 3] * CAR_DRAW, hy = h[s * 3 + 1] * CAR_DRAW, hz = h[s * 3 + 2] * CAR_DRAW;
+          const tx = tl[s * 3] * CAR_DRAW, ty = tl[s * 3 + 1] * CAR_DRAW, tz = tl[s * 3 + 2] * CAR_DRAW;
+          const hwx = px + cy * hx + yx * hy + zx * (hz + zcS - 0.05);
+          const hwy = py + cp * hy + zy * (hz + zcS);
+          const hwz = pz + sy * hx + yz * hy + zz * (hz + zcS - 0.05);
+          const twx = px + cy * tx + yx * ty + zx * (tz + zcS + 0.05);
+          const twy = py + cp * ty + zy * (tz + zcS);
+          const twz = pz + sy * tx + yz * ty + zz * (tz + zcS + 0.05);
           if (lampsOn || flash) {
             const k = flash ? 1.5 : night;
             this._sprite(hwx, hwy, hwz, flash ? 0.62 : 0.46, 1.0 * k, 0.93 * k, 0.78 * k, 1, sy, -cy);

@@ -253,7 +253,13 @@ class AutoDriver {
 export function create(game) {
   const settings = game.settings;
   settings.define('autoHeadlights', true);
-  settings.define('handling', 'sim'); // 'sim' | 'arcade' in free roam (races set their own)
+  settings.define('handling', 'arcade'); // 'sim' | 'arcade' in free roam (races set their own)
+  // One-time move to the friendlier arcade handling for saves made while 'sim' was the default;
+  // a player can still pick Simulation in Options afterwards (the flag keeps it from being reset).
+  if (settings.define('handlingMigrated', 0) < 1) {
+    settings.set('handling', 'arcade');
+    settings.set('handlingMigrated', 1);
+  }
   const params = game.params;
   const input = game.input;
   const events = game.events;

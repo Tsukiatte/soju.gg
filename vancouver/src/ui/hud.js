@@ -96,7 +96,40 @@ export function createHud(game, ui, parent) {
 
   const area = h('div', { class: 'hud-area' }, h('b'), h('span'));
   const itemName = h('b', { text: '' });
-  const item = h('div', { class: 'hud-item' }, h('span', { class: 'hud-label', text: 'ITEM' }), itemName);
+  // the key that fires the item is printed on the item itself
+  const itemKey = h('kbd', { class: 'ui-key', text: 'E' });
+  const item = h('div', { class: 'hud-item' }, h('span', { class: 'hud-label', text: 'ITEM' }), itemName,
+    h('span', { class: 'hud-item-use' }, h('span', { class: 'hud-label', text: 'PRESS' }), itemKey));
+  // always-visible key strip (bottom centre): nobody should have to hunt for a key in a party game
+  const keyStrip = h('div', { class: 'hud-keys' });
+  let stripSig = '';
+  function fillKeys() {
+    const mode = el ? el.dataset.mode : '';
+    const auto = settings.get('autoGearbox') !== false;
+    const pad = !!game.input?.usingPad;
+    const sig = mode + (auto ? 'a' : 'm') + (pad ? 'p' : 'k');
+    if (sig === stripSig) return;
+    stripSig = sig;
+    const rows = pad
+      ? [['RT', 'Gas'], ['LT', 'Brake'], ['A', 'Drift'], ['X', 'Nitro']]
+      : [['W A S D', 'Drive'], ['SPACE', 'Drift'], ['SHIFT', 'Nitro']];
+    if (mode === 'race') rows.push([pad ? 'RB' : 'E', 'Use item']);
+    if (!pad) {
+      rows.push(['R', 'Reset']);
+      if (!auto) rows.push(['X', 'Gear up'], ['Z', 'Gear down']);
+      rows.push(['N', auto ? 'Gears: auto' : 'Gears: manual']);
+      if (mode === 'roam') rows.push(['M', 'Map'], ['G', 'Garage'], ['F1', 'Help']);
+    }
+    keyStrip.textContent = '';
+    for (const [k, t] of rows) keyStrip.appendChild(h('span', null, h('kbd', { class: 'ui-key', text: k }), h('em', { text: t })));
+    itemKey.textContent = pad ? 'RB' : 'E';
+  }
+  function toggleGearbox() {
+    const auto = settings.get('autoGearbox') !== false;
+    settings.set('autoGearbox', !auto);
+    ui?.toast?.(auto ? 'Manual gears: X shifts up, Z shifts down' : 'Automatic gears', { kind: 'good' });
+    fillKeys();
+  }
   const radio = h('div', { class: 'hud-radio' }, h('span', { class: 'hud-label', text: 'RADIO' }), h('b'), h('em'));
   const postcard = h('div', { class: 'hud-postcard' },
     h('div', { class: 'hud-postcard-frame' }, h('span', { class: 'hud-label', text: 'POSTCARD FOUND' }), h('b'), h('em')),
@@ -118,7 +151,7 @@ export function createHud(game, ui, parent) {
   const coach = createCoach(game, ui);
   const tc = h('div', { class: 'hud-tc' }, area, item, coach.el, radio);
 
-  const el = h('div', { id: 'hud', class: 'hud is-hidden' }, tl, tc, tr, bl, gauges, popupBox, count, countSub, banner, wrong, postcard);
+  const el = h('div', { id: 'hud', class: 'hud is-hidden' }, tl, tc, tr, bl, gauges, popupBox, count, countSub, banner, wrong, postcard, keyStrip);
   parent.appendChild(el);
 
   // ---- state -----------------------------------------------------------------------------------
@@ -250,6 +283,7 @@ export function createHud(game, ui, parent) {
   }
 
   function tickSlow() {
+    fillKeys(); // follows keyboard / gamepad and the gearbox setting
     const r = game.systems.audio && game.systems.audio.radio;
     if (r) {
       const idx = typeof r.index === 'number' ? r.index : -1;
@@ -532,6 +566,7 @@ export function createHud(game, ui, parent) {
     },
     setMode(mode) {
       el.dataset.mode = mode;
+      fillKeys();
       if (mode !== 'roam') endHints();
       this.setHidden('mode', mode !== 'roam' && mode !== 'race');
     },
@@ -553,6 +588,7 @@ export function createHud(game, ui, parent) {
     },
     update(dt) {
       if (hidden.size) return;
+      if (game.input?.pressed('gearbox')) toggleGearbox();
       coach.update(dt);
       fastT += dt;
       if (fastT >= 1 / FAST_HZ) {

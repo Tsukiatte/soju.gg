@@ -255,8 +255,8 @@ export function createShowroom(game, deps) {
     let car;
     let mirror;
     try {
-      car = deps.buildCar(spec, hex, { lod: 0 });
-      mirror = deps.buildCar(spec, hex, { lod: MIRROR_LOD });
+      car = deps.buildCar(spec, hex, { lod: 0, scale: 1 });
+      mirror = deps.buildCar(spec, hex, { lod: MIRROR_LOD, scale: 1 });
       if (finish) {
         car.setColor(hex, finish);
         mirror.setColor(hex, finish);

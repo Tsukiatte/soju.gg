@@ -138,6 +138,10 @@ void main() {
   vec3 base = mix(vCol.rgb, texture2D(uMap, vUv).rgb, uUseMap * (1.0 - vCol.a));
   // distant forest canopy hull (with the night grade of the tree shaders: trees.js NIGHT_FOLIAGE)
   base = mix(base, base * vec3(0.6, 0.76, 0.62) * mix(vec3(1.0), vec3(0.46, 0.52, 0.74), uNight), vMisc.z);
+  // North Shore / mountain slopes: the basemap reads as pale sage there; deepen it towards dark conifer green
+  // with altitude (basemap texels only, not the alpine rock / snow land-class colour; bright texels spared)
+  float conifer = smoothstep(90.0, 450.0, vWorldPos.y) * (1.0 - vCol.a) * (1.0 - smoothstep(0.45, 0.7, dot(base, vec3(0.333))));
+  base = mix(base, base * vec3(0.56, 0.74, 0.6), conifer);
   // tiling detail (4 m and 32 m), greyscale around 0.5, weighted per land class
   float dist = length(vWorldPos - cameraPosition);
   float fNear = 1.0 - smoothstep(30.0, 110.0, dist);

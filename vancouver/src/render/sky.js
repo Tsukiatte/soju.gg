@@ -63,7 +63,7 @@ const SUN_MIN_LIGHT_Y = 0.12; // the key light never grazes flatter than this (k
 const MOON_MIN_LIGHT_Y = 0.36;
 const LIGHT_SWITCH_ALT = -4; // deg: key light changes from sun to moon here (its colour is black at this point)
 
-const FOG_DENSITY = 0.00012; // 1/m at sea level in clear midday weather (x WEATHER.fogMul)
+const FOG_DENSITY = 0.00009; // (was 0.00012: the North Shore mountains washed out to grey) 1/m at sea level in clear midday weather (x WEATHER.fogMul)
 const FOG_MAX_OPACITY = 0.96;
 const FOG_LOW_SUN_BOOST = 0.15; // extra haze at sunset / night
 const FOG_MORNING_MIST = 0.55; // extra haze at dawn
@@ -107,8 +107,8 @@ const PALETTE = [
   row(0, 0x142c74, 0xf57a3c, 0x6c4a8c, 0xc07f7a, [0.55, 0.2, 0.07], [0.29, 0.26, 0.39], [0.17, 0.13, 0.14], 0xff8a55, 0x3e3154, [1.6, 0.5, 0.14], [1.0, 0.42, 0.15], 0.62, 0.5, 5),
   row(3.5, 0x183888, 0xff9a4a, 0x7a5c9c, 0xd69a86, [1.0, 0.5, 0.22], [0.36, 0.33, 0.46], [0.22, 0.17, 0.16], 0xffb46e, 0x5a4868, [2.2, 1.2, 0.42], [1.0, 0.52, 0.2], 0.55, 0.7, 4),
   row(9, 0x2350ae, 0xf4c088, 0x9a9cc8, 0xe0c4a8, [1.0, 0.72, 0.42], [0.43, 0.44, 0.58], [0.26, 0.22, 0.2], 0xffe3c0, 0x9892a8, [2.6, 2.0, 1.1], [1.0, 0.7, 0.38], 0.36, 0.7, 2),
-  row(20, 0x2a64c6, 0xa6caee, 0xa0c5ec, 0xcbdcee, [1.0, 0.88, 0.7], [0.48, 0.54, 0.67], [0.29, 0.27, 0.25], 0xffffff, 0xa8b5c8, [3, 2.8, 2.3], [1.0, 0.88, 0.7], 0.17, 0.6, 0),
-  row(45, 0x2866cc, 0x84b4ea, 0x84b4ea, 0xc6dcf2, [1.0, 0.95, 0.86], [0.5, 0.58, 0.7], [0.3, 0.29, 0.27], 0xffffff, 0xb2c0d4, [3, 2.9, 2.6], [1.0, 0.93, 0.8], 0.12, 0.55, 0),
+  row(20, 0x2a64c6, 0xa6caee, 0xa0c5ec, 0xbccfe6, [1.0, 0.88, 0.7], [0.48, 0.54, 0.67], [0.29, 0.27, 0.25], 0xffffff, 0xa8b5c8, [3, 2.8, 2.3], [1.0, 0.88, 0.7], 0.17, 0.6, 0),
+  row(45, 0x2866cc, 0x84b4ea, 0x84b4ea, 0xb2cbe8, [1.0, 0.95, 0.86], [0.5, 0.58, 0.7], [0.3, 0.29, 0.27], 0xffffff, 0xb2c0d4, [3, 2.9, 2.6], [1.0, 0.93, 0.8], 0.12, 0.55, 0),
 ];
 const PAL_FIELDS = ['zenith', 'lowSun', 'lowAnti', 'fog', 'light', 'skyAmb', 'gndAmb', 'cloudLit', 'cloudShade', 'disc', 'glow', 'gw'];
 

@@ -69,7 +69,8 @@ vec3 vsWater(vec2 wxz, vec3 wp, float depth01) {
   vec3 R = reflect(-V, n);
   vec3 sky = mix(uSkyHorizon, uSkyTop, pow(clamp(R.y, 0.0, 1.0), 0.55));
   vec3 lit = uSkyAmbient * 0.9 + uSunColor * (0.2 + 0.5 * max(uSunDir.y, 0.0));
-  vec3 body = mix(vec3(0.05, 0.36, 0.33), vec3(0.014, 0.07, 0.125), depth01) * lit;
+  // Burrard Inlet / English Bay: grey-blue to deep teal (was a tropical turquoise in the shallows)
+  vec3 body = mix(vec3(0.045, 0.2, 0.22), vec3(0.012, 0.06, 0.1), depth01) * lit;
   body *= 1.0 + (ra.z - 0.5) * 0.5 * calm + (rb.x - 0.5) * 0.3 * calmB + (rc.z - 0.5) * 0.22 * calmC;
   vec3 col = mix(body, sky, 0.16 + 0.74 * fres);
   // sun glitter: a sparkling streak on the water under the sun

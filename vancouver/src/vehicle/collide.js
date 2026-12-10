@@ -21,6 +21,8 @@ const BOUNCE_MIN_SPEED = 1.5; // m/s: below this contacts are perfectly inelasti
 const STEP_HEIGHT = 0.3; // obstacles lower than this above the car's ground level are driven over
 const MAX_PUSH = 0.8; // m per step of position correction against dynamic boxes
 const DEFAULT_MASS = 1400;
+const ARC_SPIN_INERTIA = 3; // arcade handling: yaw inertia multiplier used for collision impulses
+const ARC_FRICTION_SCALE = 0.5; // arcade handling: share of the contact friction kept
 
 const _segs = [];
 const _imp = new THREE.Vector3();
@@ -33,7 +35,10 @@ const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 /** Normal + friction impulse at world point (px, pz) with unit normal n pointing towards the car. */
 function impulse(v, nX, nZ, px, pz, otherVx, otherVz, invMassOther, restitution, friction) {
   const m = v.p.mass;
-  const I = v.p.Iyaw;
+  // arcade: the car resists being spun by hits and scrubs less speed along walls (glance off, no pinball)
+  const arcade = v.handling === 'arcade';
+  const I = v.p.Iyaw * (arcade ? ARC_SPIN_INERTIA : 1);
+  if (arcade) friction *= ARC_FRICTION_SCALE;
   const rx = px - v.com.x;
   const rz = pz - v.com.z;
   let wy = v.angVel.y;

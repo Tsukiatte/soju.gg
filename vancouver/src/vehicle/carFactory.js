@@ -132,12 +132,18 @@ const _up = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _c = new THREE.Color();
 
+export const CAR_DRAW_SCALE = 0.84;
+
 export function buildCar(spec, colorHex, opts = {}) {
   const lod = opts.lod ? 1 : 0;
   const e = acquire(spec, lod);
   const data = e.data;
   const root = new THREE.Group();
   root.name = 'car:' + spec.id;
+  // Cars are drawn a little under life size (roads read wider, traffic is easier to thread).
+  // opts.scale = 1 gives the true-size model (garage showroom, thumbnails, asset export).
+  const drawScale = opts.scale ?? CAR_DRAW_SCALE;
+  root.scale.setScalar(drawScale);
   const body = new THREE.Object3D();
   body.name = 'body';
   root.add(body);
@@ -235,7 +241,7 @@ export function buildCar(spec, colorHex, opts = {}) {
       _right.crossVectors(_up, _fwd).normalize();
       _fwd.crossVectors(_right, _up);
       const k = 1 + h * 0.06;
-      _m.makeBasis(_right.multiplyScalar(sx * k), _up, _fwd.multiplyScalar(sz * k));
+      _m.makeBasis(_right.multiplyScalar(sx * k * drawScale), _up, _fwd.multiplyScalar(sz * k * drawScale));
       _m.setPosition(_p.x, y + SHADOW_LIFT, _p.z);
       shadow.matrixAutoUpdate = false;
       shadow.matrix.copy(_inv.copy(mw).invert()).multiply(_m);
