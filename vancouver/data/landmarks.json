@@ -3554,7 +3554,19 @@
   "viewRange": 12000.0,
   "reward": 2500,
   "blurb": "Trains only: when it opened in 1990 this was the longest transit-only cable-stayed bridge in the world.",
-  "parts": []
+  "parts": [],
+  "clear": [
+   [
+    -2064.9,
+    455.5,
+    12
+   ],
+   [
+    -1748.5,
+    572.9,
+    12
+   ]
+  ]
  },
  {
   "id": "surrey_central",
@@ -7224,7 +7236,19 @@
   "viewRange": 9000.0,
   "reward": 1200,
   "blurb": "CN's 1969 rail crossing beside the Ironworkers: its 152 m lift span rises between two steel towers to let ships through to the upper harbour.",
-  "parts": []
+  "parts": [],
+  "clear": [
+   [
+    -11254.0,
+    -9495.6,
+    10
+   ],
+   [
+    -11258.1,
+    -9342.8,
+    10
+   ]
+  ]
  },
  {
   "id": "chinatown_millennium_gate",
@@ -7272,6 +7296,342 @@
   "viewRange": 700.0,
   "reward": 1200,
   "blurb": "Fourteen giant bronze laughing men by Yue Minjun, across Beach Avenue from English Bay. Everybody copies the pose.",
+  "parts": []
+ },
+ {
+  "id": "canada_line_north_arm_bridge",
+  "name": "Canada Line North Arm Bridge",
+  "city": "Vancouver / Richmond",
+  "category": "bridge",
+  "lat": 49.202789,
+  "lon": -123.11769,
+  "x": -18047.6,
+  "z": 802.0,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 43,
+  "footprint": [
+   460,
+   20
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 250.0,
+  "viewRange": 6000.0,
+  "reward": 1200,
+  "blurb": "The 2009 SkyTrain crossing of the Fraser's North Arm: an extradosed concrete bridge with a 180 m main span on low pylons, with a walking and cycling path hung beside the trains.",
+  "parts": []
+ },
+ {
+  "id": "hotel_vancouver",
+  "name": "Fairmont Hotel Vancouver",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.2838,
+  "lon": -123.12101,
+  "x": -18289.2,
+  "z": -8208.0,
+  "yaw": 0.768,
+  "hasYaw": true,
+  "heightM": 111,
+  "footprint": [
+   80,
+   80
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 90.0,
+  "viewRange": 8000.0,
+  "reward": 2500,
+  "blurb": "The railway's chateau on West Georgia, opened in 1939: stone walls, gargoyles and the steep green copper roof everyone knows.",
+  "parts": [],
+  "clear": [
+   [
+    -18289.2,
+    -8208.0,
+    42
+   ]
+  ]
+ },
+ {
+  "id": "aberdeen_centre",
+  "name": "Aberdeen Centre",
+  "city": "Richmond",
+  "category": "mall",
+  "lat": 49.183924,
+  "lon": -123.133643,
+  "x": -19210.0,
+  "z": 2900.0,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 20,
+  "footprint": [
+   127,
+   165
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 150.0,
+  "viewRange": 5000.0,
+  "reward": 1200,
+  "blurb": "The long curving glass front on Hazelbridge Way, with coloured panes, Asian food courts and a musical fountain inside.",
+  "parts": [],
+  "clear": [
+   [
+    -19216.6,
+    2895.6,
+    12
+   ]
+  ]
+ },
+ {
+  "id": "river_rock_casino",
+  "name": "River Rock Casino Resort",
+  "city": "Richmond",
+  "category": "civic",
+  "lat": 49.196423,
+  "lon": -123.127742,
+  "x": -18780.0,
+  "z": 1510.0,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 40,
+  "footprint": [
+   178,
+   202
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 160.0,
+  "viewRange": 7000.0,
+  "reward": 1200,
+  "blurb": "The big casino and hotel towers on the Fraser's North Arm, a short walk from Bridgeport station.",
+  "parts": [],
+  "clear": [
+   [
+    -18780.0,
+    1514.3,
+    10
+   ],
+   [
+    -18799.1,
+    1526.5,
+    10
+   ],
+   [
+    -18746.1,
+    1464.5,
+    10
+   ]
+  ]
+ },
+ {
+  "id": "tsawwassen_mills",
+  "name": "Tsawwassen Mills",
+  "city": "Delta",
+  "category": "mall",
+  "lat": 49.037908,
+  "lon": -123.085471,
+  "x": -15700.0,
+  "z": 19139.0,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 22,
+  "footprint": [
+   587,
+   602
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 330.0,
+  "viewRange": 6000.0,
+  "reward": 1200,
+  "blurb": "The giant outlet mall on Tsawwassen First Nation land by Highway 17, a single storey of shops under big timber entrance lodges.",
+  "parts": [],
+  "clear": [
+   [
+    -15700.8,
+    19139.0,
+    12
+   ]
+  ]
+ },
+ {
+  "id": "granville_island_giants",
+  "name": "Granville Island Giants",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.271467,
+  "lon": -123.13298,
+  "x": -19161.7,
+  "z": -6836.0,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 33,
+  "footprint": [
+   38,
+   8
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 80.0,
+  "viewRange": 1500.0,
+  "reward": 1200,
+  "blurb": "Six working cement silos on Granville Island, painted in 2014 as six giant figures that tower over False Creek.",
+  "parts": [],
+  "clear": [
+   [
+    -19173.3,
+    -6850.6,
+    4.5
+   ],
+   [
+    -19168.8,
+    -6844.7,
+    4.5
+   ],
+   [
+    -19164.2,
+    -6838.9,
+    4.5
+   ],
+   [
+    -19159.2,
+    -6833.1,
+    4.5
+   ],
+   [
+    -19154.4,
+    -6827.2,
+    4.5
+   ],
+   [
+    -19149.2,
+    -6821.4,
+    4.5
+   ]
+  ]
+ },
+ {
+  "id": "waterfront_station",
+  "name": "Waterfront Station",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28571,
+  "lon": -123.11176,
+  "x": -17615.8,
+  "z": -8419.8,
+  "yaw": 0.785,
+  "hasYaw": true,
+  "heightM": 23,
+  "footprint": [
+   118,
+   45
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 90.0,
+  "viewRange": 2500.0,
+  "reward": 2500,
+  "blurb": "The 1914 Canadian Pacific terminal on Cordova: red brick behind white columns, now where SkyTrain, the SeaBus and the West Coast Express meet.",
+  "parts": [],
+  "clear": [
+   [
+    -17615.8,
+    -8419.8,
+    15
+   ],
+   [
+    -17612.3,
+    -8454.3,
+    12
+   ]
+  ]
+ },
+ {
+  "id": "pacific_coliseum",
+  "name": "Pacific Coliseum",
+  "city": "Vancouver",
+  "category": "stadium",
+  "lat": 49.28588,
+  "lon": -123.04274,
+  "x": -12586.5,
+  "z": -8438.9,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 32,
+  "footprint": [
+   116,
+   116
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 100.0,
+  "viewRange": 3500.0,
+  "reward": 2500,
+  "blurb": "The round white arena at Hastings Park, opened in 1968: home of the Canucks until 1995 and the figure skating at the 2010 Winter Games.",
+  "parts": [],
+  "clear": [
+   [
+    -12589.1,
+    -8427.8,
+    10
+   ]
+  ]
+ },
+ {
+  "id": "space_centre",
+  "name": "H.R. MacMillan Space Centre",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.27625,
+  "lon": -123.14444,
+  "x": -19996.6,
+  "z": -7368.2,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 25,
+  "footprint": [
+   48,
+   48
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 70.0,
+  "viewRange": 2500.0,
+  "reward": 2500,
+  "blurb": "The white cone roof in Vanier Park, shaped after a Haida cedar hat: the planetarium and the Museum of Vancouver share it, with the steel crab fountain out front.",
+  "parts": [],
+  "clear": [
+   [
+    -19996.6,
+    -7368.2,
+    8
+   ]
+  ]
+ },
+ {
+  "id": "vancouver_aquarium",
+  "name": "Vancouver Aquarium",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.29971,
+  "lon": -123.13047,
+  "x": -18978.8,
+  "z": -9976.9,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 6,
+  "footprint": [
+   12,
+   12
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 80.0,
+  "viewRange": 1200.0,
+  "reward": 2500,
+  "blurb": "Canada's biggest aquarium, in the woods of Stanley Park since 1956. A bronze killer whale leaps from the pool at the entrance.",
   "parts": []
  }
 ]

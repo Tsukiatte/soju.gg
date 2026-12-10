@@ -181,6 +181,38 @@ void main() {
 }`;
 
 const blockCentre = (b) => -HALF + b * BLOCK + BLOCK / 2;
+/**
+ * Landmark "clear" regions (data/landmarks.json, optional per entry): `clear: [ [[x,z],[x,z],...] polygon |
+ * [x, z, r] circle, ... ]` in world metres. Generic buildings whose outer-ring centroid lies inside are dropped by
+ * the worker at decode (docs/contracts/landmarks.md). Returns the worker message regions (bbox + flat poly).
+ */
+function clearRegions(list) {
+  const out = [];
+  for (const lm of Array.isArray(list) ? list : []) {
+    if (!lm || !Array.isArray(lm.clear)) continue;
+    for (const c of lm.clear) {
+      if (!Array.isArray(c)) continue;
+      if (c.length === 3 && c.every((v) => typeof v === 'number' && Number.isFinite(v)) && c[2] > 0) {
+        out.push({ minX: c[0] - c[2], minZ: c[1] - c[2], maxX: c[0] + c[2], maxZ: c[1] + c[2], poly: null, cx: c[0], cz: c[1], r: c[2] });
+        continue;
+      }
+      const poly = [];
+      for (const v of c) if (Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1])) poly.push(v[0], v[1]);
+      if (poly.length < 6) {
+        console.warn(`[buildings] landmark ${lm.id}: bad clear region ignored`);
+        continue;
+      }
+      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+      for (let i = 0; i < poly.length; i += 2) {
+        minX = Math.min(minX, poly[i]); maxX = Math.max(maxX, poly[i]);
+        minZ = Math.min(minZ, poly[i + 1]); maxZ = Math.max(maxZ, poly[i + 1]);
+      }
+      out.push({ minX, minZ, maxX, maxZ, poly, cx: 0, cz: 0, r: 0 });
+    }
+  }
+  return out;
+}
+
 function freeArray() {
   this.array = null; // BufferAttribute.onUpload: drop the CPU copy once it is on the GPU
 }
@@ -758,12 +790,17 @@ export function create(game) {
         if (s && s.kind !== 'underground' && Number.isFinite(s.x) && Number.isFinite(s.z)) stationXZ.push(s.x, s.z);
       }
 
+      // landmark clear regions: generic buildings under hand-made landmarks that the pipeline did not remove
+      // (?lmClear=0 turns them off, for before / after comparisons)
+      const clears = game.params.get('lmClear') === '0' ? [] : clearRegions(await fetchJSONOptional(dataUrl('landmarks.json'), null));
+
       for (let i = 0; i < WORKER_COUNT; i++) {
         const wk = { w: new Worker(new URL('./workers/buildingWorker.js', import.meta.url), { type: 'module' }), load: 0 };
         wk.w.onmessage = (e) => onWorkerMessage(wk, e.data);
         wk.w.onerror = (e) => console.error('[buildings] worker error:', e.message || e);
         if (materialTable) wk.w.postMessage({ type: 'materials', table: materialTable });
         if (stationXZ.length) wk.w.postMessage({ type: 'stations', xz: stationXZ, pad: STATION_PAD, maxHeight: STATION_MAX_H });
+        if (clears.length) wk.w.postMessage({ type: 'clear', regions: clears });
         workers.push(wk);
       }
       index.loaded = true;

@@ -588,6 +588,9 @@ class Traffic {
       s.squeezeMinOther = Number.isFinite(dg.squeezeMinOther) ? Math.round(dg.squeezeMinOther * 100) / 100 : null;
       s.swimCulls = dg.swimCulls || 0;
       s.swimLate = dg.swimLate || 0;
+      s.slow = dg.slow || 0; // crawling-car samples (< 40 % of desired speed, > 80 m from edge ends)
+      s.slowLog = dg.slowLog || [];
+      s.violLog = dg.violLog || [];
     }
     s.ms = Math.round(this._ms * 1000) / 1000;
     s.msAvg = Math.round((this._msAvg || this._ms) * 1000) / 1000;

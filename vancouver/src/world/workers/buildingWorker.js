@@ -7,6 +7,10 @@
 //   -> { type:'stations', xz:[x,z,...], pad, maxHeight }   optional, before the first job: world positions of
 //        above-ground transit stations; a footprint that contains one (or whose outline comes within `pad`
 //        metres of one) and is no taller than `maxHeight` is dropped: the transit system draws the station
+//   -> { type:'clear', regions:[{ minX, minZ, maxX, maxZ, poly:[x,z,...] | null, cx, cz, r }] }   optional, before
+//        the first job: landmark "clear" regions (world metres, data/landmarks.json). A building whose outer-ring
+//        centroid lies inside one (polygon, or circle when poly is null) is dropped at decode, so it never reaches
+//        the base sampling, the mesh (near / far / towers), the collider segments or the shadows
 //   -> { type:'decode', id, cls, originX, originZ, sections:[{ buf, offset, count, cx, cz, version }] }
 //        buf = ArrayBuffer holding the section's building records starting at `offset`;
 //        (cx, cz) = world centre of the section's block; version = VBLD version of the file (1 or 2).
@@ -24,6 +28,47 @@ const MAX_BASE_SAMPLES = 48; // outer-ring vertices sampled per building for the
 const jobs = new Map();
 let materials = null;
 let stations = null; // { xz, pad, maxHeight }
+let clears = null; // [{ minX, minZ, maxX, maxZ, poly, cx, cz, r }] world metres
+
+/** True when the building's outer-ring centroid (world) lies inside a landmark clear region. */
+function cleared(b, originX, originZ) {
+  if (!b.rings.length) return false;
+  const ring = b.rings[0];
+  const n = ring.length >> 1;
+  if (n < 3) return false;
+  let a2 = 0, sx = 0, sz = 0, mx = 0, mz = 0;
+  for (let k = 0, j = n - 1; k < n; j = k++) {
+    const x0 = ring[j * 2], z0 = ring[j * 2 + 1], x1 = ring[k * 2], z1 = ring[k * 2 + 1];
+    const c = x0 * z1 - x1 * z0;
+    a2 += c;
+    sx += (x0 + x1) * c;
+    sz += (z0 + z1) * c;
+    mx += x1;
+    mz += z1;
+  }
+  let px, pz;
+  if (Math.abs(a2) > 1e-6) { px = sx / (3 * a2); pz = sz / (3 * a2); } else { px = mx / n; pz = mz / n; }
+  px += originX;
+  pz += originZ;
+  for (let i = 0; i < clears.length; i++) {
+    const c = clears[i];
+    if (px < c.minX || px > c.maxX || pz < c.minZ || pz > c.maxZ) continue;
+    if (!c.poly) {
+      const dx = px - c.cx, dz = pz - c.cz;
+      if (dx * dx + dz * dz <= c.r * c.r) return true;
+      continue;
+    }
+    const p = c.poly;
+    const m = p.length >> 1;
+    let inside = false;
+    for (let a = 0, e = m - 1; a < m; e = a++) {
+      const ax = p[e * 2], az = p[e * 2 + 1], bx = p[a * 2], bz = p[a * 2 + 1];
+      if ((az > pz) !== (bz > pz) && px < ((bx - ax) * (pz - az)) / (bz - az) + ax) inside = !inside;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
 
 /** True when the building is a station hall / platform roof that the transit system models itself. */
 function overStation(b, originX, originZ) {
@@ -69,6 +114,7 @@ function decode(m) {
     const list = decodeSection(s.buf, s.offset, s.count, s.cx - m.originX, s.cz - m.originZ, s.version || 1);
     for (let i = 0; i < list.length; i++) {
       if (stations && overStation(list[i], m.originX, m.originZ)) continue;
+      if (clears && cleared(list[i], m.originX, m.originZ)) continue;
       if (list[i].group) list[i].group += si * 65536; // part group ids are only unique inside a section
       buildings.push(list[i]);
     }
@@ -117,6 +163,7 @@ self.onmessage = (e) => {
     else if (m.type === 'mesh') mesh(m);
     else if (m.type === 'cancel') jobs.delete(m.id);
     else if (m.type === 'materials') materials = m.table || null;
+    else if (m.type === 'clear') clears = m.regions && m.regions.length ? m.regions : null;
     else if (m.type === 'stations') stations = m.xz && m.xz.length ? { xz: m.xz, pad: m.pad, maxHeight: m.maxHeight } : null;
   } catch (err) {
     jobs.delete(m.id);

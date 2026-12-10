@@ -30,6 +30,9 @@ const SWIM_MARGIN = 4; // m added to the wall window for the prediction
 const SWIM_CAP_DV = 2.5; // m/s: a yielding car runs this much slower than the car it yields to
 const SWIM_CAP_TICKS = 30; // ticks a yield lasts after the last time it was needed
 const SWIM_DESIGN_V = 40; // m/s: player speed the controller plans for (at least)
+const SWIM_GAIN = 6; // m/s: what the player can gain in SWIM_PRED s at highway speed (planned for on top of focusV)
+const SWIM_FLOOR = 0.42; // yields and holds never go below this fraction of the car's desired speed
+const SWIM_JOIN = 80; // m: cars this close to the end of the edge before count on the next edge (opening across a join)
 export const SWIM_JUNCTION = 40; // m: the guarantee covers carriageway more than this far from both edge ends
 const DIAG_NEAR2 = 150 * 150; // diagnostics radius around the player
 
@@ -1001,7 +1004,8 @@ export class TrafficSim {
       for (let i = 0; i < list.length; i++) if (list[i].d > c.d && (lead === null || list[i].d < lead.d)) lead = list[i];
       if (lead !== null && lead.d - lead.half.z - c.d - c.half.z < 2 * 4.6 + 8 + dv + 4) {
         this.diag.holds++;
-        return Math.max(0.5, Math.min(v, lead.speed) - 1.5);
+        // relative to the lead only (never to its own speed: re-evaluated every 2 ticks, that ratchets to a standstill)
+        return Math.max(0.5, SWIM_FLOOR * (c.vWant || 0), lead.speed - 1.5);
       }
       return 0;
     }
@@ -1022,7 +1026,7 @@ export class TrafficSim {
       const o = list[i];
       if (o !== c && o.d > d0 && o.d - d0 < G + c.half.z + o.half.z) {
         this.diag.holds++;
-        return Math.max(1, Math.min(v, mean, o.speed) - 2.5);
+        return Math.max(1, SWIM_FLOOR * (c.vWant || 0), Math.min(mean, o.speed) - 2.5); // not min(v, ..): no self ratchet
       }
     }
     return 0;
@@ -1044,6 +1048,14 @@ export class TrafficSim {
       const lanes = c.dir > 0 ? e.lanesF : e.lanesB;
       const laneW = e.width / Math.max(1, e.lanesF + e.lanesB);
       const cov = this._swimCovered(c);
+      // crawling cars away from junctions (< 40 % of their desired speed, > 80 m from both edge ends)
+      if (c.vWant > 0 && c.speed < 0.4 * c.vWant && c.d > 80 && e.len - c.d > 80) {
+        D.slow = (D.slow || 0) + 1;
+        if ((D.slowLog || (D.slowLog = [])).length < 8) D.slowLog.push({ edge: e.id, d: Math.round(c.d), len: Math.round(e.len),
+          lane: c.lane, v: +c.speed.toFixed(1), want: +c.vWant.toFixed(1), capT: c.swimCapT, cap: +c.swimCap.toFixed(1),
+          hold: +c.swimHold.toFixed(1), waiting: !!c.waiting, blocked: !!c.blocked, stuck: +c.stuckT.toFixed(1),
+          end: +c.endT.toFixed(1), age: +c.age.toFixed(1), crashed: this.crashedCount });
+      }
       for (let j = 0; j < list.length; j++) {
         const o = list[j];
         if (o === c || o.inTurn) continue;
@@ -1063,7 +1075,12 @@ export class TrafficSim {
         for (let j = 0; j < list.length; j++) if (this._swimCovered(list[j])) cv.push(list[j]);
         // dv of the guarantee: player speed minus the mean speed of traffic within 250 m (set by _swimControl)
         const dvG = this._swimDvC != null ? Math.max(0, this._swimDvC - 3) : this._swimDv(list);
-        if (cv.length && swimViolations(cv, lanes, 4.6, dvG) > 0) D.swimViol++;
+        if (cv.length && swimViolations(cv, lanes, 4.6, dvG) > 0) {
+          D.swimViol++;
+          if ((D.violLog || (D.violLog = [])).length < 6) D.violLog.push({ edge: e.id, len: Math.round(e.len), lanes,
+            pv: +this.focusV.toFixed(1), dv: +dvG.toFixed(1), t: +this.time.toFixed(1),
+            cars: cv.map((o) => `L${o.lane} d${o.d.toFixed(0)} v${o.speed.toFixed(0)} a${o.age.toFixed(0)} cap${o.swimCapT > 0 ? o.swimCap.toFixed(0) : '-'}`).join(' | ') });
+        }
         else if (swimViolations(list, lanes, 4.6, this._swimDv(list)) > 0) D.swimViolOther = (D.swimViolOther || 0) + 1;
         D.swimMeasured = (D.swimMeasured || 0) + 1;
       }
@@ -1094,6 +1111,7 @@ export class TrafficSim {
     let v0 = Math.min(cruiseSpeed(e) * c.v0f * lf, info.vCurve * (c.heavy ? 0.85 : 1), c.vMax);
     if (c.inTurn && c.tV < v0) v0 = c.tV;
     if (v0 < 2) v0 = 2;
+    c.vWant = v0; // desired speed (diagnostics, swimmable brake floor)
     let acc = v < v0 ? c.aMax * (1 - (v / v0) ** 4) : -c.bComf * Math.min(1.5, (v / v0 - 1) * 3);
     c.accFree = acc;
 
@@ -1659,11 +1677,29 @@ export class TrafficSim {
       const list = c.info.lists[c.di];
       if (!seen.has(list)) { seen.add(list); lists.push(list); }
     }
+    // upstream cars: the last SWIM_JOIN m of the edge before, mapped onto the next edge at d - len (< 0), so a
+    // wall forming across a join (handover, arrivals) is seen and an opening carries across the join
+    const up = this._swimUp || (this._swimUp = new Map());
+    for (const arr of up.values()) arr.length = 0;
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i];
+      if (c.state !== 'drive' || c.inTurn || c.remote || !c.info || !c.nInfo || !c.nEdge || c.nInfo === c.info) continue;
+      const rem = c.edge.len - c.d;
+      if (rem > SWIM_JOIN || rem < -1) continue;
+      const fx = c.pos.x - this.focusX, fz = c.pos.z - this.focusZ;
+      if (fx * fx + fz * fz > SWIM_NEAR2) continue;
+      const lst = c.nInfo.lists[c.nDir > 0 ? 0 : 1];
+      let arr = up.get(lst);
+      if (!arr) up.set(lst, (arr = []));
+      arr.push(c);
+      if (!seen.has(lst)) { seen.add(lst); lists.push(lst); }
+    }
     const mean = vn ? vs / vn : 0;
     this._swimDvC = Math.max(0, this.focusV - mean) + 3; // the guarantee's dv (+3) used by measure()
-    // the controller plans for a player at SWIM_DESIGN_V at least: accelerating must not create walls instantly
-    const dv = Math.max(0, Math.max(this.focusV, SWIM_DESIGN_V) - mean) + 3;
-    for (let k = 0; k < lists.length; k++) this._swimList(lists[k], dv, D);
+    // the controller plans for the player's speed plus what he gains in SWIM_PRED s, and SWIM_DESIGN_V at least:
+    // accelerating must not turn legal spacing into walls instantly
+    const dv = Math.max(0, Math.max(this.focusV + SWIM_GAIN, SWIM_DESIGN_V) - mean) + 3;
+    for (let k = 0; k < lists.length; k++) this._swimList(lists[k], up.get(lists[k]), dv, D);
   }
 
   /** True when this car is on the part of the carriageway the swimmable guarantee covers. */
@@ -1672,16 +1708,41 @@ export class TrafficSim {
     return c.d > SWIM_JUNCTION && c.edge.len - c.d > SWIM_JUNCTION;
   }
 
-  _swimList(list, dv, D) {
-    if (list.length < 2) return;
-    const c0 = list[0];
-    const e = c0.edge;
+  _swimList(list, upCars, dv, D) {
+    const nUp = upCars ? upCars.length : 0;
+    if (list.length + nUp < 2) return;
+    let e = null, dir = 1;
+    for (let i = 0; i < list.length && !e; i++) if (list[i].edge && !list[i].inTurn) { e = list[i].edge; dir = list[i].dir; }
+    if (!e && nUp) { e = upCars[0].nEdge; dir = upCars[0].nDir; }
     if (!e) return;
-    const lanes = c0.dir > 0 ? e.lanesF : e.lanesB;
+    const lanes = dir > 0 ? e.lanesF : e.lanesB;
+    if (!(lanes > 0)) return;
     const laneW = e.width / Math.max(1, e.lanesF + e.lanesB);
+    // proxies: every car driving on this carriageway (entry / exit stretches included, turning / dodging cars not)
+    // plus the upstream cars; only covered ones are ever braked hard in sight (_swimLate)
     const W = this._swimW || (this._swimW = []);
+    const pool = this._swimPool || (this._swimPool = []);
     W.length = 0;
-    for (let i = 0; i < list.length; i++) if (this._swimCovered(list[i]) && list[i].edge === e) W.push(list[i]);
+    let n = 0;
+    const add = (c, d, lane, isUp) => {
+      let p = pool[n];
+      if (!p) pool[n] = p = { c: null, d: 0, speed: 0, half: null, lane: 0, lat: 0, latT: 0, up: false, cov: false };
+      n++;
+      p.c = c; p.d = d; p.speed = c.speed; p.half = c.half; p.lane = Math.min(lanes - 1, Math.max(0, lane));
+      p.lat = c.lat; p.latT = c.latT; p.up = isUp; p.cov = !isUp && this._swimCovered(c);
+      W.push(p);
+    };
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (c.edge !== e || c.inTurn || c.dodge || c.state !== 'drive') continue;
+      add(c, c.d, c.lane, false);
+    }
+    for (let i = 0; i < nUp; i++) {
+      const c = upCars[i];
+      if (!c.active || !c.edge || c.state !== 'drive' || c.inTurn) continue; // culled / turned earlier this tick
+      const ts = c.turnSide;
+      add(c, c.d - c.edge.len, ts > 0 ? lanes - 1 : ts < 0 ? 0 : c.lane, true);
+    }
     if (W.length < 2) return;
     W.sort((a, b) => a.d - b.d);
     const Gp = (lanes <= 1 ? 2 * 4.6 + 8 + dv : 4.6 + 6 + 0.6 * dv) + SWIM_MARGIN;
@@ -1694,8 +1755,8 @@ export class TrafficSim {
         for (let i = 1; i < W.length; i++) {
           const r = W[i - 1], f = W[i];
           const gp = f.d + f.speed * T - f.half.z - (r.d + r.speed * T + r.half.z);
-          if (gp < Gp) this._swimYield(r, f.speed, D);
-          if (pass === 0 && f.d - f.half.z - r.d - r.half.z < Gn) this._swimLate(r, D);
+          if (gp < Gp) this._swimYield(r.c, f.speed, D);
+          if (pass === 0 && f.d - f.half.z - r.d - r.half.z < Gn) this._swimLate(r.c, D, r.cov);
         }
         continue;
       }
@@ -1717,7 +1778,7 @@ export class TrafficSim {
           const oa = o.d + o.speed * T - o.half.z;
           if (o !== rear && oa <= a + Gp && oa + 2 * o.half.z >= a && o.speed < vOther) vOther = o.speed;
         }
-        this._swimYield(rear, vOther, D);
+        this._swimYield(rear.c, vOther, D);
       }
     }
     // actual wall now at the real G
@@ -1732,7 +1793,7 @@ export class TrafficSim {
             if (rear === null || o.d < rear.d || (o.d === rear.d && o.lane > rear.lane)) rear = o;
           }
         }
-        if (mask === (1 << lanes) - 1 && rear !== null) { this._swimLate(rear, D); break; }
+        if (mask === (1 << lanes) - 1 && rear !== null) { this._swimLate(rear.c, D, rear.cov); break; }
       }
       // ---- 2. squeeze pairs in neighbouring lanes
       for (let i = 0; i < W.length; i++) {
@@ -1742,6 +1803,7 @@ export class TrafficSim {
           const along = o.d - o.half.z - (c.d + c.half.z);
           const closing = Math.max(0, c.speed - o.speed);
           if (along > SQUEEZE_ALONG + closing * SWIM_PRED + 2) break;
+          if (c.up || o.up) continue; // lateral offsets of two edges are not comparable
           const adT = Math.abs(c.latT - o.latT);
           const ad = Math.abs(c.lat - o.lat);
           if (adT < laneW * 0.5 && ad < laneW * 0.5) continue;
@@ -1752,8 +1814,8 @@ export class TrafficSim {
           const now = ad - c.half.x - o.half.x;
           const rear = c.d < o.d || (c.d === o.d && c.lane > o.lane) ? c : o;
           const front = rear === c ? o : c;
-          if (best < SQUEEZE_GAP + 0.1 || now < SQUEEZE_GAP + 0.05) this._swimYield(rear, front.speed, D);
-          if (along < 0 && ad >= laneW * 0.5 && now < SQUEEZE_GAP) this._swimLate(rear, D);
+          if (best < SQUEEZE_GAP + 0.1 || now < SQUEEZE_GAP + 0.05) this._swimYield(rear.c, front.speed, D);
+          if (along < 0 && ad >= laneW * 0.5 && now < SQUEEZE_GAP) this._swimLate(rear.c, D, rear.cov);
         }
       }
     }
@@ -1762,7 +1824,9 @@ export class TrafficSim {
   _swimYield(c, vFront, D) {
     // relative to the car it yields to only (never to its own speed: that would ratchet down to a standstill)
     // a new yield starts below the slower of the two; a running one only follows the front car's speed
-    const cap = Math.max(0, (c.swimCapT > 0 ? vFront : Math.min(vFront, c.speed)) - SWIM_CAP_DV);
+    // floor: a yield never takes a car below SWIM_FLOOR x its desired speed (chains of yields across joins otherwise
+    // crawl to a standstill on an open highway); a wall it cannot open that way is left to _swimLate
+    const cap = Math.max(SWIM_FLOOR * (c.vWant || 0), (c.swimCapT > 0 ? vFront : Math.min(vFront, c.speed)) - SWIM_CAP_DV);
     if (!(c.swimCapT > 0) || cap < c.swimCap) {
       c.swimCap = cap;
       D.holds++;
@@ -1771,7 +1835,7 @@ export class TrafficSim {
   }
 
   /** Breach already there: remove the rear car out of the player's sight, else brake it hard. */
-  _swimLate(c, D) {
+  _swimLate(c, D, cov = true) {
     if (!c.active) return;
     const vis = this.isVisible ? this.isVisible(c.pos.x, c.pos.y + 1, c.pos.z, 5) : true;
     if (!vis) {
@@ -1779,10 +1843,12 @@ export class TrafficSim {
       this.remove(c);
       return;
     }
+    if (!cov) D.swimLateEntry = (D.swimLateEntry || 0) + 1; // entry / exit stretch or upstream edge: braked the same way
     D.swimLate = (D.swimLate || 0) + 1;
-    // in sight: brake firmly once per SWIM_CAP_TICKS (no standstill on an open road)
+    // in sight: brake firmly once per SWIM_CAP_TICKS, never below SWIM_FLOOR x its desired speed (repeated, speed - 5
+    // ratchets a car to a standstill on an open highway)
     if (!(c.swimCapT > 0) || c.swimCapT < SWIM_CAP_TICKS / 2) {
-      c.swimCap = Math.max(0, c.speed - 2 * SWIM_CAP_DV);
+      c.swimCap = Math.max(SWIM_FLOOR * (c.vWant || 0), c.speed - 2 * SWIM_CAP_DV);
       c.swimCapT = SWIM_CAP_TICKS;
     }
   }

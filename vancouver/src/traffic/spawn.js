@@ -272,11 +272,14 @@ export class Spawner {
       if (Math.abs(o.lat - lat) < 2.4 && Math.abs(o.d - d) < room + o.half.z) return false;
     }
     // swimmable: never close the last opening on this carriageway (see swim.js for the invariant), with the real
-    // closing speed of the player (at least 8 m/s), and a seeded pattern per 120 m block (same both ways)
+    // closing speed the controller plans for (player speed + 6 m/s, at least 40 m/s), and a seeded pattern per 120 m block
     let v0f2 = v0f;
     if (ctx.level === 'swimmable') {
       const pv = Math.hypot(ctx.vx, ctx.vz);
-      if (!swimAllows(list, { lane, d, half: { z: half } }, lanes, half * 2, Math.max(8, pv - v * 0.8) + 4)) return false;
+      // the check above sees this edge only: on a big road never spawn within 80 m of the end or 40 m of the start,
+      // where cars on the neighbouring edge (unseen here) could close the opening across the join
+      if (lanes >= 2 && e.len > 200 && (d < 40 || e.len - d < 80)) return false;
+      if (!swimAllows(list, { lane, d, half: { z: half } }, lanes, half * 2, Math.max(8, Math.max(pv + 6, 40) - v * 0.8) + 4)) return false;
       const dA = dir > 0 ? d : e.len - d;
       const pat = swimPattern(e.id, dA);
       const off = dA - pat.k * SWIM_BLOCK; // 0..120 inside the block
@@ -305,7 +308,7 @@ export class Spawner {
           const o = list[i];
           if (Math.abs(o.lat - lat2) < 2.4 && Math.abs(o.d - d) < room + o.half.z) return false;
         }
-        if (!swimAllows(list, { lane, d, half: { z: half } }, lanes, half * 2, Math.max(8, pv - v * 0.8) + 4)) return false;
+        if (!swimAllows(list, { lane, d, half: { z: half } }, lanes, half * 2, Math.max(8, Math.max(pv + 6, 40) - v * 0.8) + 4)) return false;
       }
     }
     const cars = sim.vehicles;

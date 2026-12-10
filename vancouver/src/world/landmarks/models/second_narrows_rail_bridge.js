@@ -17,8 +17,8 @@ export const id = 'second_narrows_rail_bridge';
 export const yaw = (1.54 * Math.PI) / 180;
 
 const TOWER_S = 76.35; // m from the origin to each tower centre (half the tower spacing)
-const TOWER_HW = 7.8; // tower half width (lateral), encloses the 12 m generic box
-const TOWER_HD = 8.2; // tower half depth (along the axis), encloses the 14 m generic box
+const TOWER_HW = 7.8; // tower half width (lateral); the generic box once here is cleared via data "clear"
+const TOWER_HD = 8.2; // tower half depth (along the axis)
 const TOWER_TOP = 66; // m above the water, machinery house on top
 const RAIL_Y = 11; // top of the deck (rail level) above the water
 const TRUSS_HW = 5.2; // half distance between the two truss planes
@@ -97,35 +97,39 @@ function throughTruss(b, s0, s1, h, panels, far) {
 function tower(b, sc, far) {
   // concrete pier the tower stands on
   b.box(0, -4, -sc, TOWER_HW * 2 + 2.4, RAIL_Y - 2 + 4, TOWER_HD * 2 + 2.4, CONCRETE);
-  // clad steel body (encloses the generic LiDAR box)
+  // open steel lattice (the generic LiDAR boxes that sat inside are removed by the landmark's "clear"
+  // regions in data/landmarks.json): four corner legs, X-braced faces, the track runs through a portal
   const y0 = RAIL_Y - 2;
   const hb = TOWER_TOP - 7 - y0;
-  b.box(0, y0, -sc, TOWER_HW * 2, hb, TOWER_HD * 2, TOWER);
-  // corner legs, proud of the cladding
   for (const tx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       b.box(tx * (TOWER_HW + 0.2), y0, -sc + sz * (TOWER_HD + 0.2), 1.4, hb + 0.6, 1.4, STEEL_DARK);
     }
   }
-  if (!far) {
-    // X bracing on all four faces, 4 panels high
-    const n = 4;
-    const ph = hb / n;
-    for (let i = 0; i < n; i++) {
-      const ya = y0 + i * ph + 0.4;
-      const yb = y0 + (i + 1) * ph - 0.4;
-      for (const sz of [-1, 1]) {
-        const z = -sc + sz * (TOWER_HD + 0.35);
-        b.beam([-TOWER_HW, ya, z], [TOWER_HW, yb, z], 0.55, 0.35, STEEL_DARK, { up: [0, 0, 1] });
-        b.beam([TOWER_HW, ya, z], [-TOWER_HW, yb, z], 0.55, 0.35, STEEL_DARK, { up: [0, 0, 1] });
-        b.box(0, yb + 0.1, z, TOWER_HW * 2, 0.6, 0.5, STEEL_DARK);
+  // the deck continues through the tower between the legs
+  deck(b, sc - TOWER_HD, sc + TOWER_HD, far);
+  // X bracing on all four faces, 4 panels high (2 far); the bottom panel of the two faces the track
+  // crosses is left open (portal) with a heavy portal strut on top
+  const n = far ? 2 : 4;
+  const ph = hb / n;
+  const bw = far ? 0.8 : 0.55;
+  for (let i = 0; i < n; i++) {
+    const ya = y0 + i * ph + 0.4;
+    const yb = y0 + (i + 1) * ph - 0.4;
+    for (const sz of [-1, 1]) {
+      const z = -sc + sz * (TOWER_HD + 0.35);
+      if (i > 0 || far) {
+        const yA = i === 0 ? RAIL_Y + 8 : ya; // far: braces start above the train envelope
+        b.beam([-TOWER_HW, yA, z], [TOWER_HW, yb, z], bw, 0.35, STEEL_DARK, { up: [0, 0, 1] });
+        b.beam([TOWER_HW, yA, z], [-TOWER_HW, yb, z], bw, 0.35, STEEL_DARK, { up: [0, 0, 1] });
       }
-      for (const tx of [-1, 1]) {
-        const x = tx * (TOWER_HW + 0.35);
-        b.beam([x, ya, -sc - TOWER_HD], [x, yb, -sc + TOWER_HD], 0.55, 0.35, STEEL_DARK, { up: [1, 0, 0] });
-        b.beam([x, ya, -sc + TOWER_HD], [x, yb, -sc - TOWER_HD], 0.55, 0.35, STEEL_DARK, { up: [1, 0, 0] });
-        b.box(x, yb + 0.1, -sc, 0.5, 0.6, TOWER_HD * 2, STEEL_DARK);
-      }
+      b.box(0, i === 0 && !far ? RAIL_Y + 8 : yb + 0.1, z, TOWER_HW * 2, i === 0 && !far ? 1.2 : 0.6, 0.5, STEEL_DARK);
+    }
+    for (const tx of [-1, 1]) {
+      const x = tx * (TOWER_HW + 0.35);
+      b.beam([x, ya, -sc - TOWER_HD], [x, yb, -sc + TOWER_HD], bw, 0.35, STEEL_DARK, { up: [1, 0, 0] });
+      b.beam([x, ya, -sc + TOWER_HD], [x, yb, -sc - TOWER_HD], bw, 0.35, STEEL_DARK, { up: [1, 0, 0] });
+      if (!far) b.box(x, yb + 0.1, -sc, 0.5, 0.6, TOWER_HD * 2, STEEL_DARK);
     }
   }
   // machinery house with a low gable on top
