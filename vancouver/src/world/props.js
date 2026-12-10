@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { sharedUniforms } from '../render/shaderlib.js';
 import { MODELS, PropWriter, CAR_STYLES } from './mesh/propMesh.js';
-import { placeProps, carriagewayTester, T, BAND, MODEL_OF, FAR_MODEL_OF } from './props/placement.js';
+import { placeProps, carriagewayTester, SignalRegistry, T, BAND, MODEL_OF, FAR_MODEL_OF } from './props/placement.js';
 import { createPropMaterial, createDecalMaterial } from './props/material.js';
 import { drawPropAtlas, TextAtlas } from './textures/props.js';
 import { FallingProps } from './props/knock.js';
@@ -134,6 +134,7 @@ class PropSystem {
   constructor(game) {
     this.game = game;
     this.blocks = new Map(); // key -> { key, cells: Map, pending, props }
+    this.signals = new SignalRegistry(); // one mast per approach across slices and blocks
     this.cellIndex = new Map(); // cell key -> cell[] (cells of different blocks can share a key)
     this._pendingBlocks = [];
     this._jobs = [];
@@ -276,6 +277,7 @@ class PropSystem {
 
   _addProp(blk, pr, night) {
     if (pr.nightOut && night) return;
+    if (pr.t === T.SIGNAL && !this.signals.accept(pr, blk.key)) return;
     const cx = Math.floor(pr.x / CELL), cz = Math.floor(pr.z / CELL);
     const key = cx * 65536 + cz;
     let cell = blk.cells.get(key);
@@ -305,6 +307,7 @@ class PropSystem {
     const blk = this.blocks.get(key);
     if (!blk) return;
     this.blocks.delete(key);
+    this.signals.remove(key);
     const i = this._pendingBlocks.indexOf(blk);
     if (i >= 0) this._pendingBlocks.splice(i, 1);
     for (const cell of blk.cells.values()) {

@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { likeSample, defaultColor, toInt } from './catalog.js';
 import { SHOWROOM_LOOK } from './studio.js';
+import { getMods } from './mods.js';
 
 // ---- stage -----------------------------------------------------------------------------------------
 const STAGE_Y = -3000; // metres: far below any terrain or sea floor
@@ -261,6 +262,7 @@ export function createShowroom(game, deps) {
         car.setColor(hex, finish);
         mirror.setColor(hex, finish);
       }
+      car.setMods?.(getMods(spec.id));
     } catch (err) {
       if (!failed.has(spec.id)) console.error(`[garage] buildCar failed for "${spec.id}"`, err);
       failed.add(spec.id);
@@ -479,6 +481,11 @@ export function createShowroom(game, deps) {
         pending = null;
         swapNow(spec, colorHex, dir, true, finish);
       } else pending = { spec, color: colorHex, finish, dir, t: SWAP_DEBOUNCE };
+    },
+
+    /** Live preview of car mods on the turntable car (the mirror model stays stock). */
+    setMods(mods) {
+      if (current && current.car.setMods) current.car.setMods(mods || {});
     },
 
     /** Repaint the car on the turntable. finish = null keeps the factory finish of that colour. */

@@ -115,6 +115,7 @@ export class RemoteAvatar {
     if (name === this.name && this._tag) return;
     this.name = name;
     this.item.name = name;
+    this._car?.setPlate?.(name);
     this._buildTag();
   }
 
@@ -163,6 +164,8 @@ export class RemoteAvatar {
       const car = this.lib.buildCar(this._spec, this.color, { lod });
       if (car?.root?.isObject3D) {
         this.group.add(car.root);
+        // the driver's name on the plate (detailed model only; mods are not synced yet)
+        if (!lod) car.setPlate?.(this.name);
         return car;
       }
     } catch (err) {

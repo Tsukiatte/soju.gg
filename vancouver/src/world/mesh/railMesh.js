@@ -57,6 +57,90 @@ const C = {
   concourse: srgb(0x9fb3b8), glass: srgb(0x3e6f7c), stair: srgb(0x8e9aa0), far: srgb(0xb0aa9c),
 };
 
+// ---- centre-line smoothing ----------------------------------------------------------------
+// The data is a polyline resampled every ~10 m that keeps the source's corners, so the deck and
+// the trains kinked at those points. Laplacian passes spread each corner over its neighbours;
+// every point stays within SMOOTH_MAX_DEV of the data and the point count (stop, pier and flag
+// indices) is unchanged. Straight track is a fixed point of the filter, so it does not move.
+const SMOOTH_PASSES = 8;
+const SMOOTH_LAMBDA = 0.5;
+const SMOOTH_MAX_DEV = 0.5; // m
+function smoothPath(x, z, n) {
+  if (n < 3) return;
+  const x0 = Float64Array.from(x);
+  const z0 = Float64Array.from(z);
+  const tx = new Float64Array(n);
+  const tz = new Float64Array(n);
+  for (let pass = 0; pass < SMOOTH_PASSES; pass++) {
+    for (let i = 1; i < n - 1; i++) {
+      tx[i] = x[i] + SMOOTH_LAMBDA * ((x[i - 1] + x[i + 1]) * 0.5 - x[i]);
+      tz[i] = z[i] + SMOOTH_LAMBDA * ((z[i - 1] + z[i + 1]) * 0.5 - z[i]);
+    }
+    for (let i = 1; i < n - 1; i++) {
+      let dx = tx[i] - x0[i];
+      let dz = tz[i] - z0[i];
+      const d = Math.hypot(dx, dz);
+      if (d > SMOOTH_MAX_DEV) {
+        dx *= SMOOTH_MAX_DEV / d;
+        dz *= SMOOTH_MAX_DEV / d;
+      }
+      x[i] = x0[i] + dx;
+      z[i] = z0[i] + dz;
+    }
+  }
+}
+
+// Tight curves still turn several degrees per 10 m point; extra points on a Catmull-Rom spline
+// through the data split each such segment so no vertex turns much more than REFINE_DEG.
+// `oi` keeps the data index of every original point (-1 for inserted ones): pier spacing uses it.
+const REFINE_DEG = 2.5;
+const REFINE_MAX = 3; // extra points per segment
+function turnDeg(x, z, n, i) {
+  if (i <= 0 || i >= n - 1) return 0;
+  const a1 = Math.atan2(x[i] - x[i - 1], z[i] - z[i - 1]);
+  const a2 = Math.atan2(x[i + 1] - x[i], z[i + 1] - z[i]);
+  let d = Math.abs(a2 - a1);
+  if (d > Math.PI) d = 2 * Math.PI - d;
+  return (d * 180) / Math.PI;
+}
+function refineCurves(src) {
+  const { n, x, z, y, g, half, flags } = src;
+  const extra = new Uint8Array(Math.max(0, n - 1));
+  let total = n;
+  for (let i = 0; i < n - 1; i++) {
+    const t = Math.max(turnDeg(x, z, n, i), turnDeg(x, z, n, i + 1));
+    extra[i] = Math.min(REFINE_MAX, Math.floor(t / REFINE_DEG));
+    total += extra[i];
+  }
+  const o = {
+    n: total, x: new Float64Array(total), z: new Float64Array(total), y: new Float32Array(total), g: new Float32Array(total),
+    half: new Float32Array(total), flags: new Uint8Array(total), oi: new Int32Array(total), map: new Int32Array(n),
+  };
+  let w = 0;
+  for (let i = 0; i < n; i++) {
+    o.map[i] = w;
+    o.x[w] = x[i]; o.z[w] = z[i]; o.y[w] = y[i]; o.g[w] = g[i]; o.half[w] = half[i]; o.flags[w] = flags[i]; o.oi[w] = i;
+    w++;
+    if (i === n - 1) break;
+    const e = extra[i];
+    const a = Math.max(0, i - 1), d = Math.min(n - 1, i + 2), j = i + 1;
+    for (let k = 1; k <= e; k++) {
+      const t = k / (e + 1), t2 = t * t, t3 = t2 * t;
+      // uniform Catmull-Rom (points are evenly spaced, so it stays close to centripetal)
+      const c0 = -0.5 * t3 + t2 - 0.5 * t, c1 = 1.5 * t3 - 2.5 * t2 + 1, c2 = -1.5 * t3 + 2 * t2 + 0.5 * t, c3 = 0.5 * t3 - 0.5 * t2;
+      o.x[w] = c0 * x[a] + c1 * x[i] + c2 * x[j] + c3 * x[d];
+      o.z[w] = c0 * z[a] + c1 * z[i] + c2 * z[j] + c3 * z[d];
+      o.y[w] = y[i] + (y[j] - y[i]) * t;
+      o.g[w] = g[i] + (g[j] - g[i]) * t;
+      o.half[w] = half[i] + (half[j] - half[i]) * t;
+      o.flags[w] = t < 0.5 ? flags[i] : flags[j];
+      o.oi[w] = -1;
+      w++;
+    }
+  }
+  return o;
+}
+
 // ---- decoder ------------------------------------------------------------------------------
 export function decodeRail(buffer) {
   const dv = new DataView(buffer);
@@ -125,15 +209,21 @@ export function decodeRail(buffer) {
       g[i] = i16() * 0.05;
       half[i] = dv.getInt8(o++) / 8;
       flags[i] = u8();
-      if (i) cum[i] = cum[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]);
     }
+    smoothPath(x, z, n);
     const stops = [];
     for (let s = 0; s < nStops; s++) {
       const station = u16();
       u16();
       stops.push({ station, index: u32() });
     }
-    paths.push({ index: p, line, kind, n, x, z, y, g, half, flags, cum, length: cum[n - 1] || 0, stops });
+    const q = refineCurves({ n, x, z, y, g, half, flags });
+    for (const s of stops) s.index = q.map[Math.min(n - 1, s.index)];
+    const m = q.n;
+    const cumR = new Float64Array(m);
+    for (let i = 1; i < m; i++) cumR[i] = cumR[i - 1] + Math.hypot(q.x[i] - q.x[i - 1], q.z[i] - q.z[i - 1]);
+    paths.push({ index: p, line, kind, n: m, x: q.x, z: q.z, y: q.y, g: q.g, half: q.half, flags: q.flags, oi: q.oi,
+      cum: cumR, length: cumR[m - 1] || 0, stops });
   }
   return { version, lines, stations, paths };
 }
@@ -360,8 +450,9 @@ export function buildGuideway(b, path, i0, i1, opts) {
   }
   // piers
   for (let i = i0; i <= i1; i++) {
-    if (i % PIER_EVERY !== 0 || (flags[i] & 3) !== KIND_ELEVATED || flags[i] & PF_SHARED) continue;
-    if (far && i % (PIER_EVERY * 2) !== 0) continue;
+    const oi = path.oi ? path.oi[i] : i;
+    if (oi < 0 || oi % PIER_EVERY !== 0 || (flags[i] & 3) !== KIND_ELEVATED || flags[i] & PF_SHARED) continue;
+    if (far && oi % (PIER_EVERY * 2) !== 0) continue;
     const px = x[i], pz = z[i];
     const ground = opts.heightAt(px, pz);
     const top = y[i] + DECK_BOTTOM;

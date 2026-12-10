@@ -14,6 +14,11 @@ import {
   defaultColor, colorName, toCss, toInt, sameColor, hsvToInt, intToHsv, likeSample, EARN_HINTS,
 } from '../../garage/catalog.js';
 import { storage } from '../../core/settings.js';
+import { MOD_OPTIONS, getMods, setMods as saveMods } from '../../garage/mods.js';
+
+// Mods are free in this pass (paint is free too). Mods are saved per car and not synced over the network.
+const MOD_ROWS = [['wing', 'Wing'], ['skirts', 'Skirts'], ['lip', 'Front'], ['scoop', 'Scoop'], ['glow', 'Glow']];
+const modLabel = (v) => (v === 'none' ? 'Stock' : v === 'gt' ? 'GT' : v[0].toUpperCase() + v.slice(1));
 
 const FINISHES = [['solid', 'Gloss'], ['metallic', 'Metallic'], ['pearl', 'Pearl'], ['matte', 'Matte']];
 const MONEY_ANIM_SECONDS = 0.9;
@@ -197,6 +202,7 @@ export default function garageScreen(game, ui, garage) {
       els.specs.appendChild(h('div', { class: 'gar-spec' }, h('span', { text: line.label }), h('b', { text: line.value })));
     }
     renderPaint(spec);
+    renderMods(spec);
     renderActions(spec);
   }
 
@@ -246,6 +252,26 @@ export default function garageScreen(game, ui, garage) {
     syncPaint(spec);
   }
 
+  function renderMods(spec) {
+    const m = getMods(spec.id);
+    for (const r of els.modRows) r.text.textContent = modLabel(m[r.key] || 'none');
+  }
+  function stepMod(key, dir) {
+    const spec = sel();
+    if (!spec) return;
+    const opts = MOD_OPTIONS[key];
+    const m = { ...getMods(spec.id) };
+    const i = Math.max(0, opts.indexOf(m[key] || 'none'));
+    m[key] = opts[(i + dir + opts.length) % opts.length];
+    if (m[key] === 'none') delete m[key];
+    saveMods(spec.id, m);
+    garage.showroom.setMods?.(m);
+    renderMods(spec);
+    // the player's car follows when this is the car being driven
+    const pl = game.systems?.player;
+    if (pl?.car?.setMods && pl.spec?.id === spec.id) pl.car.setMods(m);
+  }
+
   /** Paint label, custom panel and slider positions from the paint state. */
   function syncPaint(spec) {
     const p = paintOf(spec);
@@ -255,6 +281,11 @@ export default function garageScreen(game, ui, garage) {
     for (const r of els.custom.rows) {
       r.classList.toggle('is-hidden', !p.custom);
       setNav(r, zone === 'detail' && p.custom);
+    }
+    // the custom paint panel and the mods share the space: mods hide while mixing paint
+    for (const { row } of els.modRows || []) {
+      row.classList.toggle('is-hidden', p.custom);
+      setNav(row, zone === 'detail' && !p.custom);
     }
     if (!p.custom) return;
     const hsv = p.hsv || (p.hsv = intToHsv(toInt(p.hex)));
@@ -539,6 +570,24 @@ export default function garageScreen(game, ui, garage) {
     };
     detailNav.push(...els.custom.rows);
 
+    // Mods: one row per part, left / right (or click) steps through the options with a live preview.
+    els.modRows = MOD_ROWS.map(([key, label]) => {
+      const text = h('span', { class: 'gar-finish-text' });
+      const row = h('div', { class: 'gar-crow gar-crow-mod', data: { hint: `${label}: left / right to change. Free, saved for this car.`, sound: 'tick' } },
+        h('span', { class: 'gar-crow-label', text: label }), h('i', { class: 'ui-arrow ui-arrow-left' }), text, h('i', { class: 'ui-arrow ui-arrow-right' }));
+      row.addEventListener('ui-adjust', (e) => {
+        e.preventDefault();
+        stepMod(key, e.detail.dir);
+      });
+      row.addEventListener('click', () => {
+        if (zone !== 'detail') setZone('detail', row);
+        stepMod(key, 1);
+      });
+      return { key, row, text };
+    });
+    els.mods = h('div', { class: 'gar-mods' }, els.modRows.map((r) => r.row));
+    detailNav.push(...els.modRows.map((r) => r.row));
+
     els.selectLabel = h('span', { class: 'gar-act-label' });
     els.select = h('div', { class: 'gar-act gar-act-main', data: { navDefault: true } }, els.selectLabel);
     els.buyLabel = h('span', { class: 'gar-act-label' });
@@ -559,6 +608,7 @@ export default function garageScreen(game, ui, garage) {
       h('div', { class: 'gar-block gar-block-specs' }, els.specs),
       h('div', { class: 'gar-block gar-block-paint' },
         h('div', { class: 'gar-block-head' }, h('span', { text: 'Paint' }), els.paintName), els.swatches, els.custom.el),
+      h('div', { class: 'gar-block gar-block-mods' }, h('div', { class: 'gar-block-head' }, h('span', { text: 'Mods' })), els.mods),
       h('div', { class: 'gar-actions' }, els.select, h('div', { class: 'gar-act-row' }, els.buy, els.test)),
       els.earn);
 

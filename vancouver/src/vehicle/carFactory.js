@@ -257,6 +257,6 @@ export function buildCar(spec, colorHex, opts = {}) {
     },
   };
   car.setColor(colorHex ?? spec.colors?.[0]?.hex ?? 0xb0121b);
-  if (!lod) attachMods(car, bb);
+  attachMods(car, bb, data.anchors);
   return car;
 }

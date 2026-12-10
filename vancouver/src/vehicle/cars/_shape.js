@@ -555,12 +555,54 @@ export function buildCarMesh(spec, lod = 0) {
   for (const p of o.parts) if (!p.solid && p.mirror === false && !(lod && p.lod0)) addPart(p);
 
   // plates (generic: white plate with a blue band, no characters)
+  // Anchors for carMods.js: plate corners (6 mm proud of the plate decal, viewer's BL, BR, TR, TL) and part seats.
+  const anchors = { plates: {} };
   const plate = (view, y) => {
-    mb.decalGrid(view, [-0.152, y - 0.07, 0.152, y + 0.045], 1, 1, MATS.plate, { lift: 0.022 });
-    mb.decalGrid(view, [-0.152, y + 0.045, 0.152, y + 0.08], 1, 1, MATS.plateBand, { lift: 0.022 });
+    const a = mb.decalGrid(view, [-0.152, y - 0.07, 0.152, y + 0.045], 1, 1, MATS.plate, { lift: 0.022 });
+    const b = mb.decalGrid(view, [-0.152, y + 0.045, 0.152, y + 0.08], 1, 1, MATS.plateBand, { lift: 0.022 });
+    if (!a || !b) return;
+    const sx = view === 'rear' ? 1 : -1;
+    const c = mb.project(view, 0, y + 0.005, 0.028);
+    const corner = (u, v) => {
+      for (const k of [0, 0.15, 0.3, 0.5]) {
+        const h = mb.project(view, u * sx * 0.152 * (1 - k), y + 0.005 + v * 0.075 * (1 - k), 0.028);
+        if (h && c && Math.abs(h.depth - c.depth) < 0.2) return h.p;
+      }
+      return null;
+    };
+    const pts = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+    if (pts.every(Boolean)) anchors.plates[view] = pts;
   };
   plate('rear', o.plateY ?? lerp(yCapRB, yTt, 0.42));
   if (o.frontPlate !== false) plate('front', o.frontPlateY ?? Math.max(capBotF + 0.08, yPb - 0.02));
+  {
+    // top of the body along the rear deck / hatch edge, the hood, the sill line and the front bumper bottom
+    const up = (x, z) => mb.raycast([x, -5, z], [0, 1, 0]);
+    const down = (x, z) => { const h = mb.raycast([x, 50, z], [0, -1, 0]); return h ? 50 - h.t : null; };
+    const zRear = Z(L), zFront = Z(0);
+    const deck = [];
+    for (let s = 0.12; s <= 0.6; s += 0.04) {
+      const yc = down(0, zRear - s), ys = down(halfW * 0.55, zRear - s), yr = down(halfW * 0.93, zRear - s);
+      if (yc == null || ys == null) continue;
+      // pickup bed: stand the wing on the bed rails instead of the bed floor
+      if (yr != null && yr - Math.min(yc, ys) > 0.25) anchors.deckBed = true;
+      deck.push([zRear - s, anchors.deckBed && yr != null ? yr : Math.min(yc, ys)]);
+    }
+    anchors.deck = deck;
+    anchors.hood = [0.3, 0.45, 0.6].map((f) => { const z = Z(L * f * 0.5); return [z, down(0, z)]; }).filter((p) => p[1] != null && p[1] < H * 0.8);
+    const za = Z(sF), zb = Z(sR);
+    const zm = (za + zb) / 2;
+    const ub = up(halfW * 0.85, zm);
+    const sillY = ub ? -5 + ub.t : null;
+    const side = sillY != null ? mb.project('right', zm, sillY + 0.05, 0) : null;
+    const ar = (tire.radius ?? 0.32) * 1.15;
+    anchors.sill = sillY != null && side && zb - za > 2 * ar ? { y: sillY, x: side.p[0], z0: za + ar, z1: zb - ar } : null;
+    const fb = up(0, zFront + 0.12);
+    const fy = fb ? -5 + fb.t : null;
+    const fp = fy != null ? mb.project('front', 0, fy + 0.04, 0) : null;
+    anchors.lip = fy != null && fp ? { y: fy, z: fp.p[2] } : null;
+    anchors.rearZ = zRear;
+  }
 
   // arch trim / flares (black lip around the wheel openings)
   if (o.archTrim && !lod) {
@@ -607,7 +649,7 @@ export function buildCarMesh(spec, lod = 0) {
     const tr2 = a.track ?? d.trackR;
     staticWheels.push({ pos: [-tr2 / 2, r, Z(a.s)], side: -1 }, { pos: [tr2 / 2, r, Z(a.s)], side: 1 });
   }
-  const out = { wheelPos, extraWheels, staticWheels, lamps, rim: { style: o.rim, color: o.rimColor }, hideRear: !!o.hideRearWheels, info: { length: L, width: halfW * 2, height: H, zOff } };
+  const out = { wheelPos, extraWheels, staticWheels, lamps, rim: { style: o.rim, color: o.rimColor }, hideRear: !!o.hideRearWheels, info: { length: L, width: halfW * 2, height: H, zOff }, anchors };
   const wRear = { radius: tireR.radius, width: tireR.width * (o.dualRear ? 2.15 : 1), rimRadius: rimR(tireR) };
   if (lod) {
     const wFront = { radius: tire.radius, width: tire.width, rimRadius: rimR(tire) };

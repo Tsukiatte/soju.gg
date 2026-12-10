@@ -61,9 +61,15 @@ const T = {
   partyRate: [46, 95], // pieces per second: finished / won
   partyLead: 0.85, // s of travel ahead of the car where it falls
   // speed lines
-  lineKmh: [185, 300], // free-roam speed range mapped to 0 .. lineRoamMax
+  lineKmh: [130, 240], // free-roam speed range mapped to 0 .. lineRoamMax
   lineRoamMax: 0.34,
   lineBoost: 0.85,
+  // wind streaks: world-space streak particles rushing past the camera (setting 'speedFx')
+  windKmh: [90, 200], // none below, full rate above
+  windRate: 34, // per second at full speed
+  windBoost: 40, // extra per second while boosting
+  windAhead: [14, 30], // m in front of the camera where they appear
+  windRing: [2.2, 7], // m off the view axis (the car sits inside the ring)
   // ambient
   ambientMaxAlt: 45, // no ambient effects when the camera is higher than this above the ground (m)
   rainRate: 150, // ripples per second around the camera in full rain
@@ -1132,12 +1138,58 @@ class Fx {
     const v = this._playerVehicle();
     let s = game.time.now < this._lineUntil ? this._lineReq : 0;
     const driving = v && !v.frozen && game.mode !== 'photo' && game.mode !== 'garage' && game.mode !== 'menu' && !(game.flycam && game.flycam.active);
-    if (driving) {
+    const sfx = game.settings.get('speedFx');
+    if (driving && sfx !== 'off') {
       const kmh = Math.abs(v.speed || 0) * 3.6;
       s = Math.max(s, smooth01((kmh - T.lineKmh[0]) / (T.lineKmh[1] - T.lineKmh[0])) * T.lineRoamMax);
-      if (v.boosting || game.time.now < this._boostUntil) s = Math.max(s, T.lineBoost * (this._boostLevel || 0.8) * smooth01(kmh / 60));
+      const boosting = v.boosting || game.time.now < this._boostUntil;
+      if (boosting) s = Math.max(s, T.lineBoost * (this._boostLevel || 0.8) * smooth01(kmh / 60));
+      if (!game.paused && v.speed > 0) this._windStreaks(v, kmh, boosting, dt);
     }
     this.screen.setSpeedLines(game.paused ? 0 : s);
+  }
+
+  /** Thin streaks hanging in the air ahead, off the view axis, that the camera rushes through. */
+  _windStreaks(v, kmh, boosting, dt) {
+    const k = smooth01((kmh - T.windKmh[0]) / (T.windKmh[1] - T.windKmh[0]));
+    if (k <= 0 && !boosting) return;
+    this._windAcc = (this._windAcc || 0) + (T.windRate * k + (boosting ? T.windBoost * smooth01(kmh / 80) : 0)) * dt;
+    let n = Math.min(6, this._windAcc | 0);
+    if (n <= 0) return;
+    this._windAcc -= this._windAcc | 0;
+    const e = this.game.camera.matrixWorld.elements;
+    const rx = e[0], ry = e[1], rz = e[2];
+    const ux = e[4], uy = e[5], uz = e[6];
+    const fx = -e[8], fy = -e[9], fz = -e[10];
+    const vel = v.vel;
+    const sp = Math.hypot(vel.x, vel.y, vel.z) || 1;
+    while (n-- > 0) {
+      const a = this._rnd() * 6.2832;
+      const r = T.windRing[0] + (T.windRing[1] - T.windRing[0]) * this._rnd();
+      const d = T.windAhead[0] + (T.windAhead[1] - T.windAhead[0]) * this._rnd();
+      const ca = Math.cos(a) * r;
+      const sa = Math.sin(a) * r * 0.6; // flatter ring: more at the sides than above / below
+      const ol = Math.hypot(ca, sa) || 1;
+      const ox = (rx * ca + ux * sa) / ol, oy = (ry * ca + uy * sa) / ol, oz = (rz * ca + uz * sa) / ol;
+      const x = this._camX + fx * d + rx * ca + ux * sa;
+      let y = this._camY + fy * d + ry * ca + uy * sa;
+      const z = this._camZ + fz * d + rz * ca + uz * sa;
+      const gy = this._ground(x, z, y).y;
+      if (y < gy + 0.25) y = gy + 0.25 + this._rnd() * 0.4; // near-road streaks skim the tarmac
+      const o = this._opts();
+      // drift back a little and outwards from the view axis: the particle shader stretches along the
+      // view-plane velocity, so the outward part makes every streak point away from the vanishing point
+      o.vx = -vel.x * 0.15 + ox * 5;
+      o.vy = -vel.y * 0.15 + oy * 5;
+      o.vz = -vel.z * 0.15 + oz * 5;
+      o.spread = 0;
+      o.size = 0.035 + 0.025 * this._rnd();
+      o.life = 0.3 + 0.15 * this._rnd();
+      o.alpha = 0.22 + 0.25 * (boosting ? 1 : k);
+      o.stretch = 1.6 / Math.hypot(sp * 0.15, 5); // about 1.6 m long at any speed
+      o.color = boosting ? 0xd8f0ff : 0xf2f6fa;
+      this.particles.emit(KINDS.streak, x, y, z, o);
+    }
   }
 
   // ------------------------------------------------------------------------------ ambient

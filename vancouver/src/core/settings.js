@@ -23,6 +23,7 @@ export const DEFAULTS = {
   fov: 62,
   showFps: false,
   motionBlur: true, // subtle speed trails (frame feedback)
+  speedFx: 'full', // 'full' | 'reduced' | 'off': speed FOV, camera shake, radial blur, wind streaks
   engineVolume: 0.88,
   freeSpawn: true, // every car can be spawned without buying it
   timeProgress: false, // time of day advances on its own

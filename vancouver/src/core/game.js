@@ -76,7 +76,11 @@ export class Game {
     const s = this.settings;
     if (p.has('quality')) s.set('quality', p.get('quality'), false);
     if (p.has('tod')) s.set('tod', p.get('tod'), false);
-    if (p.has('traffic')) s.set('trafficDensity', Number(p.get('traffic')), false);
+    if (p.has('traffic')) {
+      // ?traffic=0.4 sets the density; ?traffic=swimmable (a level name) is read by src/traffic/traffic.js
+      const tq = p.get('traffic');
+      if (tq !== '' && Number.isFinite(Number(tq))) s.set('trafficDensity', Math.max(0, Math.min(1, Number(tq))), false);
+    }
     if (p.has('dd')) s.set('drawDistance', Number(p.get('dd')), false);
     if (p.has('fps')) s.set('showFps', p.get('fps') === '1', false);
   }

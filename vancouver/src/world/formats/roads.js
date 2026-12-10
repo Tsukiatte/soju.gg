@@ -59,6 +59,59 @@ function readHeader(dv) {
  * next(maxEdges, out) appends up to maxEdges RawEdge objects to out and returns the number added.
  * Piers are available as `piers` once `done` is true (they follow the edges in the file).
  */
+// ---- corner rounding ------------------------------------------------------------------------
+// Edge polylines keep the data's corners, so surface, kerbs and lane lines kinked at every vertex.
+// Each interior corner turning more than ROUND_MIN_DEG becomes a quadratic Bezier (x, y and z)
+// between points cut back along both segments; the curve passes within ROUND_DEV of the data
+// corner and never uses more than ROUND_SEG_FRAC of a segment, so end points and end tangents
+// (junction geometry, trims) are unchanged. Done here so the mesh worker, traffic, collision and
+// the race corridor all read the same line.
+const ROUND_MIN_DEG = 8;
+const ROUND_DEV = 0.5; // m, max distance between the curve and the data corner
+const ROUND_SEG_FRAC = 0.45;
+const ROUND_MAX_CUT = 20; // m
+const ROUND_STEP_DEG = 12; // one curve segment per this much turn
+const ROUND_MIN_CUT = 1.2; // m: shorter cut-backs (densely sampled curves) are left as they are
+const ROUND_MAX_PTS = 8;
+export function roundCorners(pts) {
+  const n = pts.length / 3;
+  if (n < 3) return pts;
+  const cosMin = Math.cos((ROUND_MIN_DEG * Math.PI) / 180);
+  let out = null;
+  for (let i = 1; i < n - 1; i++) {
+    const px = pts[i * 3 - 3], pz = pts[i * 3 - 1], vx = pts[i * 3], vz = pts[i * 3 + 2], nx = pts[i * 3 + 3], nz = pts[i * 3 + 5];
+    const lp = Math.hypot(vx - px, vz - pz), ln = Math.hypot(nx - vx, nz - vz);
+    let c = -2;
+    if (lp > 1e-3 && ln > 1e-3) c = ((vx - px) * (nx - vx) + (vz - pz) * (nz - vz)) / (lp * ln);
+    if (c > cosMin || c < -0.5) {
+      // straight enough, or a hairpin (> 120 deg) that rounding would mangle: keep the vertex
+      if (out) out.push(vx, pts[i * 3 + 1], vz);
+      continue;
+    }
+    const phi = Math.acos(Math.max(-1, Math.min(1, c)));
+    const k = Math.min(ROUND_MAX_PTS, Math.max(1, Math.ceil((phi * 180) / Math.PI / ROUND_STEP_DEG)));
+    // k = 1 is a chamfer (its chord sits d*sin(phi/2) off the corner), else a Bezier (half that)
+    const dev = (k === 1 ? 1 : 2) * ROUND_DEV;
+    const d = Math.min(dev / Math.max(1e-3, Math.sin(phi / 2)), lp * ROUND_SEG_FRAC, ln * ROUND_SEG_FRAC, ROUND_MAX_CUT);
+    if (d < ROUND_MIN_CUT) {
+      if (out) out.push(vx, pts[i * 3 + 1], vz);
+      continue;
+    }
+    if (!out) out = Array.from(pts.subarray(0, i * 3));
+    const vy = pts[i * 3 + 1], py = pts[i * 3 - 2], ny = pts[i * 3 + 4];
+    const ta = d / lp, tb = d / ln;
+    const ax = vx + (px - vx) * ta, ay = vy + (py - vy) * ta, az = vz + (pz - vz) * ta;
+    const bx = vx + (nx - vx) * tb, by = vy + (ny - vy) * tb, bz = vz + (nz - vz) * tb;
+    for (let j = 0; j <= k; j++) {
+      const t = j / k, u = 1 - t, w0 = u * u, w1 = 2 * u * t, w2 = t * t;
+      out.push(w0 * ax + w1 * vx + w2 * bx, w0 * ay + w1 * vy + w2 * by, w0 * az + w1 * vz + w2 * bz);
+    }
+  }
+  if (!out) return pts;
+  out.push(pts[n * 3 - 3], pts[n * 3 - 2], pts[n * 3 - 1]);
+  return out.length / 3 > 65535 ? pts : new Float32Array(out);
+}
+
 export function createRoadDecoder(buf) {
   const dv = new DataView(buf);
   const header = readHeader(dv);
@@ -116,7 +169,7 @@ export function createRoadDecoder(buf) {
           style: u8[o + 26],
           extra: u8[o + 27],
           name: names[dv.getUint16(o + 28, true)] ?? '',
-          pts,
+          pts: roundCorners(pts),
         });
         o = p;
         read++;

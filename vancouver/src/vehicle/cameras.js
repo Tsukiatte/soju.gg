@@ -21,10 +21,22 @@ const CYCLE = ['chase', 'far', 'hood', 'bumper'];
 // ---- chase arm (metres; the car's length / height are added where noted)
 const CHASE = { dist: 3.7, distLen: 0.52, height: 0.95, lookH: 0.8, far: 0 };
 const FAR = { dist: 7.2, distLen: 0.6, height: 2.3, lookH: 0.8, far: 1 };
-const DIST_SPEED = 1.5; // extra arm length at full speed
+const DIST_SPEED = -0.6; // arm length change at full speed effect (closer: the wider FOV shrinks the car)
+const HEIGHT_SPEED = -0.28; // m the camera sinks towards the road at full speed effect
 const DIST_BOOST = 0.9; // extra arm length while boosting
-const DIST_ACCEL = 0.045; // m of arm per m/s^2 of acceleration (the car pulls away / comes back)
-const DIST_ACCEL_MAX = 0.5;
+const DIST_ACCEL = 0.06; // m of arm per m/s^2 of acceleration (the car pulls away / comes back)
+const DIST_ACCEL_MAX = 0.7;
+// ---- speed effects (setting 'speedFx': full | reduced | off)
+const SFX_SPEED = [60 / 3.6, 200 / 3.6]; // m/s: none below, full above (smoothstep between)
+const FOV_SFX = 18; // degrees added at full speed effect (62 -> 80)
+const FOV_PUNCH = 5; // degrees of the short kick when a boost starts
+const PUNCH_DECAY = 3.2; // 1/s
+const SFX_SHAKE = 0.045; // fine shake amount at full speed effect (+ more while boosting)
+const BLUR_MAX = 0.8; // post.uSpeedBlur at full speed effect, + BLUR_BOOST while boosting
+const BLUR_BOOST = 0.3;
+const VIG_MAX = 0.3;
+const CHROMA_BOOST = 0.7;
+const BOOST_EASE = 0.25; // s smoothing of the boost state for the post effects
 const SPEED_FULL = 75; // m/s at which the speed effects are at their maximum
 const YAW_TIME = [0.24, 0.13]; // s spring time of the arm yaw at rest .. at full speed
 const PITCH_TIME = 0.32;
@@ -38,7 +50,6 @@ const LOOK_AHEAD = [3.2, 0.035]; // m + s x speed in front of the car the camera
 const PITCH_MAX = 0.42; // rad of road slope the arm follows
 const REVERSE_FLIP = 0.75; // s of reversing before the camera turns round
 const REVERSE_BACK = 0.3; // s of driving forwards before it turns back
-const FOV_SPEED = 15; // degrees added at full speed
 const FOV_BOOST = 7; // degrees added while boosting
 const FOV_TIME = 0.45;
 const FOV_ONBOARD = 9; // hood / bumper cameras are this much wider
@@ -52,7 +63,6 @@ const ARM_OUT_TIME = 0.5; // s to grow back after an obstruction
 const SHAKE_DECAY = 4.2; // 1/s
 const SHAKE_POS = 0.22; // m at amount 1
 const SHAKE_ROT = 0.028; // rad at amount 1
-const SPEED_SHAKE = [58, 100, 0.16]; // m/s where it starts, where it is full, amount at full
 const ROUGH_SHAKE = 0.55; // amount per unit of surface roughness at 20 m/s
 // ---- on-board cameras
 const ONBOARD_TIME = 0.045; // s smoothing of the body attitude
@@ -62,6 +72,10 @@ const ORBIT_RADIUS = [5.4, 1.55]; // m + x car length
 const ORBIT_HEIGHT = [0.9, 2.6];
 const IDLE_SECONDS = 22; // s without input at standstill before the orbit starts
 const SNAP_JUMP = 25; // m the car may move in one frame before the camera cuts instead of following
+
+const SFX_FULL = { fov: 1, shake: 1, blur: 1, name: 'full' };
+const SFX_REDUCED = { fov: 0.5, shake: 0, blur: 0, name: 'reduced' };
+const SFX_OFF = { fov: 0, shake: 0, blur: 0, name: 'off' };
 
 const TAU = Math.PI * 2;
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -135,8 +149,27 @@ export function create(game) {
   let lastSpeed = 0;
   let lastMode = '';
   let haveLast = false;
+  let fovPunch = 0;
+  const boostS = new Damp();
   const lastPos = new THREE.Vector3();
-  const st = { mode: 'chase', active: '', fov: 0, arm: 0, shake: 0 };
+  const _vp = new THREE.Vector3();
+  const st = { mode: 'chase', active: '', fov: 0, arm: 0, shake: 0, speedFx: 'full', blur: 0 };
+
+  /** Speed-effect level of the 'speedFx' setting: fov share, shake on, blur on. */
+  function sfxLevel() {
+    const m = settings.get('speedFx');
+    if (m === 'off') return SFX_OFF;
+    if (m === 'reduced') return SFX_REDUCED;
+    return SFX_FULL;
+  }
+
+  function clearPost(post) {
+    if (!post) return;
+    if (post.uTrail) post.uTrail.value = 0;
+    if (post.uSpeedBlur) post.uSpeedBlur.value = 0;
+    if (post.uSpeedVig) post.uSpeedVig.value = 0;
+    if (post.uChroma) post.uChroma.value = 0;
+  }
 
   /** Largest share (MIN_ARM..1) of the way from a to b that no wall blocks. */
   function wallLimit(ax, ay, az, bx, by, bz) {
@@ -200,6 +233,11 @@ export function create(game) {
       offs.push(game.events.on('respawn', cut));
       offs.push(game.events.on('carChanged', cut));
       offs.push(game.events.on('modeChanged', cut));
+      // short FOV kick when the player's boost starts (a slipstream only tugs)
+      offs.push(game.events.on('boost', (e) => {
+        if (!e || !(e.duration > 0)) return;
+        fovPunch = Math.max(fovPunch, e.kind === 'draft' ? FOV_PUNCH * 0.4 : FOV_PUNCH);
+      }));
       // the options screen writes the setting; setMode ignores the echo of its own settings.set
       offs.push(game.events.on('settingsChanged', ({ key, value }) => {
         if (key === 'cameraMode') this.setMode(value);
@@ -266,15 +304,21 @@ export function create(game) {
     lateUpdate(dt) {
       const player = game.player;
       const post = game.pipeline?.post;
-      if (game.systems.flycam?.active) return;
+      if (game.systems.flycam?.active) {
+        clearPost(post);
+        return;
+      }
       if (override) {
-        if (post?.uTrail) post.uTrail.value = 0;
+        clearPost(post);
         override(camera, dt);
         return;
       }
       const v = player?.vehicle;
       const car = player?.car;
-      if (!v || !car) return;
+      if (!v || !car) {
+        clearPost(post);
+        return;
+      }
 
       const root = car.root;
       const P = root.position;
@@ -300,9 +344,18 @@ export function create(game) {
       const sp = Math.hypot(v.vel.x, v.vel.z);
       const fwdSpeed = v.speed;
       const speedK = clamp(sp / SPEED_FULL, 0, 1);
-      const speedS = speedK * speedK * (3 - 2 * speedK);
       const baseFov = Number(settings.get('fov')) || 62;
       const lookBack = input.held('lookBack') && (game.mode === 'roam' || game.mode === 'race');
+      // speed effects: 0 below 60 km/h, 1 from 200 km/h, eased
+      const lvl = sfxLevel();
+      const sk = clamp((sp - SFX_SPEED[0]) / (SFX_SPEED[1] - SFX_SPEED[0]), 0, 1);
+      const sfx = fwdSpeed > 0 ? sk * sk * (3 - 2 * sk) : 0; // blur, shake: late and soft
+      const sfxView = fwdSpeed > 0 ? sk * (2 - sk) : 0; // FOV, arm, vignette: felt early (half at ~105 km/h)
+      boostS.to(v.boosting ? 1 : 0, BOOST_EASE, dt);
+      const boostK = clamp(boostS.x, 0, 1) * clamp(sp / 15, 0, 1);
+      fovPunch *= Math.exp(-PUNCH_DECAY * dt);
+      if (fovPunch < 0.05) fovPunch = 0;
+      const fovSpeed = lvl.fov * (FOV_SFX * sfxView +(v.boosting ? FOV_BOOST : 0) + fovPunch);
 
       // longitudinal acceleration, smoothed (arm length reacts to it)
       if (dt > 0) accel.to(clamp((fwdSpeed - lastSpeed) / dt, -14, 14), 0.25, dt);
@@ -322,10 +375,11 @@ export function create(game) {
       }
 
       let fovTarget = baseFov;
-      let shake = shakeAmt * shakeAmt;
+      // impacts / landings / boost kicks always (halved without speed shake); speed and road buzz only on 'full'
+      let shake = shakeAmt * shakeAmt * (lvl.shake ? 1 : 0.5);
       const rough = SURFACES[v.surface]?.rough || 0;
-      if (v.onGround) {
-        shake += SPEED_SHAKE[2] * clamp((sp - SPEED_SHAKE[0]) / (SPEED_SHAKE[1] - SPEED_SHAKE[0]), 0, 1);
+      if (v.onGround && lvl.shake) {
+        shake += SFX_SHAKE * (sfx + 0.6 * boostK);
         shake += ROUGH_SHAKE * rough * clamp(sp / 20, 0, 1.5);
       }
 
@@ -340,7 +394,7 @@ export function create(game) {
           yawT += lead * (1 - clamp(Math.abs(beta) / 0.3, 0, 1));
         }
         if (flipped) yawT += Math.PI;
-        const distT = cfg.dist + cfg.distLen * carLen + DIST_SPEED * speedS + (v.boosting ? DIST_BOOST : 0) + clamp(accel.x * DIST_ACCEL, -DIST_ACCEL_MAX, DIST_ACCEL_MAX);
+        const distT = cfg.dist + cfg.distLen * carLen + DIST_SPEED * lvl.fov * sfxView +(v.boosting ? DIST_BOOST : 0) + clamp(accel.x * DIST_ACCEL, -DIST_ACCEL_MAX, DIST_ACCEL_MAX);
         if (snap) {
           armYaw.snap(yawT);
           armPitch.snap(v.onGround ? clamp(slope, -PITCH_MAX, PITCH_MAX) : 0);
@@ -360,7 +414,7 @@ export function create(game) {
         const cp = Math.cos(pitch);
         const dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = -Math.cos(yaw) * cp;
         const baseY = carY.x;
-        const camH = carH + cfg.height;
+        const camH = carH + cfg.height + HEIGHT_SPEED * lvl.fov * sfxView;
         const ahead = LOOK_AHEAD[0] + LOOK_AHEAD[1] * sp;
         // arm from a pivot above the car to the camera, shortened by walls
         const px = P.x, py = baseY + carH * 0.85, pz = P.z;
@@ -378,7 +432,7 @@ export function create(game) {
         _t.set(P.x + dx * ahead, baseY + carH * cfg.lookH + dy * ahead + lift.x * 0.35, P.z + dz * ahead);
         camera.up.set(0, 1, 0);
         camera.lookAt(_t);
-        fovTarget = baseFov + FOV_SPEED * speedS + (v.boosting ? FOV_BOOST : 0);
+        fovTarget = baseFov + fovSpeed;
         st.arm = armDist.x * armLimit.x;
       } else if (active === 'hood' || active === 'bumper') {
         const back = lookBack ? 1 : 0;
@@ -391,7 +445,7 @@ export function create(game) {
         else onboardQuat.slerp(_q, 1 - Math.exp(-dt / ONBOARD_TIME));
         camera.position.copy(_p.applyQuaternion(root.quaternion).add(P));
         camera.quaternion.copy(onboardQuat);
-        fovTarget = baseFov + FOV_ONBOARD + FOV_SPEED * 0.7 * speedS + (v.boosting ? FOV_BOOST : 0);
+        fovTarget = baseFov + FOV_ONBOARD + fovSpeed * 0.7;
         shake *= 1.4; // the body shakes with the car
         st.arm = 0;
       } else {
@@ -430,11 +484,32 @@ export function create(game) {
         const trail = active === 'cinematic' ? 0 : clamp((sp - 42) / 48, 0, 1);
         post.uTrail.value = Math.max(trail * trail, v.boosting && active !== 'cinematic' ? 0.75 : 0);
       }
+      // speed blur / vignette / fringe of the final blit, centred on the vanishing point of travel
+      if (post?.uSpeedBlur) {
+        const on = active === 'cinematic' || game.paused ? 0 : 1;
+        const blur = on * lvl.blur * clamp(BLUR_MAX * Math.pow(sfx, 1.5) + BLUR_BOOST * boostK * sfx, 0, 1);
+        post.uSpeedBlur.value = blur;
+        post.uSpeedVig.value = on * lvl.fov * VIG_MAX * clamp(sfx * 0.6 + sfxView * 0.4 + 0.4 * boostK, 0, 1);
+        post.uChroma.value = on * lvl.blur * CHROMA_BOOST * boostK * clamp(sp / 30, 0, 1);
+        const c = post.uSpeedCenter.value;
+        if (sp > 2) {
+          _vp.set(camera.position.x + v.vel.x * 40, camera.position.y + v.vel.y * 40, camera.position.z + v.vel.z * 40);
+          camera.updateMatrixWorld();
+          _vp.project(camera);
+          const ok = Number.isFinite(_vp.x) && Math.abs(_vp.z) < 1;
+          const tx = ok ? clamp(0.5 + _vp.x * 0.5, 0.3, 0.7) : 0.5;
+          const ty = ok ? clamp(0.5 + _vp.y * 0.5, 0.3, 0.7) : 0.5;
+          const k = snap ? 1 : 1 - Math.exp(-dt / 0.12);
+          c.set(c.x + (tx - c.x) * k, c.y + (ty - c.y) * k);
+        }
+        st.blur = Math.round(blur * 100) / 100;
+      }
       snap = false;
       st.mode = this.mode;
       st.active = active;
       st.fov = Math.round(fov.x * 10) / 10;
       st.shake = Math.round(shake * 100) / 100;
+      st.speedFx = lvl.name;
     },
 
     stats() {
@@ -445,8 +520,7 @@ export function create(game) {
       for (const off of offs) off();
       offs.length = 0;
       override = null;
-      const post = game.pipeline?.post;
-      if (post?.uTrail) post.uTrail.value = 0;
+      clearPost(game.pipeline?.post);
     },
   };
 

@@ -61,6 +61,8 @@ export default function optionsScreen(game, ui) {
       selectRow({ label: 'Camera', hint: 'Driving view. C cycles through the views while driving.',
         options: [{ value: 'chase', label: 'Chase' }, { value: 'far', label: 'Far Chase' }, { value: 'hood', label: 'Hood' }, { value: 'bumper', label: 'Bumper' }],
         ...bind('cameraMode') }),
+      selectRow({ label: 'Speed Effects', hint: 'Wider view, camera shake, edge blur and wind streaks at speed. Reduced lowers shake and blur.',
+        options: [{ value: 'full', label: 'Full' }, { value: 'reduced', label: 'Reduced' }, { value: 'off', label: 'Off' }], ...bind('speedFx') }),
       selectRow({ label: 'Speed Units', hint: 'Speedometer units.', options: [{ value: 'kmh', label: 'km/h' }, { value: 'mph', label: 'mph' }], ...bind('units') }),
       sectionLabel('Key bindings'), head, list);
   }

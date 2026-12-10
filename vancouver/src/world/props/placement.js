@@ -171,6 +171,8 @@ export function placeProps(edges, env = {}) {
     carriageway: env.carriageway || (() => false),
     signalOffset: env.signalOffset || ((id) => h32(id, 1) % 50),
     approachGroup: env.approachGroup || (() => 0),
+    allSignals: !!env.allSignals,
+    legacyLinear: !!env.legacyLinear,
   };
   for (let i = 0; i < edges.length; i++) {
     const e = edges[i];
@@ -244,6 +246,33 @@ function addSide(st, t, band, s, side, off, facing, o, c, knock) {
   ctx.out.push(prop);
   return prop;
 }
+
+/**
+ * Long props (fences, barriers, lot edges) are only tested at their centre by addSide; on curves and next to
+ * side streets their ends reached into a carriageway. Sample the long axis and drop the prop if any sample is on
+ * a road (any edge, the own one included) or on water.
+ */
+function linearClear(st, pr, len) {
+  if (!pr) return null;
+  const ctx = st.ctx;
+  if (ctx.legacyLinear) return pr; // scan tools measure the old behaviour
+  const ax = Math.cos(pr.yaw), az = Math.sin(pr.yaw); // model X (the long axis) in world space
+  for (const t of LINEAR_SAMPLES) {
+    const x = pr.x + ax * len * t, z = pr.z + az * len * t;
+    let bad = ctx.carriageway(x, z, pr.ry, null);
+    if (!bad && !st.deck) {
+      const lc = ctx.landclassAt(x, z);
+      bad = lc === LC.SEA || lc === LC.FRESH;
+    }
+    if (bad) {
+      const i = ctx.out.lastIndexOf(pr);
+      if (i >= 0) ctx.out.splice(i, 1);
+      return null;
+    }
+  }
+  return pr;
+}
+const LINEAR_SAMPLES = [-0.5, -0.25, 0, 0.25, 0.5];
 
 function placeEdge(e, ctx) {
   const st = edgeState(e, ctx);
@@ -377,8 +406,52 @@ function approach(st, end) {
   return { lanes: Math.max(1, lanes), side: end ? 1 : -1, node: end ? e.b : e.a, trim: (end ? e.trimB : e.trimA) || 0 };
 }
 
+// Wide junctions (divided roads, multi-node intersections) are several signalised nodes joined by short edges.
+// Such an internal edge is not an approach: its masts would stack on top of the real approach's set.
+const SIGNAL_INTERNAL_LEN = 25;
+const SIGNAL_MIN_GAP = 6; // no two signal poles closer than this
+const SIGNAL_SAME_APPROACH = 25; // masts facing the same way within this radius serve the same approach
+const SIGNAL_SAME_COS = Math.cos(Math.PI / 4);
+
+/**
+ * Cross-slice / cross-block de-duplication of signal masts. accept(prop, owner) returns false when the mast
+ * is within SIGNAL_MIN_GAP of another, or within SIGNAL_SAME_APPROACH of one that faces the same way (45 deg).
+ */
+export class SignalRegistry {
+  constructor() { this.grid = new Map(); }
+  static key(cx, cz) { return cx * 65536 + cz; }
+  accept(pr, owner) {
+    const fx = Math.sin(pr.yaw), fz = -Math.cos(pr.yaw);
+    const C = SIGNAL_SAME_APPROACH;
+    const cx = Math.floor(pr.x / C), cz = Math.floor(pr.z / C);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const l = this.grid.get(SignalRegistry.key(cx + i, cz + j));
+      if (!l) continue;
+      for (const q of l) {
+        const dx = q.x - pr.x, dz = q.z - pr.z, d2 = dx * dx + dz * dz;
+        if (d2 < SIGNAL_MIN_GAP * SIGNAL_MIN_GAP) return false;
+        if (d2 < C * C && q.fx * fx + q.fz * fz > SIGNAL_SAME_COS) return false;
+      }
+    }
+    const k = SignalRegistry.key(cx, cz);
+    let l = this.grid.get(k);
+    if (!l) this.grid.set(k, (l = []));
+    l.push({ x: pr.x, z: pr.z, fx, fz, owner });
+    return true;
+  }
+  remove(owner) {
+    for (const [k, l] of this.grid) {
+      const keep = l.filter((q) => q.owner !== owner);
+      if (!keep.length) this.grid.delete(k);
+      else if (keep.length !== l.length) this.grid.set(k, keep);
+    }
+  }
+}
+
 function placeSignals(st) {
   const e = st.e, ctx = st.ctx;
+  const internal = (st.flags & F.SIGA) && (st.flags & F.SIGB) && e.len < SIGNAL_INTERNAL_LEN;
+  if (internal && !ctx.allSignals) return; // allSignals: scan tools measure the old behaviour
   for (let end = 0; end < 2; end++) {
     if (!(st.flags & (end ? F.SIGB : F.SIGA))) continue;
     const ap = approach(st, end);
@@ -391,8 +464,13 @@ function placeSignals(st) {
     const lanesAll = Math.max(1, e.lanesF + e.lanesB);
     const laneW = e.width / lanesAll;
     let mast = null;
-    for (let tries = 0; tries < 3 && !mast; tries++) {
-      const along = ap.trim + 0.4 + tries * 1.6, lat = st.hw + 0.9 + tries * 1.3;
+    // tries 0-2: far-side right corner; 3-4: near-side right corner before the stop line (wide junctions whose
+    // far corner lands on the other carriageway would otherwise get no signal for this approach at all)
+    for (let tries = 0; tries < 5 && !mast; tries++) {
+      const far = tries < 3;
+      const along = far ? ap.trim + 0.4 + tries * 1.6 : -(ap.trim + 1.2 + (tries - 3) * 2.0);
+      const lat = far ? st.hw + 0.9 + tries * 1.3 : st.hw + 0.9;
+      if (!far && -along > e.len - 2) continue;
       const x = nx + dx * along + rx * lat, z = nz + dz * along + rz * lat;
       const lc = ctx.landclassAt(x, z);
       if (lc === LC.SEA || lc === LC.FRESH) continue;
@@ -773,7 +851,7 @@ function placeFurniture(st) {
       const pr = addSide(st, T.CRANE, BAND.SKY, s, side, 11, 0, { h: 58 + (h32(e.id, 142) % 40), jib: 38 + (h32(e.id, 143) % 14) }, [2.4, 2.4, 6, 0, 0], false);
       if (pr) {
         pr.yaw = rnd(e.id, 144) * Math.PI * 2;
-        for (let j = -1; j <= 1; j++) addSide(st, T.CHAIN, BAND.NEAR, s + j * 12, side, SW_W + 0.35, ALONG, { len: 12 }, [6, 0.1, 1.8, 0, 0], false);
+        for (let j = -1; j <= 1; j++) linearClear(st, addSide(st, T.CHAIN, BAND.NEAR, s + j * 12, side, SW_W + 0.35, ALONG, { len: 12 }, [6, 0.1, 1.8, 0, 0], false), 12);
         for (let j = 0; j < 4; j++) addSide(st, T.CONE, BAND.CLOSE, s - 16 + j * 10.5, side, 0.3, 0, {}, [0.19, 0.19, 0.7, 0, 0], true);
       }
     }
@@ -784,14 +862,14 @@ function placeFurniture(st) {
       const n = Math.min(5, Math.floor(usable / 12));
       const s0 = st.s0 + 6 + rnd(e.id, 152) * Math.max(0, usable - n * 12 - 6);
       for (let k = 0; k < n; k++) {
-        const pr = addSide(st, T.CHAIN, BAND.NEAR, s0 + k * 12, side, (hasSidewalk(st, side, s0) ? SW_W : 0.8) + 0.6, ALONG, { len: 12 }, [6, 0.1, 1.8, 0, 0], false);
+        const pr = linearClear(st, addSide(st, T.CHAIN, BAND.NEAR, s0 + k * 12, side, (hasSidewalk(st, side, s0) ? SW_W : 0.8) + 0.6, ALONG, { len: 12 }, [6, 0.1, 1.8, 0, 0], false), 12);
         if (pr) pr.needsFree = 1.0;
       }
     }
     if (h32(e.id, 153) % 4 === 0) {
       const s0 = st.s0 + 4 + rnd(e.id, 154) * Math.max(0, usable - 16);
       for (let k = 0; k < 3; k++) {
-        const pr = addSide(st, T.BARRIER, BAND.NEAR, s0 + k * 3.15, -side, (hasSidewalk(st, -side, s0) ? SW_W : 0.5) + 0.5, ALONG, { len: 3 }, [1.5, 0.3, 0.82, 0, 0], false);
+        const pr = linearClear(st, addSide(st, T.BARRIER, BAND.NEAR, s0 + k * 3.15, -side, (hasSidewalk(st, -side, s0) ? SW_W : 0.5) + 0.5, ALONG, { len: 3 }, [1.5, 0.3, 0.82, 0, 0], false), 3);
         if (pr) pr.needsFree = 0.8;
       }
     }
@@ -804,7 +882,7 @@ function placeFurniture(st) {
         if (r % 3 !== 0) continue;
         const len = 8 + ((r >>> 8) % 5);
         const s = st.s0 + len / 2 + 1 + ((k + ((r >>> 12) % 100) / 100) * Math.max(0, usable - len - 2)) / n;
-        const pr = addSide(st, T.LOT, BAND.NEAR, s, side, (hasFlagSidewalk(e, side) ? SW_W : 0.9) + 1.5, ALONG, { kind: (r >>> 20) & 1, len, h: 1.2 + ((r >>> 22) % 4) * 0.15 }, null, false);
+        const pr = linearClear(st, addSide(st, T.LOT, BAND.NEAR, s, side, (hasFlagSidewalk(e, side) ? SW_W : 0.9) + 1.5, ALONG, { kind: (r >>> 20) & 1, len, h: 1.2 + ((r >>> 22) % 4) * 0.15 }, null, false), len);
         if (pr) pr.needsFree = 1.2;
       }
     }

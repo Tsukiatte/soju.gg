@@ -24,6 +24,9 @@
 //   pipeline.post.uFlarePos      xy = sun position in screen uv, z = lens-flare strength (0 = off); written
 //   pipeline.post.uFlareColor    by the sky system. The flare is drawn inside the blit pass (no draw call)
 //                                and is occluded by scene depth around the sun.
+//   pipeline.post.uSpeedBlur     0..1 radial blur towards post.uSpeedCenter (uv), uSpeedVig 0..1 extra edge
+//                                vignette, uChroma 0..1 edge colour fringe. Set by the camera system from
+//                                speed / boost (setting 'speedFx'); 0 costs nothing (uniform branch).
 //   pipeline.samples             MSAA samples of the scene target (0 = off). Setting 'antialias' (default
 //                                true, declared here) switches it; ?msaa=0|2|4|8 overrides it for A/B tests.
 //                                Edges are resolved at the LOW resolution, so pixels stay chunky: only the
@@ -116,6 +119,12 @@ export class RenderPipeline {
       uDepthClear: { value: this.reversedZ ? 0 : 1 }, // depth of a pixel nothing was drawn on (sky)
       uFlarePos: { value: new THREE.Vector3(0.5, 0.5, 0) }, // sun uv + strength (set by the sky system)
       uFlareColor: { value: new THREE.Color(1, 0.9, 0.75) },
+      // speed effects (set by the camera system, all 0 = off and free): radial blur towards uSpeedCenter
+      // (screen uv of the vanishing point of travel), extra edge vignette, chromatic fringe at the edges
+      uSpeedBlur: { value: 0 },
+      uSpeedVig: { value: 0 },
+      uChroma: { value: 0 },
+      uSpeedCenter: { value: new THREE.Vector2(0.5, 0.5) },
     };
     this.blitMaterial = new THREE.ShaderMaterial({
       uniforms: this.post,
@@ -146,6 +155,8 @@ export class RenderPipeline {
         uniform vec2 uLowRes, uOutRes;
         uniform float uLevels, uDither, uVignette, uSaturation, uFade, uScan;
         uniform vec3 uFadeColor, uFlarePos, uFlareColor;
+        uniform float uSpeedBlur, uSpeedVig, uChroma;
+        uniform vec2 uSpeedCenter;
         varying vec2 vUv;
         varying float vFlare;
         float ghost(vec2 p, vec2 c, float r) {
@@ -182,12 +193,37 @@ export class RenderPipeline {
           vec2 fr = fract(px) - 0.5;
           vec2 region = 0.5 - 0.5 / scale;
           vec2 f2 = (fr - clamp(fr, -region, region)) * scale + 0.5;
-          vec4 c = linearToOutputTexel(texture2D(tDiffuse, (floor(px) + f2) / uLowRes));
+          vec2 suv = (floor(px) + f2) / uLowRes;
+          vec4 c = texture2D(tDiffuse, suv);
+          vec2 sd = vUv - uSpeedCenter;
+          if (uSpeedBlur + uChroma > 0.002) {
+            // speed: radial streaks towards the vanishing point, none in the middle where the car is
+            float sw = smoothstep(0.14, 0.62, length(sd * vec2(uLowRes.x / uLowRes.y, 1.0)));
+            float bl = uSpeedBlur * sw;
+            if (bl > 0.002) {
+              vec2 st = sd * (0.065 * bl);
+              float j = bayer4(floor(px)) + 0.5;   // per-pixel jitter: dithered taps instead of ghost copies
+              vec4 acc = c;
+              acc += texture2D(tDiffuse, suv - st * (0.0 + j) * 0.25);
+              acc += texture2D(tDiffuse, suv - st * (1.0 + j) * 0.25);
+              acc += texture2D(tDiffuse, suv - st * (2.0 + j) * 0.25);
+              acc += texture2D(tDiffuse, suv - st * (3.0 + j) * 0.25);
+              c = acc * 0.2;
+            }
+            float ch = uChroma * sw * sw;
+            if (ch > 0.002) {
+              vec2 co = sd * (0.014 * ch);
+              c.r = mix(c.r, texture2D(tDiffuse, suv + co).r, 0.85);
+              c.b = mix(c.b, texture2D(tDiffuse, suv - co).b, 0.85);
+            }
+          }
+          c = linearToOutputTexel(c);
           if (vFlare > 0.002) c.rgb += lensFlare((floor(px) + 0.5) / uLowRes) * vFlare;
           float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
           c.rgb = mix(vec3(l), c.rgb, uSaturation);
           vec2 q = vUv - 0.5;
           c.rgb *= 1.0 - uVignette * dot(q, q) * 2.2;
+          c.rgb *= 1.0 - uSpeedVig * smoothstep(0.05, 0.5, dot(q, q));   // tightens with speed
           c.rgb *= 1.0 - uScan * 0.35 * step(0.5, fract(px.y * 0.5));
           // ordered dither locked to the low-res pixel grid, then quantise in display space
           c.rgb = floor(c.rgb * uLevels + 0.5 + bayer4(floor(px)) * uDither) / uLevels;

@@ -267,3 +267,13 @@
 .gar-q-hint b { font: italic 700 calc(var(--u) * 15)/1 var(--f-display); letter-spacing: .1em; text-transform: uppercase;
   text-shadow: 0 calc(var(--u) * 2) 0 rgba(3,6,16,.9); }
 .gar-q-hint .ui-key { min-width: calc(var(--u) * 20); height: calc(var(--u) * 20); font-size: calc(var(--u) * 12); }
+
+/* Mods block (src/ui/screens/garage.js): same rows as the custom paint panel */
+.gar-mods { display: flex; flex-direction: column; gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 4); }
+.gar-crow-mod .gar-finish-text { flex: 1; text-align: center; }
+
+/* room for the mods: specs and the earn tips step aside while the options sheet is active */
+[data-zone="detail"] .gar-block-specs, [data-zone="detail"] .gar-earn, .gar-custom-open .gar-block-mods { display: none; }
+.gar-crow-mod { height: calc(var(--u) * 20); }
+
+[data-zone="list"] .gar-block-mods { display: none; }
