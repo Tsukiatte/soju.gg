@@ -16,6 +16,7 @@ const SYSTEMS = [
   ['buildings', './world/buildings.js'],
   ['trees', './world/trees.js'],
   ['props', './world/props.js'], // street lights, signals, signs, parked cars
+  ['parkedLots', './world/parkedCars.js'], // parked cars in parking lots (service-road aisles)
   ['landmarks', './world/landmarks/index.js'],
   ['life', './world/life.js'], // ships, planes, birds, pedestrians, night lights
   ['transit', './world/transit.js'], // SkyTrain guideways, stations and trains

@@ -107,7 +107,7 @@ export function createHud(game, ui, parent) {
     const mode = el ? el.dataset.mode : '';
     const auto = settings.get('autoGearbox') !== false;
     const pad = !!game.input?.usingPad;
-    const sig = mode + (auto ? 'a' : 'm') + (pad ? 'p' : 'k');
+    const sig = mode + (auto ? 'a' : 'm') + (pad ? 'p' : 'k') + trafficLevelNow();
     if (sig === stripSig) return;
     stripSig = sig;
     const rows = pad
@@ -118,11 +118,24 @@ export function createHud(game, ui, parent) {
       rows.push(['R', 'Reset']);
       if (!auto) rows.push(['X', 'Gear up'], ['Z', 'Gear down']);
       rows.push(['N', auto ? 'Gears: auto' : 'Gears: manual']);
-      if (mode === 'roam') rows.push(['M', 'Map'], ['G', 'Garage'], ['F1', 'Help']);
+      if (mode === 'roam') rows.push(['K', 'Traffic: ' + trafficLevelNow()], ['M', 'Map'], ['G', 'Garage'], ['F1', 'Help']);
     }
     keyStrip.textContent = '';
     for (const [k, t] of rows) keyStrip.appendChild(h('span', null, h('kbd', { class: 'ui-key', text: k }), h('em', { text: t })));
     itemKey.textContent = pad ? 'RB' : 'E';
+  }
+  function cycleTraffic() {
+    const levels = ['light', 'realistic', 'heavy', 'swimmable'];
+    const t = game.systems?.traffic;
+    const cur = trafficLevelNow();
+    const next = levels[(levels.indexOf(cur) + 1) % levels.length];
+    if (t) t._level = null; // a ?traffic= URL override yields to the key
+    settings.set('trafficLevel', next);
+    ui?.toast?.('Traffic: ' + next, { kind: 'good' });
+    fillKeys();
+  }
+  function trafficLevelNow() {
+    return game.systems?.traffic?.level ?? settings.get('trafficLevel') ?? 'swimmable';
   }
   function toggleGearbox() {
     const auto = settings.get('autoGearbox') !== false;
@@ -589,6 +602,7 @@ export function createHud(game, ui, parent) {
     update(dt) {
       if (hidden.size) return;
       if (game.input?.pressed('gearbox')) toggleGearbox();
+      if (game.input?.pressed('trafficLevel')) cycleTraffic();
       coach.update(dt);
       fastT += dt;
       if (fastT >= 1 / FAST_HZ) {

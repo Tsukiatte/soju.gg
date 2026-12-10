@@ -186,7 +186,7 @@ export function create(game) {
     if (focusEl && (dir === 'left' || dir === 'right')) {
       const ev = new CustomEvent('ui-adjust', { cancelable: true, detail: { dir: dir === 'left' ? -1 : 1 } });
       if (!focusEl.dispatchEvent(ev)) {
-        sound('tick');
+        if (!ev.detail.silent) sound('tick');
         return;
       }
     }

@@ -24,7 +24,7 @@ export const ACTION_LABELS = {
   throttle: 'Accelerate', brake: 'Brake / reverse', steerLeft: 'Steer left', steerRight: 'Steer right',
   handbrake: 'Handbrake / drift', nitro: 'Nitro', useItem: 'Use item', item: 'Use item', horn: 'Horn',
   lookBack: 'Look back', camera: 'Change camera', reset: 'Reset car', rewind: 'Rewind', lights: 'Headlights',
-  shiftUp: 'Shift up (manual gears)', shiftDown: 'Shift down (manual gears)', gearbox: 'Automatic / manual gears', radioNext: 'Next radio station', radioPrev: 'Previous radio station',
+  shiftUp: 'Shift up (manual gears)', shiftDown: 'Shift down (manual gears)', gearbox: 'Automatic / manual gears', trafficLevel: 'Traffic level (light / realistic / heavy / swimmable)',radioNext: 'Next radio station', radioPrev: 'Previous radio station',
   map: 'Map', garage: 'Garage', photo: 'Photo mode', timeOfDay: 'Cycle time of day', chat: 'Chat',
   toggleHud: 'Hide / show HUD', freeCam: 'Free camera', pause: 'Pause', help: 'Controls and help',
   interact: 'Interact (jobs, tours)',

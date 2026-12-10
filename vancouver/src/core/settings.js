@@ -6,7 +6,8 @@ export const DEFAULTS = {
   renderHeight: 0, // internal render height in pixels (ps2 = 480, ps2hd = 720, native = window)
   dither: true,
   drawDistance: 1.0, // 0.5 .. 1.5 multiplier on streaming radii
-  trafficDensity: 0.5, // 0 .. 1
+  trafficDensity: 0.5, // 0 .. 1 (legacy; trafficLevel drives the traffic)
+  trafficLevel: 'swimmable', // 'light' | 'realistic' | 'heavy' | 'swimmable'
   tod: 'day', // 'day' | 'sunset' | 'night' | 'overcast' | 'cycle'
   masterVolume: 0.8,
   // Former bus trims of src/audio/audio.js folded into the defaults (sliders are squared into bus gain):
@@ -27,6 +28,7 @@ export const DEFAULTS = {
   timeProgress: false, // time of day advances on its own
   weather: 'clear', // 'clear' | 'overcast' | 'rain' | 'fog'
   playerName: '',
+  plateRegistered: false, // true once the driver picked a plate name (src/ui/screens/register.js)
   radioStation: 0,
   audioMix: 2, // version of the volume defaults; older saves are migrated once (see MIX_MIGRATE)
 };

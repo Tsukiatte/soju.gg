@@ -16,6 +16,7 @@
 //   disposeCarCaches()
 import * as THREE from 'three';
 import { buildCarMesh } from './cars/_shape.js';
+import { attachMods } from './carMods.js';
 import { makeBodyMaterial, makeTrafficMaterial, makeWheelMaterial, makeShadowMaterial, makeGlowMaterial, applyPaint, finishFromName } from './carMaterials.js';
 
 export { makeTrafficMaterial };
@@ -256,5 +257,6 @@ export function buildCar(spec, colorHex, opts = {}) {
     },
   };
   car.setColor(colorHex ?? spec.colors?.[0]?.hex ?? 0xb0121b);
+  if (!lod) attachMods(car, bb);
   return car;
 }

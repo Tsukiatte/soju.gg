@@ -467,6 +467,13 @@ export default function garageScreen(game, ui, garage) {
 
   function build(el) {
     root = el;
+    // In the car list, left / right only spin the car on the turntable. Without this the menu's own
+    // left / right focus move also ran and walked the list upwards. (Capture phase: the event does not bubble.)
+    root.addEventListener('ui-adjust', (e) => {
+      if (zone !== 'list') return;
+      e.detail.silent = true;
+      e.preventDefault();
+    }, true);
     root.classList.add('scr-garage');
     els.filterText = h('span', { class: 'gar-filter-text' });
     els.filterNote = h('span', { class: 'gar-filter-note' });

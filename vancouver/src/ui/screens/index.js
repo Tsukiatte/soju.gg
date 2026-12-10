@@ -15,8 +15,9 @@ import main from './main.js';
 import pause from './pause.js';
 import options from './options.js';
 import credits from './credits.js';
+import register from './register.js';
 
-const BUILTIN = { title, main, pause, options, credits };
+const BUILTIN = { title, main, pause, options, credits, register };
 const EXTERNAL = [
   // ['name', './file.js'],
   ['map', './map.js'], // full-screen map + teleport (agent ui-map); also starts the minimap and GPS systems

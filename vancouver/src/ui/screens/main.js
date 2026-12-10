@@ -66,6 +66,8 @@ export default function mainScreen(game, ui) {
         joinItem,
         sectionLabel('Garage and setup'),
         menuItem({ big: true, label: 'Garage', hint: 'Choose, buy and paint your car.', onSelect: () => ui.open('garage') }),
+        menuItem({ big: true, label: 'Change plate', hint: 'Your plate is your name in multiplayer and on your car.',
+          onSelect: () => ui.replace('register', { next: 'main' }) }),
         menuItem({ big: true, label: 'Options', hint: 'Graphics, audio, controls and game settings.', onSelect: () => ui.open('options') }),
         menuItem({ big: true, label: 'Credits', hint: 'Map data, software, fonts and audio credits.', onSelect: () => ui.open('credits') }),
       ];

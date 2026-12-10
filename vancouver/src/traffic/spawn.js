@@ -12,6 +12,7 @@
 // (just after boot / teleport / clear) lifts the visibility rule so the street is not empty.
 
 import { cruiseSpeed } from './driver.js';
+import { swimAllows } from './swim.js';
 
 const F_ONEWAY = 1;
 const F_NOTRAFFIC = 1 << 6;
@@ -269,6 +270,8 @@ export class Spawner {
       const o = list[i];
       if (Math.abs(o.lat - lat) < 2.4 && Math.abs(o.d - d) < room + o.half.z) return false;
     }
+    // swimmable: never close the last opening on this carriageway (see swim.js for the invariant)
+    if (ctx.level === 'swimmable' && !swimAllows(list, { lane, d, half: { z: half } }, lanes, half * 2, 8)) return false;
     const cars = sim.vehicles;
     const near = (half + 9) * (half + 9);
     for (let i = 0; i < cars.length; i++) {

@@ -13,6 +13,7 @@
 // 'carChanged', 'boost' (nitro) events. Never registers anything in world.dynamic.
 import * as THREE from 'three';
 import { Vehicle } from './vehicle.js';
+import { getMods as getSavedMods } from '../garage/mods.js';
 import { specFromResearch } from './drivetrain.js';
 
 const DEFAULT_CAR = 'vw-golf-gti-mk8';
@@ -373,6 +374,18 @@ export function create(game) {
         }
       }
       if (!car) car = buildBoxCar(spec, color);
+      try {
+        if (car.setMods) car.setMods(getSavedMods(spec.id));
+        if (car.setPlate) {
+          car.setPlate(game.settings?.get?.('playerName') || game.profile?.name || '');
+          if (!this._plateHook && game.events?.on) {
+            this._plateHook = () => this.car?.setPlate?.(game.settings?.get?.('playerName') || game.profile?.name || '');
+            game.events.on('settingsChanged', this._plateHook);
+          }
+        }
+      } catch (err) {
+        console.error('[player] mods/plate failed', err);
+      }
       game.scene.add(car.root);
       const v = new Vehicle(spec, game.world, { kind: 'player' });
       if (old) v.teleport(old.pos.x, old.pos.y + 0.05, old.pos.z, old.yaw);

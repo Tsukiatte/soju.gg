@@ -25,6 +25,9 @@ const OCC_MAX_SEGS = 400; // walls looked at per query at most
 const OCC_MARGIN = 1; // m: the sight line must pass at least this far below the wall top
 const FOREIGN_RANGE2 = 320 * 320;
 const FOREIGN_MAX = 24;
+/** Spawner density (0..1, 0.5 = the cars-per-lane-km table in spawn.js) for each traffic level. */
+export const TRAFFIC_LEVEL_DENSITY = { light: 0.2, realistic: 0.5, heavy: 0.85, swimmable: 0.4 };
+export const TRAFFIC_LEVELS = ['light', 'realistic', 'heavy', 'swimmable'];
 const NIGHT_THINNING = 0.45; // share of the traffic that stays home at night
 const WARM_TIME = 1.5; // s after boot / teleport in which cars may appear in view
 const REMOTE_TIMEOUT = 1.5; // s without an update before a remote ghost is dropped
@@ -148,6 +151,7 @@ class Traffic {
 
     const q = params?.get('traffic');
     if (q != null && q !== '' && Number.isFinite(Number(q))) this._density = Math.max(0, Math.min(1, Number(q)));
+    else if (q != null && TRAFFIC_LEVEL_DENSITY[q] != null) this._level = q;
 
     const ev = game.events;
     const on = (name, fn) => this._off.push(ev.on(name, fn));
@@ -280,8 +284,14 @@ class Traffic {
     this._density = v == null ? null : Math.max(0, Math.min(1, Number(v) || 0));
   }
 
+  /** Traffic level ('light' | 'realistic' | 'heavy' | 'swimmable'): URL ?traffic=<level> wins, else the setting. */
+  get level() {
+    const l = this._level ?? this.game.settings?.get?.('trafficLevel');
+    return TRAFFIC_LEVEL_DENSITY[l] != null ? l : 'swimmable';
+  }
+
   get density() {
-    const base = this._density ?? this.game.settings?.get?.('trafficDensity') ?? 0.5;
+    const base = this._density ?? TRAFFIC_LEVEL_DENSITY[this.level];
     return Math.max(0, Math.min(1, base * (1 - NIGHT_THINNING * sharedUniforms.uNight.value)));
   }
 
@@ -511,6 +521,7 @@ class Traffic {
     const ctx = this._ctx;
     ctx.x = focus.x;
     ctx.z = focus.z;
+    ctx.level = this.level;
     ctx.vx = game.focusVel ? game.focusVel.x : 0;
     ctx.vz = game.focusVel ? game.focusVel.z : 0;
     ctx.density = this.enabled ? this.density : 0;

@@ -28,6 +28,7 @@ const KEYS = {
   shiftUp: ['KeyX'],
   shiftDown: ['KeyZ'],
   gearbox: ['KeyN'], // automatic <-> manual gears
+  trafficLevel: ['KeyK'], // cycle light / realistic / heavy / swimmable
   map: ['KeyM'],
   garage: ['KeyG', 'Tab'],
   pause: ['Escape'],

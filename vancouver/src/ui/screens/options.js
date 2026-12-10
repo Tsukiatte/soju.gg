@@ -67,8 +67,9 @@ export default function optionsScreen(game, ui) {
   function gameTab(c) {
     const profile = game.profile;
     c.append(
-      sliderRow({ label: 'Traffic Density', hint: 'How busy the roads are. More traffic, more near misses.',
-        min: 0, max: 1, step: 0.1, format: pct, ...bind('trafficDensity') }),
+      selectRow({ label: 'Traffic', hint: 'Light: empty roads. Realistic: everyday Vancouver. Heavy: busy, slow, near gridlock. Swimmable: slow highway flow with gaps to weave through. K cycles while driving.',
+        options: [{ value: 'light', label: 'Light' }, { value: 'realistic', label: 'Realistic' }, { value: 'heavy', label: 'Heavy' }, { value: 'swimmable', label: 'Swimmable' }],
+        ...bind('trafficLevel') }),
       toggleRow({ label: 'Free Spawn', hint: 'On: every car can be driven without buying it. Off: earn them.', ...bind('freeSpawn') }),
       toggleRow({ label: 'Time Progression', hint: 'Let the clock run: a full day takes a while.', ...bind('timeProgress') }),
       selectRow({ label: 'Season', hint: 'Spring blossom, summer green, autumn colour or bare winter trees.', ...bind('season'), options: [

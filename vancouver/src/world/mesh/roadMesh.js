@@ -59,8 +59,10 @@ const SKIRT_DROP = 2.0; // ... and this far down
 // Median side of a divided carriageway (style bit dividedLeft): the partner carriageway is a few metres away and
 // both are burned into the terrain, so the ground between them is never far below. A short, shallow bank there
 // lets the ground show in the median; the deep bank lined narrow medians with a grey V-shaped ditch.
-const MEDIAN_SKIRT_W = 0.6;
-const MEDIAN_SKIRT_DROP = 0.4;
+// Widened to a near-flat apron: each side reaches 3.5 m toward its partner, so medians up to ~7 m are covered
+// edge to edge (the two aprons meet in a shallow 0.3 m dip; any overlap sits under the partner's surface).
+const MEDIAN_SKIRT_W = 3.5;
+const MEDIAN_SKIRT_DROP = 0.3;
 const S_DIVIDED_LEFT = 128; // style bit
 const DECK_THICK = 1.0; // slab + girder depth of the big bridges in bridges.bin
 const DECK_THICK_LOCAL = 2.0; // block-file decks (overpasses, raised ground roads): girder down to the burned terrain
