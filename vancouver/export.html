@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raincity: Export Assets</title>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+<link rel="stylesheet" href="./src/ui/ui.css">
+<style>
+  :root {
+    --accent: #ffc400; --accent-hi: #ffe680; --accent-lo: #ff8a00;
+    --navy: #0b1020; --navy-2: #131a36; --navy-3: #1d2750; --line: #33428a;
+    --ink: #f2f5ff; --ink-dim: #a3aedb; --good: #5be37a; --bad: #ff4a36;
+    --f-display: 'RC Display', 'Arial Narrow', Impact, sans-serif;
+    --f-text: 'RC Text', 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; background: var(--navy); color: var(--ink); font: 500 16px/1.4 var(--f-text); }
+  body { background: linear-gradient(160deg, #131a36 0%, #0b1020 55%, #070a16 100%) fixed; }
+  header { padding: 18px 28px 8px; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  h1 { margin: 0; font: italic 900 46px/0.9 var(--f-display); text-transform: uppercase; letter-spacing: .01em;
+    background: linear-gradient(90deg, var(--accent-hi), var(--accent) 45%, var(--accent-lo)); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(3px 3px 0 rgba(3, 6, 16, .9)); padding-right: 8px; }
+  header p { margin: 0; color: var(--ink-dim); max-width: 760px; }
+  header a, .note a { color: var(--accent); }
+  main { display: grid; grid-template-columns: minmax(300px, 420px) minmax(300px, 544px) minmax(260px, 1fr); gap: 18px; padding: 10px 28px 28px; align-items: start; }
+  @media (max-width: 1180px) { main { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; padding: 10px 12px 20px; } header { padding: 14px 12px 6px; } }
+  section { background: linear-gradient(180deg, rgba(29, 39, 80, .94), rgba(11, 16, 32, .94)); border: 2px solid var(--line); border-left: 6px solid var(--accent);
+    padding: 14px 16px 16px; box-shadow: 4px 4px 0 rgba(3, 6, 16, .8); }
+  h2 { margin: 0 0 10px; font: italic 700 24px/1 var(--f-display); text-transform: uppercase; color: var(--accent); letter-spacing: .03em; }
+  label.row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; margin: 7px 0; color: var(--ink-dim); }
+  label.check { display: flex; gap: 9px; align-items: center; margin: 4px 0; cursor: pointer; }
+  input[type=text], input[type=number], select { width: 100%; background: var(--navy); color: var(--ink); border: 2px solid var(--line); padding: 6px 8px; font: inherit; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 1px; }
+  button, a.button { display: inline-block; font: italic 700 22px/1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; color: var(--navy); cursor: pointer; text-decoration: none;
+    background: linear-gradient(90deg, var(--accent-hi), var(--accent) 45%, var(--accent-lo)); border: 0; padding: 10px 18px; transform: skewX(-12deg); box-shadow: 3px 3px 0 rgba(3, 6, 16, .8); }
+  button.small { font-size: 17px; padding: 6px 12px; background: var(--navy-3); color: var(--ink); border: 2px solid var(--line); }
+  button:hover, a.button:hover { filter: brightness(1.12); }
+  body.busy button { opacity: .45; pointer-events: none; }
+  .mapwrap { position: relative; width: 100%; aspect-ratio: 1; border: 2px solid var(--line); background: #21445a; }
+  .mapwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: auto; }
+  #overlay { cursor: crosshair; }
+  .maptools { display: flex; gap: 12px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .dim, #scale { color: var(--ink-dim); font-size: 14px; }
+  #estimate { margin: 10px 0 12px; padding: 8px 10px; background: rgba(11, 16, 32, .7); border-left: 4px solid var(--line); }
+  .warn { color: var(--accent-hi); }
+  .bad { color: var(--bad); }
+  .progress { height: 14px; background: var(--navy); border: 2px solid var(--line); margin: 14px 0 6px; }
+  #bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent-hi), var(--accent-lo)); transition: width .15s linear; }
+  #log { font: 13px/1.45 Consolas, 'Courier New', monospace; color: var(--ink-dim); max-height: 230px; overflow: auto; margin-top: 8px; white-space: pre-wrap; }
+  #download { margin-top: 12px; }
+  .packs { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+  .note { color: var(--ink-dim); font-size: 14px; margin: 10px 0 0; }
+  ol.steps { margin: 6px 0 0; padding-left: 20px; color: var(--ink-dim); font-size: 15px; }
+  ol.steps b { color: var(--ink); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Export Assets</h1>
+  <p>Take this map into Blender, Unity, Godot or Roblox Studio. Everything is built in your browser and saved as one ZIP; nothing is uploaded. <a href="./index.html">Back to the game</a></p>
+</header>
+<main>
+  <section>
+    <h2>1. What</h2>
+    <label class="row">Preset <select id="preset" aria-label="Preset"></select></label>
+    <label class="row">Format <select id="format" aria-label="Mesh format"><option value="glb">GLB (glTF 2.0, recommended)</option><option value="obj">OBJ + MTL</option></select></label>
+    <label class="row">Origin <select id="origin" aria-label="Origin"><option value="region">Centre of the region = (0, 0, 0)</option><option value="world">Game world coordinates</option></select></label>
+    <label class="row" id="stud-row">Stud size <input id="stud" type="number" min="0.05" max="2" step="0.01" value="0.28" aria-label="Metres per stud"></label>
+    <div id="layers" style="margin-top:10px"></div>
+    <div id="estimate" aria-live="polite"></div>
+    <button id="go">Export ZIP</button>
+    <div class="progress" role="progressbar" aria-label="Export progress"><div id="bar"></div></div>
+    <div id="status" aria-live="polite" class="dim">Pick a region, then press Export.</div>
+    <a id="download" class="button" hidden>Save</a>
+    <div id="log"></div>
+  </section>
+  <section>
+    <h2>2. Where</h2>
+    <div class="mapwrap"><canvas id="map" width="512" height="512"></canvas><canvas id="overlay" width="512" height="512" aria-label="Map: click to move the region"></canvas></div>
+    <div class="maptools">
+      <button class="small" id="zoom-in" aria-label="Zoom in">+</button>
+      <button class="small" id="zoom-out" aria-label="Zoom out">&minus;</button>
+      <button class="small" id="recentre">Centre map</button>
+      <span id="scale"></span>
+    </div>
+    <label class="row" style="margin-top:12px">Place <select id="place" aria-label="Jump to a place"><option value="">Jump to ...</option></select></label>
+    <label class="row">Latitude <input id="lat" type="text" inputmode="decimal" aria-label="Latitude"></label>
+    <label class="row">Longitude <input id="lon" type="text" inputmode="decimal" aria-label="Longitude"></label>
+    <label class="row">Radius <input id="radius" type="range" min="100" max="4000" step="50" value="500" aria-label="Radius in metres"></label>
+    <div id="radius-out" class="dim"></div>
+  </section>
+  <section>
+    <h2>3. Model packs</h2>
+    <p class="note" style="margin-top:0">Every car (LOD 0 with separate wheels and a material named <b>Paint</b>, plus LOD 1), every hand-built landmark and the race-track kit (barriers, cones, gantry ...) as GLB, in metres.</p>
+    <div class="packs">
+      <button id="cars">All cars (GLB)</button>
+      <button id="landmarks">All landmarks (GLB)</button>
+      <button id="track">Race track kit (GLB)</button>
+    </div>
+    <h2 style="margin-top:22px">Roblox in short</h2>
+    <ol class="steps">
+      <li>Choose <b>Roblox Studio</b>, a radius of <b>400 to 800 m</b>, press Export and unzip.</li>
+      <li>Terrain Editor &gt; Import: the heightmap and the numbers in <b>roblox/IMPORT_STEPS.txt</b>.</li>
+      <li>File &gt; Import 3D for each file in <b>meshes/</b> and <b>models/</b> (Scale Unit: Stud, Anchored on).</li>
+      <li>Drag <b>roblox/VanSimKit.rbxmx</b> into ServerStorage and run the one command from the checklist: every mesh is moved into place and sorted into folders.</li>
+    </ol>
+    <p class="note">The full walkthrough, also for Blender, Unity and Godot, is in <b>EXPORT.md</b> (game folder). Uploading meshes to Roblox is manual and goes through their moderation; this page never contacts Roblox.</p>
+    <p class="note">Map data &copy; OpenStreetMap contributors (ODbL), Overture Maps Foundation, NRCan. Keep the attribution with anything you publish.</p>
+  </section>
+</main>
+<script type="module" src="./src/export/page.js"></script>
+</body>
+</html>

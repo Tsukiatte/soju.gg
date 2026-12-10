@@ -1,0 +1,852 @@
+// Road mesh builder + physics grid builder. Pure ES module (typed arrays in/out, no three, no DOM):
+// used by src/world/workers/roadWorker.js, by Node tools (tools/road_stats.mjs, the exporter) and tests.
+//
+// Semantics follow docs/ARCHITECTURE.md 2.4 exactly: every edge is a full ribbon from node to node,
+// level across its width, plus a round cap of radius width/2 at each end; junctions are formed by
+// coplanar overlap of ribbons (paint and sidewalks stay outside the trims).  Two refinements keep the
+// result free of z-fighting (see docs/contracts/roads.md):
+//   * caps are 2 cm lower than the ribbon and continue its end slope, so a cap never fights with the
+//     painted ribbon of the next edge at a degree-2 node;
+//   * where both edges of a degree-2 node are in the same file with equal width, the two ribbon ends
+//     are mitred on the bisector instead (no overlap wedge, no cap).
+//
+// Public surface:
+//   KIND                               per-vertex surface kinds understood by the road shader
+//   buildRoadMeshes(data, opts)   ->   { chunks: [Chunk], triangles, liteTriangles, vertices }
+//        data = decodeRoads() result; opts = { cellSize, skipGlobal, skipPierKeys:Set, pierKeysOut:Set }
+//        Chunk = { key, ox, oz, position, us, edgeA, edgeB, normal, index, liteCount, fullStart,
+//                  nearStart, indexCount, vertexCount, min:[x,y,z], max:[x,y,z], center:[x,y,z], radius }  (local to ox/oz)
+//   buildRoadGrid(edges, cell)    ->   { x0, z0, nx, nz, cell, cellStart, items, segEdge, segPt, segCount }
+//   pierKey(x, z)                      dedupe key for pier records (block files vs bridges.bin)
+//
+// Vertex layout (one shared layout for asphalt, paint, sidewalks, bridge structure):
+//   position  f32 x3   metres, local to the chunk origin (ox, 0, oz)
+//   us        f32 x3   ROAD: u = metres right of the centreline (looking A->B), s = arclength from A, len
+//                      SIDEWALK: u = metres from the kerb, s = metres from the strip start, strip length
+//                      others: u, s = face coordinates in metres (u across / along, s = height above base)
+//   edgeA     u8  x4   lanesF, lanesB, style bits, KIND
+//   edgeB     u8  x4   trimA, trimB, width (all 0.25 m units), extra bits (surface in bits 0-1)
+//   normal    i8  x4   xyz normalised (x127), w = baked shade 0..127 (ambient occlusion / gradients)
+//   index = [simplified ribbons][bridge structure, piers][exact ribbons, caps, sidewalks, kerbs]
+//           [shoulder skirts, cap skirt rings, sidewalk back faces]
+//          far ("lite") version draws [0, liteCount), the full version [fullStart, nearStart) and the
+//          near version [fullStart, indexCount).
+
+export const KIND = Object.freeze({ ROAD: 0, CAP: 1, SIDEWALK: 2, KERB: 3, SHOULDER: 4, CONCRETE: 5, STEEL: 6 });
+
+const HALF = 32768;
+const F_BRIDGE = 2, F_TUNNEL = 4, F_GLOBAL = 32, F_JA = 128, F_JB = 256, F_DA = 512, F_DB = 1024;
+const F_SWL = 2048, F_SWR = 4096, F_WATER = 32768;
+
+const CAP_DROP = 0.02; // caps sit this far below the ribbon (never coplanar with painted asphalt)
+const CAP_OVERLAP = 0.26; // rad: the cap fan reaches a little under its own ribbon end
+const SW_WIDTH = 2.0;
+const SW_HEIGHT = 0.15;
+const SW_BACK_DROP = 0.6; // back face of a sidewalk reaches this far below the road surface
+const SKIRT_W = 0.6;
+const SKIRT_DROP = 0.4;
+const DECK_THICK = 1.0;
+const BARRIER_H = 1.05;
+const BARRIER_W = 0.3;
+const SHELF_W = 0.25; // gutter strip between carriageway edge and barrier when there is no sidewalk
+const ABUT_DEPTH = 10; // abutment wall height below the deck
+const TUBE_H = 5.2; // clear height of the closed tube
+const MITRE_MIN_COS = 0.5; // do not mitre joins sharper than 60 degrees
+const MITRE_MAX_SCALE = 2.5;
+const KERB_INSET = 0.08; // the kerb face stands this far inside the ribbon edge (lets strips be simplified)
+const SW_TOL = 0.07; // simplification tolerance of sidewalk strips (m, lateral and vertical)
+const LITE_TOL = 0.4; // plan tolerance of the far ribbons (m)
+const LITE_TOL_Y = 0.15; // their vertical tolerance (the terrain is cut to the road, keep this small)
+const LITE = 0, MID = 1, DETAIL = 2, NEAR = 3; // index lists
+
+export const pierKey = (x, z) => Math.round(x * 2) + ':' + Math.round(z * 2);
+
+// ------------------------------------------------------------------------------------------ builder
+class ChunkBuilder {
+  constructor(key, ox, oz) {
+    this.key = key;
+    this.ox = ox;
+    this.oz = oz;
+    this.n = 0;
+    this.cap = 2048;
+    this.pos = new Float32Array(this.cap * 3);
+    this.us = new Float32Array(this.cap * 3);
+    this.ea = new Uint8Array(this.cap * 4);
+    this.eb = new Uint8Array(this.cap * 4);
+    this.nrm = new Int8Array(this.cap * 4);
+    this.lists = [new Uint32Array(1024), new Uint32Array(1024), new Uint32Array(8192), new Uint32Array(4096)];
+    this.counts = [0, 0, 0, 0];
+    // per-edge constants written into every vertex
+    this.e0 = 0; this.e1 = 0; this.e2 = 0; this.b0 = 0; this.b1 = 0; this.b2 = 0; this.b3 = 0;
+  }
+  setEdge(e) {
+    this.e0 = e.lanesF;
+    this.e1 = e.lanesB;
+    this.e2 = e.style;
+    this.b0 = Math.round(e.trimA * 4);
+    this.b1 = Math.round(e.trimB * 4);
+    this.b2 = Math.round(e.width * 4);
+    this.b3 = e.extra;
+  }
+  _grow() {
+    const cap = this.cap * 2;
+    const g = (old, Type, k) => {
+      const a = new Type(cap * k);
+      a.set(old);
+      return a;
+    };
+    this.pos = g(this.pos, Float32Array, 3);
+    this.us = g(this.us, Float32Array, 3);
+    this.ea = g(this.ea, Uint8Array, 4);
+    this.eb = g(this.eb, Uint8Array, 4);
+    this.nrm = g(this.nrm, Int8Array, 4);
+    this.cap = cap;
+  }
+  /** Add a vertex (x, z in world metres). Returns its index. */
+  v(x, y, z, nx, ny, nz, u, s, len, kind, shade) {
+    if (this.n === this.cap) this._grow();
+    const i = this.n++;
+    const i3 = i * 3, i4 = i * 4;
+    this.pos[i3] = x - this.ox;
+    this.pos[i3 + 1] = y;
+    this.pos[i3 + 2] = z - this.oz;
+    this.us[i3] = u;
+    this.us[i3 + 1] = s;
+    this.us[i3 + 2] = len;
+    this.ea[i4] = this.e0;
+    this.ea[i4 + 1] = this.e1;
+    this.ea[i4 + 2] = this.e2;
+    this.ea[i4 + 3] = kind;
+    this.eb[i4] = this.b0;
+    this.eb[i4 + 1] = this.b1;
+    this.eb[i4 + 2] = this.b2;
+    this.eb[i4 + 3] = this.b3;
+    this.nrm[i4] = Math.round(nx * 127);
+    this.nrm[i4 + 1] = Math.round(ny * 127);
+    this.nrm[i4 + 2] = Math.round(nz * 127);
+    this.nrm[i4 + 3] = shade;
+    return i;
+  }
+  _push(list, a, b, c) {
+    let arr = this.lists[list];
+    let n = this.counts[list];
+    if (n + 3 > arr.length) {
+      const g = new Uint32Array(arr.length * 2);
+      g.set(arr);
+      arr = this.lists[list] = g;
+    }
+    arr[n] = a;
+    arr[n + 1] = b;
+    arr[n + 2] = c;
+    this.counts[list] = n + 3;
+  }
+  /** Triangle wound so that its geometric normal agrees with the stored normal of vertex a. */
+  tri(list, a, b, c) {
+    const p = this.pos, n = this.nrm;
+    const ax = p[a * 3], ay = p[a * 3 + 1], az = p[a * 3 + 2];
+    const ux = p[b * 3] - ax, uy = p[b * 3 + 1] - ay, uz = p[b * 3 + 2] - az;
+    const vx = p[c * 3] - ax, vy = p[c * 3 + 1] - ay, vz = p[c * 3 + 2] - az;
+    const d = (uy * vz - uz * vy) * n[a * 4] + (uz * vx - ux * vz) * n[a * 4 + 1] + (ux * vy - uy * vx) * n[a * 4 + 2];
+    if (d >= 0) this._push(list, a, b, c);
+    else this._push(list, a, c, b);
+  }
+  /** Quad a-b-c-d (perimeter order), both triangles facing along the stored normal of a. */
+  quad(list, a, b, c, d) {
+    this.tri(list, a, b, c);
+    this.tri(list, a, c, d);
+  }
+  finish() {
+    const n = this.n;
+    const [nl, nm, nd, nn] = this.counts;
+    const total = nl + nm + nd + nn;
+    const index = n < 65536 ? new Uint16Array(total) : new Uint32Array(total);
+    index.set(this.lists[LITE].subarray(0, nl), 0);
+    index.set(this.lists[MID].subarray(0, nm), nl);
+    index.set(this.lists[DETAIL].subarray(0, nd), nl + nm);
+    index.set(this.lists[NEAR].subarray(0, nn), nl + nm + nd);
+    const pos = this.pos.slice(0, n * 3);
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < n * 3; i += 3) {
+      const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
+    if (n === 0) x0 = y0 = z0 = x1 = y1 = z1 = 0;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+    return {
+      key: this.key, ox: this.ox, oz: this.oz,
+      position: pos,
+      us: this.us.slice(0, n * 3),
+      edgeA: this.ea.slice(0, n * 4),
+      edgeB: this.eb.slice(0, n * 4),
+      normal: this.nrm.slice(0, n * 4),
+      index,
+      liteCount: nl + nm,
+      fullStart: nl,
+      nearStart: nl + nm + nd,
+      indexCount: total,
+      vertexCount: n,
+      min: [x0, y0, z0], max: [x1, y1, z1], center: [cx, cy, cz],
+      radius: Math.hypot(x1 - cx, y1 - cy, z1 - cz),
+    };
+  }
+}
+
+// ------------------------------------------------------------------------------- per-edge scratch
+let SC = 0;
+let fx, fz, gr, rx, rz, cum; // segment dir, segment grade, point mitre-right (scaled), cumulative length
+let CC = 0;
+let cX, cY, cZ, cRx, cRz, cS; // cut sub-polyline
+function ensure(n) {
+  if (n <= SC) return;
+  SC = Math.max(n, SC * 2, 64);
+  fx = new Float64Array(SC); fz = new Float64Array(SC); gr = new Float64Array(SC);
+  rx = new Float64Array(SC); rz = new Float64Array(SC); cum = new Float64Array(SC);
+  CC = SC + 4;
+  cX = new Float64Array(CC); cY = new Float64Array(CC); cZ = new Float64Array(CC);
+  cRx = new Float64Array(CC); cRz = new Float64Array(CC); cS = new Float64Array(CC);
+}
+
+/** Fill the per-edge scratch arrays. joinA/joinB = {x, z} unit direction of the neighbour through the node, or null. */
+function prepare(e, joinA, joinB) {
+  const p = e.pts;
+  const n = p.length / 3;
+  ensure(n + 2);
+  cum[0] = 0;
+  for (let i = 0; i < n - 1; i++) {
+    const dx = p[i * 3 + 3] - p[i * 3], dz = p[i * 3 + 5] - p[i * 3 + 2];
+    const l = Math.hypot(dx, dz);
+    if (l < 1e-4) {
+      fx[i] = i > 0 ? fx[i - 1] : 1;
+      fz[i] = i > 0 ? fz[i - 1] : 0;
+      gr[i] = 0;
+    } else {
+      fx[i] = dx / l;
+      fz[i] = dz / l;
+      gr[i] = (p[i * 3 + 4] - p[i * 3 + 1]) / l;
+    }
+    cum[i + 1] = cum[i] + l;
+  }
+  for (let i = 0; i < n; i++) {
+    let ax, az, bx, bz;
+    if (i > 0) { ax = fx[i - 1]; az = fz[i - 1]; } else if (joinA) { ax = joinA.x; az = joinA.z; } else { ax = fx[0]; az = fz[0]; }
+    if (i < n - 1) { bx = fx[i]; bz = fz[i]; } else if (joinB) { bx = joinB.x; bz = joinB.z; } else { bx = fx[n - 2]; bz = fz[n - 2]; }
+    let mx = -az - bz, mz = ax + bx;
+    const ml = Math.hypot(mx, mz);
+    let scale = 1;
+    if (ml < 1e-3) { mx = -bz; mz = bx; } else {
+      mx /= ml; mz /= ml;
+      scale = Math.min(MITRE_MAX_SCALE, 1 / Math.max(0.2, mx * -bz + mz * bx));
+    }
+    rx[i] = mx * scale;
+    rz[i] = mz * scale;
+  }
+  return n;
+}
+
+/** Extract the sub-polyline between arclengths s0 and s1 into the cut arrays. Returns the point count. */
+function cutRange(e, n, s0, s1) {
+  const p = e.pts;
+  let m = 0;
+  const put = (i, s) => {
+    const l = cum[i + 1] - cum[i];
+    const t = l > 1e-6 ? (s - cum[i]) / l : 0;
+    cX[m] = p[i * 3] + (p[i * 3 + 3] - p[i * 3]) * t;
+    cY[m] = p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * t;
+    cZ[m] = p[i * 3 + 2] + (p[i * 3 + 5] - p[i * 3 + 2]) * t;
+    cRx[m] = -fz[i]; cRz[m] = fx[i]; cS[m] = s;
+    m++;
+  };
+  const node = (i) => {
+    cX[m] = p[i * 3]; cY[m] = p[i * 3 + 1]; cZ[m] = p[i * 3 + 2];
+    cRx[m] = rx[i]; cRz[m] = rz[i]; cS[m] = cum[i];
+    m++;
+  };
+  for (let i = 0; i < n - 1; i++) {
+    if (cum[i + 1] <= s0 + 1e-4) continue;
+    if (cum[i] >= s1 - 1e-4) break;
+    if (m === 0) {
+      if (s0 > cum[i] + 1e-4) put(i, s0);
+      else node(i);
+    }
+    if (cum[i + 1] < s1 - 1e-4) node(i + 1);
+    else {
+      if (s1 < cum[i + 1] - 1e-4) put(i, s1);
+      else node(i + 1);
+      break;
+    }
+  }
+  return m;
+}
+
+const shadeOf = (v) => Math.max(0, Math.min(127, Math.round(v * 127)));
+
+// --------------------------------------------------------------------------------------- pieces
+function emitRibbon(ck, e, n, hw) {
+  const p = e.pts;
+  const L = cum[n - 1];
+  let pl = -1, pr = -1;
+  for (let i = 0; i < n; i++) {
+    const g = i < n - 1 ? (i > 0 ? (gr[i] + gr[i - 1]) / 2 : gr[0]) : gr[n - 2];
+    const d = i < n - 1 ? i : n - 2;
+    const il = 1 / Math.hypot(g, 1);
+    const nx = -g * fx[d] * il, nz = -g * fz[d] * il;
+    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+    const l = ck.v(x - rx[i] * hw, y, z - rz[i] * hw, nx, il, nz, -hw, cum[i], L, KIND.ROAD, 127);
+    const r = ck.v(x + rx[i] * hw, y, z + rz[i] * hw, nx, il, nz, hw, cum[i], L, KIND.ROAD, 127);
+    if (i > 0) ck.quad(DETAIL, pl, pr, r, l);
+    pl = l;
+    pr = r;
+  }
+  // far version: the same vertices, skipping points that are (nearly) on the chord
+  const base = pl - (n - 1) * 2;
+  let k0 = 0;
+  while (k0 < n - 1) {
+    let j = k0 + 1;
+    while (j < n - 1 && chordOk(p, k0, j + 1, LITE_TOL, LITE_TOL_Y)) j++;
+    ck.quad(LITE, base + k0 * 2, base + k0 * 2 + 1, base + j * 2 + 1, base + j * 2);
+    k0 = j;
+  }
+}
+
+/** True when every point strictly between i0 and i1 lies within tol (plan) / tolY of the chord i0-i1. */
+function chordOk(p, i0, i1, tol, tolY) {
+  const ax = p[i0 * 3], ay = p[i0 * 3 + 1], az = p[i0 * 3 + 2];
+  const dx = p[i1 * 3] - ax, dy = p[i1 * 3 + 1] - ay, dz = p[i1 * 3 + 2] - az;
+  const l2 = dx * dx + dz * dz;
+  if (l2 < 1e-8) return true;
+  for (let i = i0 + 1; i < i1; i++) {
+    const px = p[i * 3] - ax, pz = p[i * 3 + 2] - az;
+    const t = (px * dx + pz * dz) / l2;
+    const ex = px - dx * t, ez = pz - dz * t;
+    if (ex * ex + ez * ez > tol * tol) return false;
+    if (Math.abs(p[i * 3 + 1] - ay - dy * t) > tolY) return false;
+  }
+  return true;
+}
+
+/** Round cap beyond an edge end (end 0 = A, 1 = B), 2 cm low, continuing the end slope. */
+function emitCap(ck, e, n, hw, end, withSkirt, segs) {
+  const p = e.pts;
+  const i = end ? n - 1 : 0;
+  const d = end ? n - 2 : 0;
+  const sg = end ? 1 : -1; // outward direction = sg * segment direction
+  const ox = fx[d] * sg, oz = fz[d] * sg;
+  const slope = gr[d] * sg; // rise per metre going outward
+  const qx = -oz, qz = ox; // right of the outward direction
+  const x = p[i * 3], y = p[i * 3 + 1] - CAP_DROP, z = p[i * 3 + 2];
+  const il = 1 / Math.hypot(slope, 1);
+  const nx = -slope * ox * il, nz = -slope * oz * il;
+  const c = ck.v(x, y, z, nx, il, nz, 0, 0, 0, KIND.CAP, 127);
+  const a0 = -Math.PI / 2 - CAP_OVERLAP, a1 = Math.PI / 2 + CAP_OVERLAP;
+  let prev = -1, prevS = -1;
+  for (let k = 0; k <= segs; k++) {
+    const a = a0 + ((a1 - a0) * k) / segs;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const dx = ox * ca + qx * sa, dz = oz * ca + qz * sa;
+    const yy = y + slope * hw * ca;
+    const v = ck.v(x + dx * hw, yy, z + dz * hw, nx, il, nz, 0, 0, 0, KIND.CAP, 127);
+    if (k > 0) ck.tri(DETAIL, c, prev, v);
+    prev = v;
+    if (withSkirt) {
+      const t = ck.v(x + dx * hw, yy, z + dz * hw, dx * 0.55, 0.83, dz * 0.55, 0, 0, 0, KIND.SHOULDER, 127);
+      const b = ck.v(x + dx * (hw + SKIRT_W), yy - SKIRT_DROP, z + dz * (hw + SKIRT_W), dx * 0.55, 0.83, dz * 0.55, 1, 0, 0, KIND.SHOULDER, 100);
+      if (k > 0) ck.quad(NEAR, prevS, prevS + 1, b, t);
+      prevS = t;
+    }
+  }
+}
+
+/** Shoulder skirt along [s0, s1] on one side (sgn = +1 right, -1 left). */
+function emitSkirt(ck, e, n, hw, sgn, s0, s1) {
+  const m = cutRange(e, n, s0, s1);
+  let pt = -1;
+  for (let k = 0; k < m; k++) {
+    const ux = cRx[k] * sgn, uz = cRz[k] * sgn;
+    const ul = Math.hypot(ux, uz) || 1;
+    const nx = (ux / ul) * 0.55, nz = (uz / ul) * 0.55;
+    const t = ck.v(cX[k] + ux * hw, cY[k], cZ[k] + uz * hw, nx, 0.83, nz, 0, cS[k], 0, KIND.SHOULDER, 127);
+    ck.v(cX[k] + ux * (hw + SKIRT_W), cY[k] - SKIRT_DROP, cZ[k] + uz * (hw + SKIRT_W), nx, 0.83, nz, 1, cS[k], 0, KIND.SHOULDER, 100);
+    if (k > 0) ck.quad(NEAR, pt, pt + 1, t + 1, t);
+    pt = t;
+  }
+}
+
+/** Drop cut points that lie within tol of the chord between their kept neighbours (in place). */
+function simplifyCut(m, tol) {
+  let w = 1, k0 = 0;
+  while (k0 < m - 1) {
+    let j = k0 + 1;
+    for (; j < m - 1; j++) {
+      // can we skip point j, i.e. is every point in (k0, j] within tol of the chord k0 -> j+1 ?
+      const dx = cX[j + 1] - cX[k0], dy = cY[j + 1] - cY[k0], dz = cZ[j + 1] - cZ[k0];
+      const l2 = dx * dx + dz * dz;
+      let ok = l2 > 1e-8;
+      for (let i = k0 + 1; ok && i <= j; i++) {
+        const px = cX[i] - cX[k0], pz = cZ[i] - cZ[k0];
+        const t = (px * dx + pz * dz) / l2;
+        const ex = px - dx * t, ez = pz - dz * t;
+        if (ex * ex + ez * ez > tol * tol || Math.abs(cY[i] - cY[k0] - dy * t) > tol) ok = false;
+      }
+      if (!ok) break;
+    }
+    cX[w] = cX[j]; cY[w] = cY[j]; cZ[w] = cZ[j]; cRx[w] = cRx[j]; cRz[w] = cRz[j]; cS[w] = cS[j];
+    w++;
+    k0 = j;
+  }
+  return w;
+}
+
+/**
+ * Raised sidewalk strip along [s0, s1] on one side: top (+0.15), kerb face, optional back face and
+ * end faces. `inner` is the lateral offset of the kerb line. Top quads go to the detail range unless
+ * `lite` (bridges keep their walkway in the far version).
+ */
+function emitSidewalk(ck, e, n, inner, sgn, s0, s1, withBack, lite) {
+  let m = cutRange(e, n, s0, s1);
+  if (m < 2) return;
+  m = simplifyCut(m, SW_TOL);
+  const len = s1 - s0;
+  const detail = lite ? MID : DETAIL;
+  let prev = -1;
+  for (let k = 0; k < m; k++) {
+    const ux = cRx[k] * sgn, uz = cRz[k] * sgn;
+    const ul = Math.hypot(ux, uz) || 1;
+    const hx = ux / ul, hz = uz / ul;
+    const xi = cX[k] + ux * (inner - KERB_INSET), zi = cZ[k] + uz * (inner - KERB_INSET);
+    const xo = cX[k] + ux * (inner + SW_WIDTH), zo = cZ[k] + uz * (inner + SW_WIDTH);
+    const y = cY[k], yt = y + SW_HEIGHT, s = cS[k] - s0;
+    const v0 = ck.v(xi, yt, zi, 0, 1, 0, 0, s, len, KIND.SIDEWALK, 127); // top inner
+    ck.v(xo, yt, zo, 0, 1, 0, SW_WIDTH, s, len, KIND.SIDEWALK, 127); // top outer
+    ck.v(xi, yt, zi, -hx, 0, -hz, 0, SW_HEIGHT, 0, KIND.KERB, 127); // kerb top
+    ck.v(xi, y - 0.1, zi, -hx, 0, -hz, 0, 0, 0, KIND.KERB, 96); // kerb bottom
+    if (withBack) {
+      ck.v(xo, yt, zo, hx, 0, hz, 0, SW_HEIGHT, 0, KIND.KERB, 110);
+      ck.v(xo, y - SW_BACK_DROP, zo, hx, 0, hz, 0, 0, 0, KIND.KERB, 70);
+    }
+    if (k > 0) {
+      ck.quad(detail, prev, prev + 1, v0 + 1, v0);
+      ck.quad(detail, prev + 2, prev + 3, v0 + 3, v0 + 2);
+      if (withBack) ck.quad(NEAR, prev + 4, prev + 5, v0 + 5, v0 + 4);
+    }
+    if (k === 0 || k === m - 1) {
+      // end face, normal along the strip pointing away from it
+      const dir = k === 0 ? -1 : 1;
+      const tx = hz * sgn * dir, tz = -hx * sgn * dir; // forward (A->B) * dir
+      const a = ck.v(xi, yt, zi, tx, 0, tz, 0, SW_HEIGHT, 0, KIND.KERB, 120);
+      ck.v(xo, yt, zo, tx, 0, tz, SW_WIDTH, SW_HEIGHT, 0, KIND.KERB, 120);
+      ck.v(xo, y - 0.1, zo, tx, 0, tz, SW_WIDTH, 0, 0, KIND.KERB, 90);
+      ck.v(xi, y - 0.1, zi, tx, 0, tz, 0, 0, 0, KIND.KERB, 90);
+      ck.quad(detail, a, a + 1, a + 2, a + 3);
+    }
+    prev = v0;
+  }
+}
+
+/**
+ * Bridge deck structure along the whole edge: gutter shelf or walkway, barriers, fascia, underside.
+ * tube = closed box (walls + roof) for the over-water tunnel. Returns the slab half widths [left, right].
+ */
+function emitDeck(ck, e, n, hw, tube, deepFascia) {
+  const p = e.pts;
+  const swL = !tube && (e.flags & F_SWL) !== 0, swR = !tube && (e.flags & F_SWR) !== 0;
+  const L = cum[n - 1];
+  if (swL) emitSidewalk(ck, e, n, hw, -1, 0, L, false, true);
+  if (swR) emitSidewalk(ck, e, n, hw, 1, 0, L, false, true);
+  const oL = hw + (swL ? SW_WIDTH : SHELF_W), oR = hw + (swR ? SW_WIDTH : SHELF_W);
+  const wallH = tube ? TUBE_H : BARRIER_H;
+  const bottom = tube ? 1.5 : deepFascia ? 3.0 : DECK_THICK;
+  const prev = [-1, -1];
+  let prevU = -1, prevRoof = -1;
+  for (let i = 0; i < n; i++) {
+    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+    const s = cum[i];
+    for (let side = 0; side < 2; side++) {
+      const sgn = side ? 1 : -1;
+      const o = side ? oR : oL;
+      const sw = side ? swR : swL;
+      const ux = rx[i] * sgn, uz = rz[i] * sgn;
+      const ul = Math.hypot(ux, uz) || 1;
+      const hx = ux / ul, hz = uz / ul;
+      const base = y + (sw ? SW_HEIGHT : 0);
+      const top = y + wallH + (tube ? 0.4 : 0);
+      const xi = x + ux * o, zi = z + uz * o;
+      const xo = x + ux * (o + BARRIER_W), zo = z + uz * (o + BARRIER_W);
+      const xe = x + ux * hw, ze = z + uz * hw;
+      // 0,1 shelf (carriageway edge -> barrier foot)   2,3 inner face   4,5 barrier top   6,7 outer face / fascia
+      const v0 = ck.v(xe, y, ze, 0, 1, 0, 0, s, 0, KIND.CONCRETE, 105);
+      ck.v(xi, y, zi, 0, 1, 0, SHELF_W, s, 0, KIND.CONCRETE, 96);
+      ck.v(xi, base, zi, -hx, 0, -hz, s, 0, 0, KIND.CONCRETE, tube ? 70 : 92);
+      ck.v(xi, y + wallH, zi, -hx, 0, -hz, s, wallH, 0, KIND.CONCRETE, tube ? 95 : 122);
+      ck.v(xi, top, zi, 0, 1, 0, s, 0, 0, KIND.CONCRETE, 127);
+      ck.v(xo, top, zo, 0, 1, 0, s, BARRIER_W, 0, KIND.CONCRETE, 127);
+      ck.v(xo, top, zo, hx, 0, hz, s, top - y + bottom, 0, KIND.CONCRETE, 122);
+      ck.v(xo, y - bottom, zo, hx, 0, hz, s, 0, 0, KIND.CONCRETE, 84);
+      const q = prev[side];
+      if (q >= 0) {
+        if (!sw) ck.quad(MID, q, q + 1, v0 + 1, v0);
+        ck.quad(MID, q + 2, q + 3, v0 + 3, v0 + 2);
+        if (!tube) ck.quad(MID, q + 4, q + 5, v0 + 5, v0 + 4);
+        ck.quad(MID, q + 6, q + 7, v0 + 7, v0 + 6);
+      }
+      prev[side] = v0;
+    }
+    // underside (left outer -> right outer), facing down
+    const lx = x - rx[i] * (oL + BARRIER_W), lz = z - rz[i] * (oL + BARRIER_W);
+    const rx2 = x + rx[i] * (oR + BARRIER_W), rz2 = z + rz[i] * (oR + BARRIER_W);
+    const u = ck.v(lx, y - bottom, lz, 0, -1, 0, -oL, s, 0, KIND.CONCRETE, 52);
+    ck.v(rx2, y - bottom, rz2, 0, -1, 0, oR, s, 0, KIND.CONCRETE, 52);
+    if (prevU >= 0) ck.quad(MID, prevU, prevU + 1, u + 1, u);
+    prevU = u;
+    if (tube) {
+      // roof: inside ceiling (facing down) and outside top (facing up)
+      const il = x - rx[i] * oL, ilz = z - rz[i] * oL, ir = x + rx[i] * oR, irz = z + rz[i] * oR;
+      const r0 = ck.v(il, y + wallH, ilz, 0, -1, 0, -oL, s, 0, KIND.CONCRETE, 60);
+      ck.v(ir, y + wallH, irz, 0, -1, 0, oR, s, 0, KIND.CONCRETE, 60);
+      ck.v(lx, y + wallH + 0.4, lz, 0, 1, 0, -oL, s, 0, KIND.CONCRETE, 120);
+      ck.v(rx2, y + wallH + 0.4, rz2, 0, 1, 0, oR, s, 0, KIND.CONCRETE, 120);
+      if (prevRoof >= 0) {
+        ck.quad(MID, prevRoof, prevRoof + 1, r0 + 1, r0);
+        ck.quad(MID, prevRoof + 2, prevRoof + 3, r0 + 3, r0 + 2);
+      }
+      prevRoof = r0;
+    }
+  }
+  return [oL + BARRIER_W, oR + BARRIER_W];
+}
+
+/** Abutment wall across the slab at an edge end, two-sided, from just under the surface downwards. */
+function emitAbutment(ck, e, n, end, wl, wr) {
+  const p = e.pts;
+  const i = end ? n - 1 : 0, d = end ? n - 2 : 0;
+  const x = p[i * 3], y = p[i * 3 + 1] - 0.03, z = p[i * 3 + 2];
+  const qx = -fz[d], qz = fx[d];
+  for (let face = 0; face < 2; face++) {
+    const s = face ? 1 : -1;
+    const a = ck.v(x - qx * wl, y, z - qz * wl, fx[d] * s, 0, fz[d] * s, -wl, ABUT_DEPTH, 0, KIND.CONCRETE, 96);
+    ck.v(x + qx * wr, y, z + qz * wr, fx[d] * s, 0, fz[d] * s, wr, ABUT_DEPTH, 0, KIND.CONCRETE, 96);
+    ck.v(x + qx * wr, y - ABUT_DEPTH, z + qz * wr, fx[d] * s, 0, fz[d] * s, wr, 0, 0, KIND.CONCRETE, 60);
+    ck.v(x - qx * wl, y - ABUT_DEPTH, z - qz * wl, fx[d] * s, 0, fz[d] * s, -wl, 0, 0, KIND.CONCRETE, 60);
+    ck.quad(MID, a, a + 1, a + 2, a + 3);
+  }
+}
+
+/** Vertical prism with a convex footprint ring [[x,z],...]; top face included when capTop. */
+function emitPrism(ck, ring, y0, y1, capTop, kind, shadeTop, shadeBottom) {
+  const m = ring.length;
+  for (let k = 0; k < m; k++) {
+    const [ax, az] = ring[k], [bx, bz] = ring[(k + 1) % m];
+    const dx = bx - ax, dz = bz - az;
+    const l = Math.hypot(dx, dz) || 1;
+    let nx = dz / l, nz = -dx / l;
+    // outward = away from the ring centre
+    let cx = 0, cz = 0;
+    for (const q of ring) { cx += q[0]; cz += q[1]; }
+    cx /= m; cz /= m;
+    if ((ax - cx) * nx + (az - cz) * nz < 0) { nx = -nx; nz = -nz; }
+    const a = ck.v(ax, y0, az, nx, 0, nz, 0, 0, 0, kind, shadeBottom);
+    ck.v(bx, y0, bz, nx, 0, nz, l, 0, 0, kind, shadeBottom);
+    ck.v(bx, y1, bz, nx, 0, nz, l, y1 - y0, 0, kind, shadeTop);
+    ck.v(ax, y1, az, nx, 0, nz, 0, y1 - y0, 0, kind, shadeTop);
+    ck.quad(MID, a, a + 1, a + 2, a + 3);
+  }
+  if (capTop) {
+    const c = ck.v(ring[0][0], y1, ring[0][1], 0, 1, 0, 0, 0, 0, kind, 127);
+    for (let k = 1; k < m; k++) ck.v(ring[k][0], y1, ring[k][1], 0, 1, 0, 0, 0, 0, kind, 127);
+    for (let k = 1; k < m - 1; k++) ck.tri(MID, c, c + k, c + k + 1);
+  }
+}
+
+function boxRing(x, z, ax, az, halfA, halfB) {
+  // rectangle centred on (x, z): half extent halfA along (ax, az) and halfB across it
+  const bx = -az, bz = ax;
+  return [
+    [x - ax * halfA - bx * halfB, z - az * halfA - bz * halfB],
+    [x + ax * halfA - bx * halfB, z + az * halfA - bz * halfB],
+    [x + ax * halfA + bx * halfB, z + az * halfA + bz * halfB],
+    [x - ax * halfA + bx * halfB, z - az * halfA + bz * halfB],
+  ];
+}
+
+/**
+ * Pier kinds (as written by pipeline/road_elev.py): 0 single round column under a narrow deck
+ * (width = diameter), 1 wall pier and 2 multi-column bent under wide decks (width = extent across
+ * the deck). yTop is the underside of the deck, yaw the deck heading at the pier.
+ */
+function emitPier(ck, p) {
+  const fxp = Math.sin(p.yaw), fzp = -Math.cos(p.yaw); // heading
+  const qx = -fzp, qz = fxp; // across the deck
+  const w = Math.max(0.6, p.width);
+  if (p.yTop - p.yBottom < 0.3) return;
+  const capH = Math.min(1.2, (p.yTop - p.yBottom) * 0.4);
+  if (p.kind === 1) {
+    emitPrism(ck, boxRing(p.x, p.z, qx, qz, w / 2, 0.6), p.yBottom, p.yTop - capH, false, KIND.CONCRETE, 84, 104);
+    emitPrism(ck, boxRing(p.x, p.z, qx, qz, w / 2 + 0.7, 0.9), p.yTop - capH, p.yTop, false, KIND.CONCRETE, 70, 92);
+  } else if (p.kind === 2) {
+    const cols = w > 14 ? 3 : 2;
+    const col = 0.75;
+    for (let k = 0; k < cols; k++) {
+      const off = (k / (cols - 1) - 0.5) * (w - 2.2);
+      emitPrism(ck, boxRing(p.x + qx * off, p.z + qz * off, qx, qz, col, col), p.yBottom, p.yTop - capH, false, KIND.CONCRETE, 84, 104);
+    }
+    emitPrism(ck, boxRing(p.x, p.z, qx, qz, w / 2, 0.95), p.yTop - capH, p.yTop, false, KIND.CONCRETE, 70, 92);
+  } else {
+    const ring = [];
+    const r = w / 2;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      ring.push([p.x + Math.cos(a) * r, p.z + Math.sin(a) * r]);
+    }
+    emitPrism(ck, ring, p.yBottom, p.yTop - capH, false, KIND.CONCRETE, 84, 104);
+    emitPrism(ck, boxRing(p.x, p.z, qx, qz, r + 1.8, r + 0.15), p.yTop - capH, p.yTop, false, KIND.CONCRETE, 70, 92);
+  }
+}
+
+// ------------------------------------------------------------------------------------- main entry
+/**
+ * Build render chunks for one decoded road file.
+ * opts.cellSize      chunk grid (default 1024 m for block files, 4096 m for bridges.bin)
+ * opts.skipGlobal    skip edges flagged renderGlobal (default true for block files)
+ * opts.skipPierKeys  Set of pierKey() to leave out (piers already drawn from bridges.bin)
+ * opts.pierKeysOut   Set that receives the pierKey() of every pier meshed here
+ */
+export function buildRoadMeshes(data, opts = {}) {
+  const cell = opts.cellSize ?? (data.global ? 4096 : 1024);
+  const skipGlobal = opts.skipGlobal ?? !data.global;
+  const edges = data.edges;
+  const chunks = new Map();
+  // block files: keep every edge inside the block's own chunk cells (bounded draw calls per block)
+  const per = data.global ? 0 : Math.max(1, Math.round(2048 / cell));
+  const chunkAt = (x, z) => {
+    let cx = Math.floor((x + HALF) / cell), cz = Math.floor((z + HALF) / cell);
+    if (per) {
+      cx = Math.max(data.bx * per, Math.min(data.bx * per + per - 1, cx));
+      cz = Math.max(data.bz * per, Math.min(data.bz * per + per - 1, cz));
+    }
+    const key = cx + '_' + cz;
+    let c = chunks.get(key);
+    if (!c) {
+      c = new ChunkBuilder(key, -HALF + cx * cell + cell / 2, -HALF + cz * cell + cell / 2);
+      chunks.set(key, c);
+    }
+    return c;
+  };
+
+  // node -> edge ends present in this file
+  const ends = new Map();
+  const addEnd = (node, ei, end) => {
+    const l = ends.get(node);
+    if (l) l.push(ei, end);
+    else ends.set(node, [ei, end]);
+  };
+  for (let i = 0; i < edges.length; i++) {
+    addEnd(edges[i].a, i, 0);
+    addEnd(edges[i].b, i, 1);
+  }
+  const join = [{ x: 0, z: 0 }, { x: 0, z: 0 }];
+  /**
+   * Direction of the single neighbour through the node at `end` of edge ei (pointing along the travel
+   * direction A->B of edge ei), or null when the end must be cut square + capped.
+   */
+  const mitreDir = (ei, end, out) => {
+    const e = edges[ei];
+    if (e.flags & (end ? F_JB | F_DB : F_JA | F_DA)) return null;
+    const l = ends.get(end ? e.b : e.a);
+    if (!l || l.length !== 4) return null;
+    const k = l[0] === ei && l[1] === end ? 2 : 0;
+    const o = edges[l[k]], oend = l[k + 1];
+    if (o === e) return null;
+    if (o.flags & (oend ? F_JB | F_DB : F_JA | F_DA)) return null;
+    if (Math.abs(o.width - e.width) > 0.26) return null;
+    if ((o.flags & F_GLOBAL) !== (e.flags & F_GLOBAL)) return null;
+    const q = o.pts, m = q.length / 3;
+    // neighbour direction away from the node
+    let dx, dz;
+    if (oend === 0) { dx = q[3] - q[0]; dz = q[5] - q[2]; } else { dx = q[m * 3 - 6] - q[m * 3 - 3]; dz = q[m * 3 - 4] - q[m * 3 - 1]; }
+    const dl = Math.hypot(dx, dz);
+    if (dl < 1e-4) return null;
+    dx /= dl; dz /= dl;
+    // our own direction away from the node
+    const p = e.pts, n = p.length / 3;
+    let sx, sz;
+    if (end === 0) { sx = p[3] - p[0]; sz = p[5] - p[2]; } else { sx = p[n * 3 - 6] - p[n * 3 - 3]; sz = p[n * 3 - 4] - p[n * 3 - 1]; }
+    const sl = Math.hypot(sx, sz);
+    if (sl < 1e-4) return null;
+    if ((-dx * sx - dz * sz) / sl < MITRE_MIN_COS) return null;
+    // expressed along our A->B direction: at A the neighbour arrives (reverse of its "away"), at B it leaves
+    if (end === 0) { out.x = -dx; out.z = -dz; } else { out.x = dx; out.z = dz; }
+    return out;
+  };
+  const hasOtherBridge = (ei, end) => {
+    const e = edges[ei];
+    const l = ends.get(end ? e.b : e.a);
+    let others = 0, bridges = 0;
+    for (let k = 0; k < l.length; k += 2) {
+      if (l[k] === ei && l[k + 1] === end) continue;
+      others++;
+      if (edges[l[k]].flags & (F_BRIDGE | F_WATER)) bridges++;
+    }
+    return { others, bridges };
+  };
+
+  for (let ei = 0; ei < edges.length; ei++) {
+    const e = edges[ei];
+    if (skipGlobal && e.flags & F_GLOBAL) continue;
+    const p = e.pts;
+    const np = p.length / 3;
+    if (np < 2) continue;
+    const mi = np >> 1;
+    const ck = np === 2 ? chunkAt((p[0] + p[3]) / 2, (p[2] + p[5]) / 2) : chunkAt(p[mi * 3], p[mi * 3 + 2]);
+    ck.setEdge(e);
+    const jA = mitreDir(ei, 0, join[0]);
+    const jB = mitreDir(ei, 1, join[1]);
+    const n = prepare(e, jA, jB);
+    const hw = e.width / 2;
+    const L = cum[n - 1];
+    const tube = (e.flags & F_WATER) !== 0 && (e.flags & F_TUNNEL) !== 0;
+    const causeway = (e.flags & F_WATER) !== 0 && !tube;
+    const deck = (e.flags & F_BRIDGE) !== 0 || tube || causeway;
+
+    emitRibbon(ck, e, n, hw);
+    // caps are plain asphalt at junctions; elsewhere they continue the edge's surface variant
+    // The skirt ring around a cap is only worth its triangles where the rim is exposed: dead ends
+    // and roads without any sidewalk. Caps inside junctions are mostly covered, so they are coarser.
+    const anySw = (e.flags & (F_SWL | F_SWR)) !== 0;
+    for (let end = 0; end < 2; end++) {
+      if (end ? jB : jA) continue;
+      const junction = (e.flags & (end ? F_JB : F_JA)) !== 0;
+      const dead = (e.flags & (end ? F_DB : F_DA)) !== 0;
+      ck.b3 = junction ? e.extra & ~3 : e.extra;
+      emitCap(ck, e, n, hw, end, !deck && (dead || !anySw), junction ? (hw > 5.5 ? 6 : 5) : hw > 5.5 ? 8 : 6);
+    }
+    ck.b3 = e.extra;
+
+    if (deck) {
+      const [wl, wr] = emitDeck(ck, e, n, hw, tube, causeway);
+      if (!tube) {
+        for (let end = 0; end < 2; end++) {
+          const { others, bridges } = hasOtherBridge(ei, end);
+          const isEnd = bridges === 0 && (others > 0 || data.global || (e.flags & (end ? F_DB : F_DA)) !== 0);
+          if (isEnd) emitAbutment(ck, e, n, end, wl, wr);
+        }
+      }
+    } else {
+      for (let side = 0; side < 2; side++) {
+        const sgn = side ? 1 : -1;
+        if (e.flags & (side ? F_SWR : F_SWL)) {
+          const s0 = Math.min(side ? e.swAR : e.swAL, L);
+          const s1 = Math.max(L - (side ? e.swBR : e.swBL), 0);
+          // the gaps [0, s0] and [s1, L] are junction corners: the neighbouring ribbons and
+          // sidewalks cover them, so no skirt is spent there
+          if (s1 - s0 > 0.5) emitSidewalk(ck, e, n, hw, sgn, s0, s1, true, false);
+        } else emitSkirt(ck, e, n, hw, sgn, 0, L);
+      }
+    }
+  }
+
+  const skip = opts.skipPierKeys;
+  for (const pr of data.piers) {
+    const k = pierKey(pr.x, pr.z);
+    if (pr.global || (skip && skip.has(k))) continue;
+    if (opts.pierKeysOut) opts.pierKeysOut.add(k);
+    const ck = chunkAt(pr.x, pr.z);
+    ck.e0 = ck.e1 = ck.e2 = ck.b0 = ck.b1 = ck.b2 = ck.b3 = 0;
+    emitPier(ck, pr);
+  }
+
+  const out = [];
+  let triangles = 0, liteTriangles = 0, nearTriangles = 0, vertices = 0;
+  for (const c of chunks.values()) {
+    if (c.n === 0) continue;
+    const f = c.finish();
+    out.push(f);
+    triangles += (f.nearStart - f.fullStart) / 3;
+    nearTriangles += (f.indexCount - f.fullStart) / 3;
+    liteTriangles += f.liteCount / 3;
+    vertices += f.vertexCount;
+  }
+  return { chunks: out, triangles, liteTriangles, nearTriangles, vertices };
+}
+
+// ------------------------------------------------------------------------------------ physics grid
+/**
+ * Uniform grid (CSR) over all centreline segments of the given edges, for surfaceAt()/nearest().
+ * A segment is listed in every cell it can influence (half width + sidewalk + cap reach).
+ * segEdge[k] = index into `edges`, segPt[k] = index of the segment's first point.
+ */
+export function buildRoadGrid(edges, cell = 32) {
+  let segCount = 0;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const e of edges) {
+    const p = e.pts, n = p.length / 3;
+    segCount += n - 1;
+    const reach = e.width / 2 + SW_WIDTH + 0.5;
+    for (let i = 0; i < n; i++) {
+      const x = p[i * 3], z = p[i * 3 + 2];
+      if (x - reach < x0) x0 = x - reach;
+      if (x + reach > x1) x1 = x + reach;
+      if (z - reach < z0) z0 = z - reach;
+      if (z + reach > z1) z1 = z + reach;
+    }
+  }
+  if (segCount === 0) {
+    return { x0: 0, z0: 0, nx: 0, nz: 0, cell, cellStart: new Uint32Array(1), items: new Uint32Array(0),
+      segEdge: new Uint32Array(0), segPt: new Uint16Array(0), segCount: 0 };
+  }
+  x0 = Math.floor(x0 / cell) * cell;
+  z0 = Math.floor(z0 / cell) * cell;
+  const nx = Math.max(1, Math.ceil((x1 - x0) / cell));
+  const nz = Math.max(1, Math.ceil((z1 - z0) / cell));
+  const segEdge = new Uint32Array(segCount);
+  const segPt = new Uint16Array(segCount);
+  const counts = new Uint32Array(nx * nz + 1);
+  const slack = cell * 0.7072;
+  let items = null;
+  // two passes: count, then fill
+  for (let pass = 0; pass < 2; pass++) {
+    let k = 0;
+    for (let ei = 0; ei < edges.length; ei++) {
+      const e = edges[ei];
+      const p = e.pts, n = p.length / 3;
+      const reach = e.width / 2 + SW_WIDTH + 0.5;
+      for (let i = 0; i < n - 1; i++, k++) {
+        const ax = p[i * 3], az = p[i * 3 + 2], bx = p[i * 3 + 3], bz = p[i * 3 + 5];
+        if (pass === 0) {
+          segEdge[k] = ei;
+          segPt[k] = i;
+        }
+        const c0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach - x0) / cell));
+        const c1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx) + reach - x0) / cell));
+        const r0 = Math.max(0, Math.floor((Math.min(az, bz) - reach - z0) / cell));
+        const r1 = Math.min(nz - 1, Math.floor((Math.max(az, bz) + reach - z0) / cell));
+        const dx = bx - ax, dz = bz - az;
+        const l2 = dx * dx + dz * dz;
+        const lim = (reach + slack) * (reach + slack);
+        for (let r = r0; r <= r1; r++) {
+          const pz = z0 + (r + 0.5) * cell;
+          for (let c = c0; c <= c1; c++) {
+            const px = x0 + (c + 0.5) * cell;
+            let t = l2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const ex = ax + dx * t - px, ez = az + dz * t - pz;
+            if (ex * ex + ez * ez > lim) continue;
+            if (pass === 0) counts[r * nx + c + 1]++;
+            else items[counts[r * nx + c]++] = k;
+          }
+        }
+      }
+    }
+    if (pass === 0) {
+      for (let i = 0; i < nx * nz; i++) counts[i + 1] += counts[i];
+      items = new Uint32Array(counts[nx * nz]); // counts[i] is now the write cursor of cell i
+    }
+  }
+  // after the fill pass counts[i] = end of cell i = start of cell i+1; rebuild starts
+  const cellStart = new Uint32Array(nx * nz + 1);
+  for (let i = 0; i < nx * nz; i++) cellStart[i + 1] = counts[i];
+  return { x0, z0, nx, nz, cell, cellStart, items, segEdge, segPt, segCount };
+}

@@ -1,0 +1,920 @@
+{
+ "version": 1,
+ "region": "full",
+ "sampleSpacing": 10.0,
+ "lines": [
+  {
+   "id": 0,
+   "name": "Expo Line",
+   "color": "#005daa",
+   "cars": 4,
+   "carLength": 17.0,
+   "headway": 240,
+   "vmaxKmh": 80,
+   "ownRouteKm": 35.72
+  },
+  {
+   "id": 1,
+   "name": "Millennium Line",
+   "color": "#ffcd00",
+   "cars": 2,
+   "carLength": 17.0,
+   "headway": 240,
+   "vmaxKmh": 80,
+   "ownRouteKm": 23.65
+  },
+  {
+   "id": 2,
+   "name": "Canada Line",
+   "color": "#0098c9",
+   "cars": 2,
+   "carLength": 20.5,
+   "headway": 300,
+   "vmaxKmh": 80,
+   "ownRouteKm": 18.41
+  }
+ ],
+ "paths": [
+  {
+   "line": 0,
+   "kind": 0,
+   "name": "Waterfront - Production Way-University",
+   "points": 2919,
+   "lengthKm": 29.17,
+   "elevatedKm": 23.01,
+   "atGradeKm": 3.04,
+   "undergroundKm": 3.14,
+   "sharedKm": 0.0,
+   "stops": [
+    "Waterfront",
+    "Burrard",
+    "Granville",
+    "Stadium-Chinatown",
+    "Main Street-Science World",
+    "Commercial-Broadway",
+    "Nanaimo",
+    "29th Avenue",
+    "Joyce-Collingwood",
+    "Patterson",
+    "Metrotown",
+    "Royal Oak",
+    "Edmonds",
+    "22nd Street",
+    "New Westminster",
+    "Columbia",
+    "Sapperton",
+    "Braid",
+    "Lougheed Town Centre",
+    "Production Way-University"
+   ]
+  },
+  {
+   "line": 0,
+   "kind": 0,
+   "name": "Waterfront - King George",
+   "points": 2841,
+   "lengthKm": 28.4,
+   "elevatedKm": 22.9,
+   "atGradeKm": 2.96,
+   "undergroundKm": 2.55,
+   "sharedKm": 21.86,
+   "stops": [
+    "Waterfront",
+    "Burrard",
+    "Granville",
+    "Stadium-Chinatown",
+    "Main Street-Science World",
+    "Commercial-Broadway",
+    "Nanaimo",
+    "29th Avenue",
+    "Joyce-Collingwood",
+    "Patterson",
+    "Metrotown",
+    "Royal Oak",
+    "Edmonds",
+    "22nd Street",
+    "New Westminster",
+    "Columbia",
+    "Scott Road",
+    "Gateway",
+    "Surrey Central",
+    "King George"
+   ]
+  },
+  {
+   "line": 1,
+   "kind": 0,
+   "name": "VCC-Clark - Lafarge Lake-Douglas",
+   "points": 2530,
+   "lengthKm": 25.28,
+   "elevatedKm": 17.52,
+   "atGradeKm": 5.51,
+   "undergroundKm": 2.27,
+   "sharedKm": 1.63,
+   "stops": [
+    "VCC-Clark",
+    "Commercial-Broadway",
+    "Renfrew",
+    "Rupert",
+    "Gilmore",
+    "Brentwood Town Centre",
+    "Holdom",
+    "Sperling-Burnaby Lake",
+    "Lake City Way",
+    "Production Way-University",
+    "Lougheed Town Centre",
+    "Burquitlam",
+    "Moody Centre",
+    "Inlet Centre",
+    "Coquitlam Central",
+    "Lincoln",
+    "Lafarge Lake-Douglas"
+   ]
+  },
+  {
+   "line": 2,
+   "kind": 0,
+   "name": "Waterfront - YVR-Airport",
+   "points": 1512,
+   "lengthKm": 15.11,
+   "elevatedKm": 4.27,
+   "atGradeKm": 1.84,
+   "undergroundKm": 9.01,
+   "sharedKm": 0.0,
+   "stops": [
+    "Waterfront",
+    "Vancouver City Centre",
+    "Yaletown-Roundhouse",
+    "Olympic Village",
+    "Broadway-City Hall",
+    "King Edward",
+    "Oakridge-41st Avenue",
+    "Langara-49th Avenue",
+    "Marine Drive",
+    "Bridgeport",
+    "Templeton",
+    "Sea Island Centre",
+    "YVR-Airport"
+   ]
+  },
+  {
+   "line": 2,
+   "kind": 0,
+   "name": "Waterfront - Richmond-Brighouse",
+   "points": 1441,
+   "lengthKm": 14.39,
+   "elevatedKm": 5.36,
+   "atGradeKm": 0.15,
+   "undergroundKm": 8.9,
+   "sharedKm": 11.11,
+   "stops": [
+    "Waterfront",
+    "Vancouver City Centre",
+    "Yaletown-Roundhouse",
+    "Olympic Village",
+    "Broadway-City Hall",
+    "King Edward",
+    "Oakridge-41st Avenue",
+    "Langara-49th Avenue",
+    "Marine Drive",
+    "Bridgeport",
+    "Capstan",
+    "Aberdeen",
+    "Lansdowne",
+    "Richmond-Brighouse"
+   ]
+  }
+ ],
+ "stations": [
+  {
+   "name": "Waterfront",
+   "x": -17637.0,
+   "z": -8464.1,
+   "y": 6.13,
+   "lon": -123.112054,
+   "lat": 49.286107,
+   "kind": "underground",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Burrard",
+   "x": -18145.3,
+   "z": -8372.0,
+   "y": 7.88,
+   "lon": -123.119031,
+   "lat": 49.285278,
+   "kind": "underground",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Granville",
+   "x": -17861.0,
+   "z": -8105.1,
+   "y": 8.52,
+   "lon": -123.115129,
+   "lat": 49.282878,
+   "kind": "underground",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Stadium-Chinatown",
+   "x": -17433.5,
+   "z": -7714.7,
+   "y": 9.71,
+   "lon": -123.109261,
+   "lat": 49.279369,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Main Street-Science World",
+   "x": -16778.9,
+   "z": -7020.3,
+   "y": 9.64,
+   "lon": -123.100278,
+   "lat": 49.273124,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Commercial-Broadway",
+   "x": -14510.3,
+   "z": -5766.9,
+   "y": 34.51,
+   "lon": -123.069143,
+   "lat": 49.261854,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Nanaimo",
+   "x": -13544.4,
+   "z": -4260.9,
+   "y": 65.23,
+   "lon": -123.055886,
+   "lat": 49.248313,
+   "kind": "grade",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "29th Avenue",
+   "x": -12808.4,
+   "z": -3797.1,
+   "y": 85.55,
+   "lon": -123.045785,
+   "lat": 49.244142,
+   "kind": "grade",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Joyce-Collingwood",
+   "x": -11791.5,
+   "z": -3160.1,
+   "y": 103.71,
+   "lon": -123.03183,
+   "lat": 49.238415,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Patterson",
+   "x": -10400.2,
+   "z": -2202.9,
+   "y": 134.2,
+   "lon": -123.012735,
+   "lat": 49.229808,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Metrotown",
+   "x": -9757.9,
+   "z": -1760.5,
+   "y": 140.73,
+   "lon": -123.003921,
+   "lat": 49.22583,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Royal Oak",
+   "x": -8630.5,
+   "z": -1121.5,
+   "y": 136.8,
+   "lon": -122.988447,
+   "lat": 49.220084,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Edmonds",
+   "x": -6504.8,
+   "z": -241.7,
+   "y": 95.6,
+   "lon": -122.959274,
+   "lat": 49.212173,
+   "kind": "grade",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "22nd Street",
+   "x": -5745.9,
+   "z": 1101.4,
+   "y": 50.82,
+   "lon": -122.948858,
+   "lat": 49.200096,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "New Westminster",
+   "x": -3108.0,
+   "z": 954.5,
+   "y": 20.51,
+   "lon": -122.912655,
+   "lat": 49.201418,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Columbia",
+   "x": -2647.0,
+   "z": 586.4,
+   "y": 21.34,
+   "lon": -122.906328,
+   "lat": 49.204727,
+   "kind": "underground",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Sapperton",
+   "x": -1427.0,
+   "z": -1608.5,
+   "y": 14.04,
+   "lon": -122.889584,
+   "lat": 49.224463,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Braid",
+   "x": -931.9,
+   "z": -2593.7,
+   "y": 15.45,
+   "lon": -122.88279,
+   "lat": 49.233321,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Lougheed Town Centre",
+   "x": -1957.0,
+   "z": -4275.7,
+   "y": 49.51,
+   "lon": -122.896859,
+   "lat": 49.248446,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Production Way-University",
+   "x": -3507.4,
+   "z": -4828.9,
+   "y": 45.35,
+   "lon": -122.918136,
+   "lat": 49.25342,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Scott Road",
+   "x": -300.4,
+   "z": 619.4,
+   "y": 9.49,
+   "lon": -122.874123,
+   "lat": 49.204431,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Gateway",
+   "x": 1412.8,
+   "z": 1230.5,
+   "y": 82.34,
+   "lon": -122.85061,
+   "lat": 49.198936,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "Surrey Central",
+   "x": 1613.1,
+   "z": 2275.0,
+   "y": 95.41,
+   "lon": -122.847862,
+   "lat": 49.189544,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "King George",
+   "x": 1846.4,
+   "z": 3029.5,
+   "y": 87.13,
+   "lon": -122.84466,
+   "lat": 49.182759,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    0
+   ]
+  },
+  {
+   "name": "VCC-Clark",
+   "x": -15226.8,
+   "z": -6205.7,
+   "y": 12.7,
+   "lon": -123.078976,
+   "lat": 49.2658,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Commercial-Broadway",
+   "x": -14462.3,
+   "z": -5888.6,
+   "y": 21.62,
+   "lon": -123.068485,
+   "lat": 49.262949,
+   "kind": "grade",
+   "island": true,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Renfrew",
+   "x": -12789.7,
+   "z": -5439.3,
+   "y": 37.43,
+   "lon": -123.045529,
+   "lat": 49.258909,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Rupert",
+   "x": -11866.5,
+   "z": -5647.2,
+   "y": 33.99,
+   "lon": -123.032859,
+   "lat": 49.260778,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Gilmore",
+   "x": -10452.7,
+   "z": -6115.6,
+   "y": 27.58,
+   "lon": -123.013456,
+   "lat": 49.26499,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Brentwood Town Centre",
+   "x": -9593.4,
+   "z": -6271.9,
+   "y": 52.78,
+   "lon": -123.001662,
+   "lat": 49.266395,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Holdom",
+   "x": -8173.4,
+   "z": -6087.8,
+   "y": 25.91,
+   "lon": -122.982174,
+   "lat": 49.26474,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Sperling-Burnaby Lake",
+   "x": -6847.0,
+   "z": -5469.9,
+   "y": 27.33,
+   "lon": -122.963971,
+   "lat": 49.259184,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Lake City Way",
+   "x": -5024.4,
+   "z": -4961.2,
+   "y": 57.89,
+   "lon": -122.938956,
+   "lat": 49.25461,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Burquitlam",
+   "x": -1465.3,
+   "z": -5693.4,
+   "y": 115.73,
+   "lon": -122.89011,
+   "lat": 49.261194,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Moody Centre",
+   "x": 1830.5,
+   "z": -7555.9,
+   "y": 10.72,
+   "lon": -122.844878,
+   "lat": 49.277941,
+   "kind": "grade",
+   "island": true,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Inlet Centre",
+   "x": 3080.7,
+   "z": -7467.9,
+   "y": 18.91,
+   "lon": -122.82772,
+   "lat": 49.277149,
+   "kind": "underground",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Coquitlam Central",
+   "x": 5075.0,
+   "z": -7201.6,
+   "y": 21.69,
+   "lon": -122.800349,
+   "lat": 49.274754,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Lincoln",
+   "x": 5533.3,
+   "z": -7823.6,
+   "y": 31.55,
+   "lon": -122.794059,
+   "lat": 49.280348,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Lafarge Lake-Douglas",
+   "x": 5698.8,
+   "z": -8377.8,
+   "y": 36.91,
+   "lon": -122.791787,
+   "lat": 49.28533,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    1
+   ]
+  },
+  {
+   "name": "Waterfront",
+   "x": -17736.2,
+   "z": -8409.6,
+   "y": 20.03,
+   "lon": -123.113417,
+   "lat": 49.285617,
+   "kind": "underground",
+   "island": true,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Vancouver City Centre",
+   "x": -18137.7,
+   "z": -8005.8,
+   "y": 20.03,
+   "lon": -123.118926,
+   "lat": 49.281986,
+   "kind": "underground",
+   "island": true,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Yaletown-Roundhouse",
+   "x": -18340.5,
+   "z": -7144.0,
+   "y": 20.03,
+   "lon": -123.12171,
+   "lat": 49.274237,
+   "kind": "underground",
+   "island": true,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Olympic Village",
+   "x": -17882.1,
+   "z": -6300.6,
+   "y": 20.03,
+   "lon": -123.115419,
+   "lat": 49.266653,
+   "kind": "underground",
+   "island": true,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Broadway-City Hall",
+   "x": -17836.8,
+   "z": -5886.8,
+   "y": 20.03,
+   "lon": -123.114797,
+   "lat": 49.262932,
+   "kind": "underground",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "King Edward",
+   "x": -17874.4,
+   "z": -4347.9,
+   "y": 20.03,
+   "lon": -123.115313,
+   "lat": 49.249095,
+   "kind": "underground",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Oakridge-41st Avenue",
+   "x": -17934.4,
+   "z": -2562.5,
+   "y": 20.03,
+   "lon": -123.116136,
+   "lat": 49.233041,
+   "kind": "underground",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Langara-49th Avenue",
+   "x": -17948.8,
+   "z": -1832.7,
+   "y": 20.03,
+   "lon": -123.116334,
+   "lat": 49.226479,
+   "kind": "underground",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Marine Drive",
+   "x": -17996.0,
+   "z": 46.0,
+   "y": 18.13,
+   "lon": -123.116982,
+   "lat": 49.209587,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Bridgeport",
+   "x": -18650.9,
+   "z": 1602.6,
+   "y": 14.69,
+   "lon": -123.12597,
+   "lat": 49.19559,
+   "kind": "elevated",
+   "island": true,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Templeton",
+   "x": -20137.4,
+   "z": 1480.3,
+   "y": 2.73,
+   "lon": -123.146371,
+   "lat": 49.19669,
+   "kind": "underground",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Sea Island Centre",
+   "x": -20983.1,
+   "z": 1885.9,
+   "y": 2.85,
+   "lon": -123.157978,
+   "lat": 49.193042,
+   "kind": "grade",
+   "island": true,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "YVR-Airport",
+   "x": -22472.7,
+   "z": 1757.1,
+   "y": 10.09,
+   "lon": -123.178421,
+   "lat": 49.194201,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Capstan",
+   "x": -19050.3,
+   "z": 2272.6,
+   "y": 9.69,
+   "lon": -123.131451,
+   "lat": 49.189566,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Aberdeen",
+   "x": -19405.2,
+   "z": 2898.0,
+   "y": 9.52,
+   "lon": -123.136322,
+   "lat": 49.183942,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Lansdowne",
+   "x": -19417.0,
+   "z": 3927.1,
+   "y": 9.21,
+   "lon": -123.136484,
+   "lat": 49.174689,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    2
+   ]
+  },
+  {
+   "name": "Richmond-Brighouse",
+   "x": -19407.8,
+   "z": 4656.4,
+   "y": 6.63,
+   "lon": -123.136358,
+   "lat": 49.168131,
+   "kind": "elevated",
+   "island": false,
+   "lines": [
+    2
+   ]
+  }
+ ]
+}

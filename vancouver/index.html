@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAINCITY - Greater Vancouver Driving Sim</title>
+<meta name="description" content="RAINCITY: an open-world driving game covering all of Greater Vancouver, built from real map data.">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b1020'/%3E%3Cpath d='M9 27 15 5h8l-6 22z' fill='%23ffc400'/%3E%3C/svg%3E">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+<link rel="preload" href="./assets/fonts/BarlowCondensed-BlackItalic.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="./assets/fonts/BarlowCondensed-BoldItalic.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1020; overflow: hidden; color: #f2f5ff; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none; }
+</style>
+<link rel="stylesheet" href="./src/ui/ui.css">
+</head>
+<body>
+<canvas id="game" tabindex="0"></canvas>
+<div id="ui"></div>
+<!-- Loading screen: styled by src/ui/ui.css, driven by src/main.js (bar, label) and src/ui/widgets/loading.js (tips, fade). -->
+<div id="loading">
+  <div class="loading-now">Now loading</div>
+  <div id="loading-title">
+    <div class="rc-logo rc-logo-big">
+      <div class="rc-logo-word"><span class="rc-rain">RAIN</span><span class="rc-city">CITY</span></div>
+      <div class="rc-logo-sub"><span>Greater Vancouver Driving Sim</span></div>
+    </div>
+  </div>
+  <div class="loading-foot">
+    <div class="loading-tiphead">Driving tip</div>
+    <div id="loading-tip"></div>
+    <div class="loading-row">
+      <div id="loading-track"><div id="loading-bar"></div></div>
+      <div id="loading-text">Starting…</div>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/ui/widgets/loading.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

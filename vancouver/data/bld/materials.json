@@ -1,0 +1,2401 @@
+{
+ "version": 1,
+ "tintBase": 178,
+ "doc": "VBLD v2 palettes (ARCHITECTURE 2.3.1). materials[material].colors[wallStyle & 15] = wall colour (sRGB); materials[material].patterns[wallStyle >> 4] = facade tiles (names from src/world/textures/facadeMaterials.js: tile = upper floors, ground = ground-floor tile or '', groundH m, lit = share of windows lit at night, frame = colour of frames / slab edges when the palette colour is the glass itself); materials[material].glass = window glass colour; roofs[roofMat].colors[roofColor % length].",
+ "materials": [
+  {
+   "id": 0,
+   "name": "unknown",
+   "glass": [
+    58,
+    80,
+    96
+   ],
+   "colors": [
+    [
+     200,
+     196,
+     186
+    ]
+   ],
+   "colorNames": [
+    "neutral"
+   ],
+   "patterns": [
+    {
+     "name": "legacy",
+     "tile": "",
+     "ground": "",
+     "groundH": 0.0,
+     "lit": 0.3,
+     "desc": "derive the look from kind + seed as in VBLD v1"
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "name": "glass",
+   "glass": [
+    96,
+    146,
+    138
+   ],
+   "colors": [
+    [
+     96,
+     146,
+     138
+    ],
+    [
+     70,
+     128,
+     132
+    ],
+    [
+     120,
+     170,
+     168
+    ],
+    [
+     72,
+     110,
+     150
+    ],
+    [
+     110,
+     150,
+     180
+    ],
+    [
+     40,
+     58,
+     84
+    ],
+    [
+     28,
+     32,
+     38
+    ],
+    [
+     70,
+     54,
+     42
+    ],
+    [
+     150,
+     160,
+     166
+    ],
+    [
+     86,
+     96,
+     104
+    ],
+    [
+     56,
+     112,
+     98
+    ],
+    [
+     150,
+     122,
+     70
+    ],
+    [
+     120,
+     84,
+     60
+    ],
+    [
+     160,
+     190,
+     196
+    ],
+    [
+     52,
+     58,
+     64
+    ],
+    [
+     80,
+     150,
+     150
+    ]
+   ],
+   "colorNames": [
+    "seagreen",
+    "teal",
+    "aqua",
+    "blue",
+    "skyblue",
+    "navy",
+    "black",
+    "bronze",
+    "silver",
+    "smoke",
+    "emerald",
+    "gold",
+    "copper",
+    "ice",
+    "charcoal",
+    "turquoise"
+   ],
+   "patterns": [
+    {
+     "name": "curtain_band",
+     "tile": "GLASS_CURTAIN",
+     "ground": "LOBBY",
+     "groundH": 4.8,
+     "lit": 0.22,
+     "desc": "office curtain wall, spandrel band, mullions",
+     "frame": [
+      156,
+      164,
+      168
+     ]
+    },
+    {
+     "name": "curtain_fins",
+     "tile": "GLASS_FINS",
+     "ground": "LOBBY",
+     "groundH": 4.8,
+     "lit": 0.22,
+     "desc": "curtain wall with strong vertical fins",
+     "frame": [
+      206,
+      210,
+      208
+     ]
+    },
+    {
+     "name": "condo_balcony",
+     "tile": "GLASS_CONDO",
+     "ground": "PODIUM_GLASS",
+     "groundH": 4.2,
+     "lit": 0.3,
+     "desc": "residential tower: glass balconies, white slab edges",
+     "frame": [
+      226,
+      224,
+      216
+     ]
+    },
+    {
+     "name": "condo_slab",
+     "tile": "GLASS_WINDOWWALL",
+     "ground": "PODIUM_GLASS",
+     "groundH": 4.2,
+     "lit": 0.3,
+     "desc": "window wall between white slab edges",
+     "frame": [
+      222,
+      220,
+      212
+     ]
+    },
+    {
+     "name": "curtain_grid",
+     "tile": "GLASS_GRID",
+     "ground": "LOBBY",
+     "groundH": 5.0,
+     "lit": 0.2,
+     "desc": "flush dark grid, no visible spandrel",
+     "frame": [
+      58,
+      62,
+      68
+     ]
+    },
+    {
+     "name": "ribbon_glass",
+     "tile": "GLASS_RIBBON",
+     "ground": "SHOPFRONT",
+     "groundH": 4.4,
+     "lit": 0.22,
+     "desc": "glass bands alternating with opaque panel bands",
+     "frame": [
+      190,
+      190,
+      184
+     ]
+    },
+    {
+     "name": "condo_shop",
+     "tile": "GLASS_CONDO",
+     "ground": "SHOPFRONT",
+     "groundH": 4.4,
+     "lit": 0.3,
+     "desc": "residential tower over shops",
+     "frame": [
+      226,
+      224,
+      216
+     ]
+    },
+    {
+     "name": "lowrise_glass",
+     "tile": "GLASS_CURTAIN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.2,
+     "desc": "low glass pavilion",
+     "frame": [
+      150,
+      158,
+      162
+     ]
+    },
+    {
+     "name": "condo_dark",
+     "tile": "GLASS_CONDO",
+     "ground": "PODIUM_GLASS",
+     "groundH": 4.2,
+     "lit": 0.3,
+     "desc": "residential tower with charcoal slab edges",
+     "frame": [
+      92,
+      96,
+      100
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "concrete",
+   "glass": [
+    58,
+    88,
+    104
+   ],
+   "colors": [
+    [
+     188,
+     180,
+     164
+    ],
+    [
+     160,
+     160,
+     156
+    ],
+    [
+     226,
+     224,
+     216
+    ],
+    [
+     224,
+     214,
+     188
+    ],
+    [
+     118,
+     116,
+     112
+    ],
+    [
+     200,
+     186,
+     156
+    ],
+    [
+     214,
+     190,
+     178
+    ],
+    [
+     176,
+     192,
+     204
+    ],
+    [
+     184,
+     200,
+     180
+    ],
+    [
+     226,
+     210,
+     160
+    ],
+    [
+     150,
+     128,
+     106
+    ],
+    [
+     206,
+     190,
+     150
+    ],
+    [
+     84,
+     84,
+     86
+    ],
+    [
+     226,
+     196,
+     166
+    ],
+    [
+     196,
+     214,
+     200
+    ],
+    [
+     170,
+     158,
+     144
+    ]
+   ],
+   "colorNames": [
+    "warm",
+    "grey",
+    "white",
+    "cream",
+    "dark",
+    "sand",
+    "pink",
+    "blue",
+    "green",
+    "yellow",
+    "brown",
+    "buff",
+    "charcoal",
+    "peach",
+    "mint",
+    "taupe"
+   ],
+   "patterns": [
+    {
+     "name": "slab_balcony",
+     "tile": "CONC_BALCONY",
+     "ground": "CONC_BASE",
+     "groundH": 3.6,
+     "lit": 0.3,
+     "desc": "slab apartment block, balcony grid"
+    },
+    {
+     "name": "ribbon",
+     "tile": "CONC_RIBBON",
+     "ground": "SHOPFRONT",
+     "groundH": 4.4,
+     "lit": 0.22,
+     "desc": "office with ribbon windows"
+    },
+    {
+     "name": "brutalist",
+     "tile": "CONC_BRUTAL",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.18,
+     "desc": "ribbed concrete, deep-set windows"
+    },
+    {
+     "name": "punched",
+     "tile": "CONC_PUNCHED",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.25,
+     "desc": "precast panels with punched windows"
+    },
+    {
+     "name": "slab_shop",
+     "tile": "CONC_BALCONY",
+     "ground": "SHOPFRONT",
+     "groundH": 4.3,
+     "lit": 0.3,
+     "desc": "slab apartments over shops"
+    },
+    {
+     "name": "blank",
+     "tile": "PLAIN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.0,
+     "desc": "plain concrete (silos, utilities, podium walls)"
+    },
+    {
+     "name": "precast_grid",
+     "tile": "CONC_GRID",
+     "ground": "LOBBY",
+     "groundH": 4.8,
+     "lit": 0.22,
+     "desc": "precast frame grid with inset glass"
+    },
+    {
+     "name": "punched_shop",
+     "tile": "CONC_PUNCHED",
+     "ground": "SHOPFRONT",
+     "groundH": 4.3,
+     "lit": 0.25,
+     "desc": "punched windows over shops"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "brick",
+   "glass": [
+    52,
+    70,
+    86
+   ],
+   "colors": [
+    [
+     150,
+     72,
+     56
+    ],
+    [
+     112,
+     70,
+     54
+    ],
+    [
+     196,
+     160,
+     112
+    ],
+    [
+     176,
+     96,
+     60
+    ],
+    [
+     118,
+     50,
+     44
+    ],
+    [
+     170,
+     134,
+     100
+    ],
+    [
+     206,
+     178,
+     116
+    ],
+    [
+     136,
+     128,
+     122
+    ],
+    [
+     222,
+     216,
+     204
+    ],
+    [
+     220,
+     200,
+     160
+    ],
+    [
+     72,
+     64,
+     62
+    ],
+    [
+     176,
+     112,
+     98
+    ],
+    [
+     98,
+     58,
+     50
+    ],
+    [
+     198,
+     130,
+     104
+    ],
+    [
+     106,
+     130,
+     112
+    ],
+    [
+     96,
+     118,
+     140
+    ]
+   ],
+   "colorNames": [
+    "red",
+    "brown",
+    "buff",
+    "orange",
+    "darkred",
+    "tan",
+    "yellow",
+    "grey",
+    "painted_white",
+    "painted_cream",
+    "charcoal",
+    "rose",
+    "clinker",
+    "salmon",
+    "painted_green",
+    "painted_blue"
+   ],
+   "patterns": [
+    {
+     "name": "punched",
+     "tile": "BRICK_PUNCHED",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.3,
+     "desc": "punched windows, stone lintels and sills"
+    },
+    {
+     "name": "heritage",
+     "tile": "BRICK_ARCHED",
+     "ground": "SHOP_HERITAGE",
+     "groundH": 4.6,
+     "lit": 0.25,
+     "desc": "arched windows, cornice band, heritage shopfront"
+    },
+    {
+     "name": "punched_shop",
+     "tile": "BRICK_PUNCHED",
+     "ground": "SHOPFRONT",
+     "groundH": 4.3,
+     "lit": 0.28,
+     "desc": "punched windows over a shopfront"
+    },
+    {
+     "name": "warehouse",
+     "tile": "BRICK_WAREHOUSE",
+     "ground": "SHOP_HERITAGE",
+     "groundH": 4.4,
+     "lit": 0.25,
+     "desc": "warehouse: large multi-pane windows, pilasters"
+    },
+    {
+     "name": "heritage_plain",
+     "tile": "BRICK_ARCHED",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.25,
+     "desc": "arched windows, cornice band"
+    },
+    {
+     "name": "house",
+     "tile": "BRICK_HOUSE",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.34,
+     "desc": "brick house wall, white-trimmed window"
+    },
+    {
+     "name": "school",
+     "tile": "BRICK_PUNCHED",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.15,
+     "desc": "institutional brick"
+    },
+    {
+     "name": "blank",
+     "tile": "BRICK_PLAIN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.0,
+     "desc": "blank brick wall"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "name": "stucco",
+   "glass": [
+    60,
+    80,
+    96
+   ],
+   "colors": [
+    [
+     232,
+     228,
+     216
+    ],
+    [
+     228,
+     214,
+     180
+    ],
+    [
+     208,
+     192,
+     160
+    ],
+    [
+     176,
+     176,
+     170
+    ],
+    [
+     224,
+     190,
+     176
+    ],
+    [
+     232,
+     212,
+     150
+    ],
+    [
+     190,
+     166,
+     130
+    ],
+    [
+     170,
+     190,
+     206
+    ],
+    [
+     176,
+     196,
+     170
+    ],
+    [
+     232,
+     196,
+     160
+    ],
+    [
+     160,
+     146,
+     130
+    ],
+    [
+     214,
+     160,
+     136
+    ],
+    [
+     240,
+     236,
+     226
+    ],
+    [
+     200,
+     220,
+     204
+    ],
+    [
+     196,
+     128,
+     96
+    ],
+    [
+     112,
+     112,
+     110
+    ]
+   ],
+   "colorNames": [
+    "white",
+    "cream",
+    "beige",
+    "grey",
+    "pink",
+    "yellow",
+    "tan",
+    "blue",
+    "green",
+    "peach",
+    "taupe",
+    "salmon",
+    "offwhite",
+    "mint",
+    "terracotta",
+    "darkgrey"
+   ],
+   "patterns": [
+    {
+     "name": "walkup_balcony",
+     "tile": "STUCCO_WALKUP",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.3,
+     "desc": "walk-up apartments, balconies"
+    },
+    {
+     "name": "house",
+     "tile": "STUCCO_HOUSE",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.34,
+     "desc": "stucco house wall, trimmed window"
+    },
+    {
+     "name": "special",
+     "tile": "STUCCO_HOUSE",
+     "ground": "BRICK_VENEER",
+     "groundH": 2.7,
+     "lit": 0.34,
+     "desc": "Vancouver Special: stucco over a brick-veneer ground floor"
+    },
+    {
+     "name": "shop",
+     "tile": "STUCCO_WINDOWS",
+     "ground": "SHOPFRONT",
+     "groundH": 4.2,
+     "lit": 0.22,
+     "desc": "stucco upper floor over a shopfront"
+    },
+    {
+     "name": "plain",
+     "tile": "STUCCO_PLAIN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.0,
+     "desc": "blank stucco (garages)"
+    },
+    {
+     "name": "tudor",
+     "tile": "STUCCO_TUDOR",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.34,
+     "desc": "half-timbered"
+    },
+    {
+     "name": "slab",
+     "tile": "STUCCO_WALKUP",
+     "ground": "CONC_BASE",
+     "groundH": 3.6,
+     "lit": 0.3,
+     "desc": "stucco apartment tower"
+    },
+    {
+     "name": "windows",
+     "tile": "STUCCO_WINDOWS",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.25,
+     "desc": "stucco with plain windows"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "name": "wood_siding",
+   "glass": [
+    66,
+    86,
+    102
+   ],
+   "colors": [
+    [
+     236,
+     234,
+     226
+    ],
+    [
+     232,
+     220,
+     184
+    ],
+    [
+     228,
+     196,
+     104
+    ],
+    [
+     92,
+     124,
+     156
+    ],
+    [
+     104,
+     120,
+     132
+    ],
+    [
+     104,
+     136,
+     108
+    ],
+    [
+     156,
+     172,
+     144
+    ],
+    [
+     156,
+     56,
+     48
+    ],
+    [
+     116,
+     48,
+     52
+    ],
+    [
+     124,
+     92,
+     66
+    ],
+    [
+     150,
+     152,
+     150
+    ],
+    [
+     52,
+     70,
+     98
+    ],
+    [
+     60,
+     120,
+     124
+    ],
+    [
+     204,
+     188,
+     156
+    ],
+    [
+     74,
+     78,
+     82
+    ],
+    [
+     160,
+     190,
+     208
+    ]
+   ],
+   "colorNames": [
+    "white",
+    "cream",
+    "yellow",
+    "blue",
+    "slate",
+    "green",
+    "sage",
+    "red",
+    "burgundy",
+    "brown",
+    "grey",
+    "navy",
+    "teal",
+    "beige",
+    "charcoal",
+    "lightblue"
+   ],
+   "patterns": [
+    {
+     "name": "clapboard_sash",
+     "tile": "WOOD_CLAP",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.34,
+     "desc": "clapboard, sash window with white trim"
+    },
+    {
+     "name": "clapboard_bay",
+     "tile": "WOOD_CLAP_WIDE",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.34,
+     "desc": "clapboard, wide window, corner boards"
+    },
+    {
+     "name": "plain",
+     "tile": "WOOD_PLAIN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.0,
+     "desc": "siding without windows (garages, sheds)"
+    },
+    {
+     "name": "shop",
+     "tile": "WOOD_CLAP",
+     "ground": "SHOP_WOOD",
+     "groundH": 3.8,
+     "lit": 0.25,
+     "desc": "wood-frame heritage storefront"
+    },
+    {
+     "name": "vinyl",
+     "tile": "VINYL",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.34,
+     "desc": "wide-lap vinyl / fibre-cement siding, slider window"
+    },
+    {
+     "name": "board_batten",
+     "tile": "WOOD_BATTEN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.25,
+     "desc": "board and batten"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "name": "modern_panel",
+   "glass": [
+    70,
+    100,
+    110
+   ],
+   "colors": [
+    [
+     236,
+     236,
+     232
+    ],
+    [
+     62,
+     66,
+     70
+    ],
+    [
+     192,
+     194,
+     194
+    ],
+    [
+     136,
+     140,
+     142
+    ],
+    [
+     38,
+     40,
+     44
+    ],
+    [
+     232,
+     226,
+     212
+    ],
+    [
+     176,
+     128,
+     84
+    ],
+    [
+     150,
+     140,
+     128
+    ],
+    [
+     170,
+     58,
+     46
+    ],
+    [
+     70,
+     104,
+     140
+    ],
+    [
+     104,
+     134,
+     96
+    ],
+    [
+     212,
+     130,
+     56
+    ],
+    [
+     224,
+     188,
+     72
+    ],
+    [
+     176,
+     182,
+     186
+    ],
+    [
+     104,
+     84,
+     68
+    ],
+    [
+     88,
+     100,
+     112
+    ]
+   ],
+   "colorNames": [
+    "white",
+    "charcoal",
+    "lightgrey",
+    "midgrey",
+    "black",
+    "warmwhite",
+    "wood",
+    "taupe",
+    "red",
+    "blue",
+    "green",
+    "orange",
+    "yellow",
+    "silver",
+    "brown",
+    "slate"
+   ],
+   "patterns": [
+    {
+     "name": "panel_glazing",
+     "tile": "PANEL_MODERN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.28,
+     "desc": "flat panels, wood accent strip, large glazing"
+    },
+    {
+     "name": "panel_shop",
+     "tile": "PANEL_MODERN",
+     "ground": "SHOPFRONT",
+     "groundH": 4.4,
+     "lit": 0.25,
+     "desc": "panel building over shops"
+    },
+    {
+     "name": "panel_house",
+     "tile": "PANEL_HOUSE",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.36,
+     "desc": "modern house: big windows, wood accent"
+    },
+    {
+     "name": "panel_grid",
+     "tile": "PANEL_GRID",
+     "ground": "PODIUM_GLASS",
+     "groundH": 4.0,
+     "lit": 0.3,
+     "desc": "mid-rise with inset balconies"
+    },
+    {
+     "name": "panel_plain",
+     "tile": "PLAIN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.0,
+     "desc": "blank panel wall"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "name": "stone",
+   "glass": [
+    48,
+    66,
+    82
+   ],
+   "colors": [
+    [
+     196,
+     178,
+     140
+    ],
+    [
+     150,
+     148,
+     144
+    ],
+    [
+     216,
+     208,
+     188
+    ],
+    [
+     228,
+     214,
+     184
+    ],
+    [
+     206,
+     184,
+     138
+    ],
+    [
+     140,
+     108,
+     84
+    ],
+    [
+     232,
+     230,
+     224
+    ],
+    [
+     96,
+     96,
+     100
+    ],
+    [
+     186,
+     152,
+     140
+    ],
+    [
+     170,
+     96,
+     72
+    ],
+    [
+     214,
+     190,
+     130
+    ],
+    [
+     150,
+     160,
+     146
+    ],
+    [
+     176,
+     168,
+     156
+    ],
+    [
+     188,
+     176,
+     150
+    ],
+    [
+     124,
+     124,
+     118
+    ],
+    [
+     238,
+     230,
+     208
+    ]
+   ],
+   "colorNames": [
+    "sandstone",
+    "granite",
+    "limestone",
+    "terracotta_cream",
+    "buff",
+    "brownstone",
+    "marble",
+    "darkgranite",
+    "pinkgranite",
+    "terracotta_red",
+    "yellow",
+    "greygreen",
+    "warmgrey",
+    "chateau",
+    "andesite",
+    "ivory"
+   ],
+   "patterns": [
+    {
+     "name": "tall_windows",
+     "tile": "STONE_TALL",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.22,
+     "desc": "ashlar with tall windows"
+    },
+    {
+     "name": "terracotta",
+     "tile": "STONE_ORNATE",
+     "ground": "SHOP_HERITAGE",
+     "groundH": 4.8,
+     "lit": 0.22,
+     "desc": "ornate terracotta: arched windows, cornice"
+    },
+    {
+     "name": "stone_base",
+     "tile": "STONE_TALL",
+     "ground": "STONE_BASE",
+     "groundH": 5.0,
+     "lit": 0.22,
+     "desc": "tall windows over a rusticated base"
+    },
+    {
+     "name": "chateau",
+     "tile": "STONE_TALL",
+     "ground": "STONE_BASE",
+     "groundH": 5.0,
+     "lit": 0.3,
+     "desc": "grand hotel / institution"
+    },
+    {
+     "name": "blank",
+     "tile": "PLAIN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.0,
+     "desc": "blank stone wall"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "name": "metal",
+   "glass": [
+    60,
+    72,
+    82
+   ],
+   "colors": [
+    [
+     168,
+     176,
+     180
+    ],
+    [
+     228,
+     230,
+     228
+    ],
+    [
+     70,
+     110,
+     160
+    ],
+    [
+     74,
+     122,
+     96
+    ],
+    [
+     160,
+     56,
+     44
+    ],
+    [
+     204,
+     192,
+     164
+    ],
+    [
+     86,
+     92,
+     96
+    ],
+    [
+     140,
+     176,
+     204
+    ],
+    [
+     116,
+     88,
+     66
+    ],
+    [
+     220,
+     180,
+     60
+    ],
+    [
+     50,
+     130,
+     130
+    ],
+    [
+     150,
+     88,
+     56
+    ],
+    [
+     44,
+     46,
+     50
+    ],
+    [
+     226,
+     214,
+     180
+    ],
+    [
+     210,
+     110,
+     40
+    ],
+    [
+     52,
+     84,
+     62
+    ]
+   ],
+   "colorNames": [
+    "galvanised",
+    "white",
+    "blue",
+    "green",
+    "red",
+    "beige",
+    "darkgrey",
+    "lightblue",
+    "brown",
+    "yellow",
+    "teal",
+    "rust",
+    "black",
+    "cream",
+    "orange",
+    "forest"
+   ],
+   "patterns": [
+    {
+     "name": "shed_doors",
+     "tile": "METAL_CORR",
+     "ground": "METAL_DOORS",
+     "groundH": 4.6,
+     "lit": 0.0,
+     "desc": "corrugated shed with roll-up doors"
+    },
+    {
+     "name": "plain",
+     "tile": "METAL_CORR",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.0,
+     "desc": "corrugated wall"
+    },
+    {
+     "name": "barn",
+     "tile": "BARN",
+     "ground": "BARN_DOOR",
+     "groundH": 3.6,
+     "lit": 0.0,
+     "desc": "barn: vertical boards, white trim, big door"
+    },
+    {
+     "name": "panel_ribbed",
+     "tile": "METAL_PANEL",
+     "ground": "METAL_DOORS",
+     "groundH": 4.6,
+     "lit": 0.05,
+     "desc": "flat ribbed panels with a window strip"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "name": "tiltup",
+   "glass": [
+    64,
+    90,
+    104
+   ],
+   "colors": [
+    [
+     224,
+     224,
+     218
+    ],
+    [
+     176,
+     176,
+     172
+    ],
+    [
+     208,
+     196,
+     170
+    ],
+    [
+     112,
+     114,
+     116
+    ],
+    [
+     226,
+     216,
+     188
+    ],
+    [
+     188,
+     164,
+     128
+    ],
+    [
+     188,
+     202,
+     212
+    ],
+    [
+     140,
+     116,
+     96
+    ],
+    [
+     72,
+     74,
+     78
+    ],
+    [
+     214,
+     200,
+     160
+    ],
+    [
+     186,
+     120,
+     90
+    ],
+    [
+     150,
+     170,
+     150
+    ],
+    [
+     210,
+     184,
+     172
+    ],
+    [
+     130,
+     146,
+     160
+    ],
+    [
+     236,
+     232,
+     222
+    ],
+    [
+     160,
+     152,
+     140
+    ]
+   ],
+   "colorNames": [
+    "white",
+    "grey",
+    "beige",
+    "darkgrey",
+    "cream",
+    "tan",
+    "lightblue",
+    "brown",
+    "charcoal",
+    "sand",
+    "terracotta",
+    "green",
+    "pinkish",
+    "bluegrey",
+    "offwhite",
+    "warmgrey"
+   ],
+   "patterns": [
+    {
+     "name": "signband",
+     "tile": "TILTUP",
+     "ground": "TILTUP_STORE",
+     "groundH": 5.2,
+     "lit": 0.1,
+     "desc": "big-box: glazed entrance and sign band"
+    },
+    {
+     "name": "warehouse",
+     "tile": "TILTUP",
+     "ground": "TILTUP_DOCK",
+     "groundH": 4.6,
+     "lit": 0.03,
+     "desc": "tilt-up warehouse with dock doors"
+    },
+    {
+     "name": "plain",
+     "tile": "TILTUP",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.0,
+     "desc": "tilt-up panels"
+    },
+    {
+     "name": "mall",
+     "tile": "TILTUP_MALL",
+     "ground": "TILTUP_STORE",
+     "groundH": 5.2,
+     "lit": 0.1,
+     "desc": "mall: EIFS with accent band"
+    },
+    {
+     "name": "office_flex",
+     "tile": "TILTUP_WIN",
+     "ground": "TILTUP_STORE",
+     "groundH": 4.2,
+     "lit": 0.15,
+     "desc": "tilt-up with a window strip"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "name": "storefront",
+   "glass": [
+    84,
+    116,
+    126
+   ],
+   "colors": [
+    [
+     40,
+     42,
+     46
+    ],
+    [
+     232,
+     232,
+     228
+    ],
+    [
+     140,
+     144,
+     146
+    ],
+    [
+     170,
+     50,
+     44
+    ],
+    [
+     40,
+     96,
+     72
+    ],
+    [
+     44,
+     84,
+     140
+    ],
+    [
+     150,
+     104,
+     66
+    ],
+    [
+     226,
+     212,
+     176
+    ],
+    [
+     150,
+     80,
+     60
+    ],
+    [
+     226,
+     186,
+     60
+    ],
+    [
+     40,
+     120,
+     124
+    ],
+    [
+     110,
+     40,
+     48
+    ],
+    [
+     110,
+     86,
+     60
+    ],
+    [
+     40,
+     54,
+     84
+    ],
+    [
+     216,
+     120,
+     48
+    ],
+    [
+     184,
+     188,
+     190
+    ]
+   ],
+   "colorNames": [
+    "black",
+    "white",
+    "grey",
+    "red",
+    "green",
+    "blue",
+    "wood",
+    "cream",
+    "brick",
+    "yellow",
+    "teal",
+    "burgundy",
+    "bronze",
+    "navy",
+    "orange",
+    "silver"
+   ],
+   "patterns": [
+    {
+     "name": "awning",
+     "tile": "SHOP_UPPER",
+     "ground": "SHOPFRONT",
+     "groundH": 3.9,
+     "lit": 0.3,
+     "desc": "shopfront with awning, fascia above"
+    },
+    {
+     "name": "glass_box",
+     "tile": "LOBBY",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.35,
+     "desc": "fully glazed pavilion / showroom"
+    },
+    {
+     "name": "heritage_shop",
+     "tile": "SHOP_UPPER",
+     "ground": "SHOP_HERITAGE",
+     "groundH": 4.2,
+     "lit": 0.3,
+     "desc": "heritage shopfront"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "name": "cedar",
+   "glass": [
+    60,
+    84,
+    92
+   ],
+   "colors": [
+    [
+     156,
+     104,
+     66
+    ],
+    [
+     140,
+     134,
+     124
+    ],
+    [
+     84,
+     62,
+     48
+    ],
+    [
+     140,
+     74,
+     52
+    ],
+    [
+     190,
+     146,
+     90
+    ],
+    [
+     166,
+     156,
+     140
+    ],
+    [
+     64,
+     60,
+     58
+    ],
+    [
+     88,
+     104,
+     84
+    ],
+    [
+     98,
+     112,
+     124
+    ],
+    [
+     100,
+     72,
+     54
+    ],
+    [
+     204,
+     170,
+     120
+    ],
+    [
+     44,
+     42,
+     42
+    ],
+    [
+     140,
+     52,
+     44
+    ],
+    [
+     110,
+     118,
+     84
+    ],
+    [
+     176,
+     172,
+     162
+    ],
+    [
+     176,
+     120,
+     60
+    ]
+   ],
+   "colorNames": [
+    "cedar",
+    "weathered",
+    "dark",
+    "redwood",
+    "honey",
+    "driftwood",
+    "charcoal",
+    "green",
+    "bluegrey",
+    "chocolate",
+    "natural",
+    "black",
+    "barnred",
+    "moss",
+    "silver",
+    "amber"
+   ],
+   "patterns": [
+    {
+     "name": "shingle_window",
+     "tile": "SHINGLE",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.34,
+     "desc": "cedar shingles, trimmed window"
+    },
+    {
+     "name": "westcoast",
+     "tile": "WESTCOAST",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.38,
+     "desc": "west-coast modern: vertical cedar, large glass"
+    },
+    {
+     "name": "shingle_plain",
+     "tile": "SHINGLE_PLAIN",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.0,
+     "desc": "shingle wall without windows"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "name": "greenhouse",
+   "glass": [
+    188,
+    214,
+    206
+   ],
+   "colors": [
+    [
+     188,
+     214,
+     206
+    ],
+    [
+     220,
+     228,
+     224
+    ],
+    [
+     160,
+     200,
+     180
+    ],
+    [
+     210,
+     216,
+     204
+    ]
+   ],
+   "colorNames": [
+    "clear",
+    "whitewash",
+    "green",
+    "poly"
+   ],
+   "patterns": [
+    {
+     "name": "glasshouse",
+     "tile": "GREENHOUSE",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.04,
+     "desc": "glasshouse panes, white frames",
+     "frame": [
+      236,
+      238,
+      234
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "name": "parking",
+   "glass": [
+    36,
+    38,
+    42
+   ],
+   "colors": [
+    [
+     176,
+     172,
+     162
+    ],
+    [
+     150,
+     150,
+     148
+    ],
+    [
+     214,
+     212,
+     204
+    ],
+    [
+     190,
+     176,
+     150
+    ],
+    [
+     110,
+     110,
+     108
+    ],
+    [
+     150,
+     90,
+     70
+    ],
+    [
+     120,
+     150,
+     130
+    ],
+    [
+     130,
+     150,
+     170
+    ]
+   ],
+   "colorNames": [
+    "concrete",
+    "grey",
+    "white",
+    "warm",
+    "dark",
+    "brick",
+    "green",
+    "blue"
+   ],
+   "patterns": [
+    {
+     "name": "open_deck",
+     "tile": "PARKING_DECK",
+     "ground": "",
+     "groundH": 0,
+     "lit": 0.8,
+     "desc": "open parking deck: spandrels and dark openings"
+    }
+   ]
+  }
+ ],
+ "roofs": [
+  {
+   "id": 0,
+   "name": "unknown",
+   "tile": "",
+   "colors": [
+    [
+     132,
+     130,
+     124
+    ]
+   ],
+   "colorNames": [
+    "neutral"
+   ]
+  },
+  {
+   "id": 1,
+   "name": "gravel",
+   "tile": "R_GRAVEL",
+   "colors": [
+    [
+     132,
+     130,
+     124
+    ],
+    [
+     100,
+     100,
+     102
+    ],
+    [
+     166,
+     164,
+     156
+    ],
+    [
+     140,
+     128,
+     112
+    ],
+    [
+     120,
+     126,
+     134
+    ],
+    [
+     184,
+     182,
+     174
+    ]
+   ],
+   "colorNames": [
+    "grey",
+    "dark",
+    "light",
+    "brownish",
+    "bluegrey",
+    "pale"
+   ]
+  },
+  {
+   "id": 2,
+   "name": "membrane",
+   "tile": "R_MEMBRANE",
+   "colors": [
+    [
+     228,
+     228,
+     224
+    ],
+    [
+     212,
+     212,
+     206
+    ],
+    [
+     192,
+     194,
+     194
+    ],
+    [
+     220,
+     214,
+     196
+    ]
+   ],
+   "colorNames": [
+    "white",
+    "offwhite",
+    "lightgrey",
+    "cream"
+   ]
+  },
+  {
+   "id": 3,
+   "name": "shingle",
+   "tile": "R_SHINGLE",
+   "colors": [
+    [
+     72,
+     74,
+     78
+    ],
+    [
+     52,
+     54,
+     58
+    ],
+    [
+     100,
+     102,
+     106
+    ],
+    [
+     84,
+     92,
+     100
+    ],
+    [
+     116,
+     114,
+     110
+    ],
+    [
+     78,
+     66,
+     58
+    ],
+    [
+     84,
+     96,
+     88
+    ],
+    [
+     58,
+     66,
+     78
+    ]
+   ],
+   "colorNames": [
+    "charcoal",
+    "black",
+    "grey",
+    "slate",
+    "weathered",
+    "darkbrown",
+    "greengrey",
+    "blueblack"
+   ]
+  },
+  {
+   "id": 4,
+   "name": "brown_shingle",
+   "tile": "R_SHINGLE",
+   "colors": [
+    [
+     116,
+     88,
+     66
+    ],
+    [
+     90,
+     68,
+     52
+    ],
+    [
+     146,
+     118,
+     88
+    ],
+    [
+     124,
+     78,
+     60
+    ],
+    [
+     136,
+     122,
+     104
+    ],
+    [
+     104,
+     70,
+     50
+    ]
+   ],
+   "colorNames": [
+    "brown",
+    "darkbrown",
+    "tan",
+    "redbrown",
+    "driftwood",
+    "chestnut"
+   ]
+  },
+  {
+   "id": 5,
+   "name": "tile",
+   "tile": "R_TILE",
+   "colors": [
+    [
+     176,
+     92,
+     62
+    ],
+    [
+     160,
+     70,
+     52
+    ],
+    [
+     196,
+     112,
+     70
+    ],
+    [
+     130,
+     84,
+     62
+    ],
+    [
+     124,
+     56,
+     46
+    ],
+    [
+     128,
+     124,
+     120
+    ],
+    [
+     64,
+     110,
+     84
+    ],
+    [
+     50,
+     80,
+     130
+    ],
+    [
+     206,
+     160,
+     60
+    ]
+   ],
+   "colorNames": [
+    "terracotta",
+    "red",
+    "orange",
+    "brown",
+    "darkred",
+    "grey",
+    "green_glazed",
+    "blue_glazed",
+    "yellow_glazed"
+   ]
+  },
+  {
+   "id": 6,
+   "name": "green",
+   "tile": "R_GREEN",
+   "colors": [
+    [
+     110,
+     168,
+     146
+    ],
+    [
+     80,
+     132,
+     112
+    ],
+    [
+     104,
+     132,
+     80
+    ],
+    [
+     92,
+     126,
+     70
+    ],
+    [
+     118,
+     128,
+     84
+    ],
+    [
+     150,
+     196,
+     176
+    ]
+   ],
+   "colorNames": [
+    "copper",
+    "dark_copper",
+    "sedum",
+    "grass",
+    "moss",
+    "pale_copper"
+   ]
+  },
+  {
+   "id": 7,
+   "name": "metal",
+   "tile": "R_METAL",
+   "colors": [
+    [
+     160,
+     168,
+     172
+    ],
+    [
+     226,
+     228,
+     226
+    ],
+    [
+     74,
+     112,
+     160
+    ],
+    [
+     70,
+     116,
+     92
+    ],
+    [
+     156,
+     58,
+     46
+    ],
+    [
+     84,
+     90,
+     94
+    ],
+    [
+     112,
+     86,
+     66
+    ],
+    [
+     132,
+     140,
+     146
+    ],
+    [
+     48,
+     50,
+     54
+    ],
+    [
+     176,
+     112,
+     72
+    ],
+    [
+     56,
+     128,
+     128
+    ],
+    [
+     200,
+     190,
+     164
+    ]
+   ],
+   "colorNames": [
+    "galvanised",
+    "white",
+    "blue",
+    "green",
+    "red",
+    "darkgrey",
+    "brown",
+    "zinc",
+    "black",
+    "copper",
+    "teal",
+    "beige"
+   ]
+  },
+  {
+   "id": 8,
+   "name": "glass",
+   "tile": "R_GLASS",
+   "colors": [
+    [
+     150,
+     190,
+     196
+    ],
+    [
+     130,
+     180,
+     160
+    ],
+    [
+     110,
+     150,
+     190
+    ],
+    [
+     200,
+     214,
+     214
+    ]
+   ],
+   "colorNames": [
+    "clear",
+    "green",
+    "blue",
+    "frit"
+   ]
+  },
+  {
+   "id": 9,
+   "name": "shake",
+   "tile": "R_SHAKE",
+   "colors": [
+    [
+     124,
+     112,
+     98
+    ],
+    [
+     128,
+     96,
+     70
+    ],
+    [
+     136,
+     132,
+     124
+    ],
+    [
+     88,
+     74,
+     62
+    ],
+    [
+     110,
+     112,
+     88
+    ],
+    [
+     164,
+     118,
+     78
+    ]
+   ],
+   "colorNames": [
+    "weathered",
+    "brown",
+    "grey",
+    "dark",
+    "mossy",
+    "new"
+   ]
+  }
+ ]
+}

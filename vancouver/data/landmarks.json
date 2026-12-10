@@ -1,0 +1,7804 @@
+[
+ {
+  "id": "alex_fraser_bridge",
+  "name": "Alex Fraser Bridge",
+  "city": "Delta / New Westminster (Annacis Island)",
+  "category": "bridge",
+  "lat": 49.1598,
+  "lon": -122.9428,
+  "x": -5304.5,
+  "z": 5582.9,
+  "yaw": 2.8798,
+  "hasYaw": true,
+  "heightM": 154,
+  "footprint": [
+   2525,
+   32
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "When it opened in 1986 its 465 m main span was the longest cable-stayed span in the world. The twin 154 m towers still own the Fraser skyline.",
+  "parts": [
+   {
+    "name": "north_tower",
+    "x": -5383.2,
+    "z": 5363.8,
+    "lat": 49.16177,
+    "lon": -122.94388
+   },
+   {
+    "name": "south_tower",
+    "x": -5225.8,
+    "z": 5802.0,
+    "lat": 49.15783,
+    "lon": -122.94172
+   }
+  ]
+ },
+ {
+  "id": "bc_place",
+  "name": "BC Place",
+  "city": "Vancouver",
+  "category": "stadium",
+  "lat": 49.2767,
+  "lon": -123.11201,
+  "x": -17633.7,
+  "z": -7418.0,
+  "yaw": 0.8901,
+  "hasYaw": true,
+  "heightM": 60,
+  "footprint": [
+   232,
+   192
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 176.0,
+  "viewRange": 5800.0,
+  "reward": 2500,
+  "blurb": "Home of the Lions and the Whitecaps, under a retractable roof hung from 36 white masts that glows in colour at night.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 52.2,
+    "poly": [
+     [
+      -117.6,
+      24.7
+     ],
+     [
+      -109.8,
+      43.2
+     ],
+     [
+      -92.9,
+      69.8
+     ],
+     [
+      -77.4,
+      89.0
+     ],
+     [
+      -64.3,
+      103.1
+     ],
+     [
+      -44.0,
+      113.1
+     ],
+     [
+      -28.4,
+      115.7
+     ],
+     [
+      -9.3,
+      112.8
+     ],
+     [
+      6.4,
+      107.3
+     ],
+     [
+      25.5,
+      100.7
+     ],
+     [
+      57.2,
+      77.9
+     ],
+     [
+      84.3,
+      55.7
+     ],
+     [
+      104.7,
+      32.3
+     ],
+     [
+      114.9,
+      16.0
+     ],
+     [
+      119.5,
+      -2.7
+     ],
+     [
+      117.6,
+      -22.4
+     ],
+     [
+      110.3,
+      -39.5
+     ],
+     [
+      96.1,
+      -67.1
+     ],
+     [
+      75.2,
+      -89.3
+     ],
+     [
+      62.5,
+      -103.4
+     ],
+     [
+      46.0,
+      -112.8
+     ],
+     [
+      26.3,
+      -116.9
+     ],
+     [
+      8.5,
+      -114.4
+     ],
+     [
+      -8.8,
+      -106.4
+     ],
+     [
+      -33.9,
+      -93.7
+     ],
+     [
+      -45.6,
+      -85.5
+     ],
+     [
+      -60.0,
+      -75.5
+     ],
+     [
+      -85.9,
+      -53.4
+     ],
+     [
+      -102.8,
+      -31.2
+     ],
+     [
+      -113.9,
+      -14.6
+     ],
+     [
+      -119.0,
+      4.8
+     ],
+     [
+      -118.7,
+      8.2
+     ]
+    ]
+   },
+   {
+    "h": 59.4,
+    "poly": [
+     [
+      2.8,
+      -48.8
+     ],
+     [
+      -23.8,
+      -35.1
+     ],
+     [
+      -42.9,
+      -15.7
+     ],
+     [
+      -51.9,
+      1.4
+     ],
+     [
+      -47.6,
+      20.9
+     ],
+     [
+      -32.8,
+      40.4
+     ],
+     [
+      -17.2,
+      49.7
+     ],
+     [
+      -13.8,
+      49.6
+     ],
+     [
+      0.0,
+      49.3
+     ],
+     [
+      29.4,
+      31.8
+     ],
+     [
+      50.1,
+      9.6
+     ],
+     [
+      52.0,
+      -11.8
+     ],
+     [
+      44.2,
+      -27.0
+     ],
+     [
+      32.5,
+      -40.6
+     ],
+     [
+      18.4,
+      -49.5
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bloedel_conservatory",
+  "name": "Bloedel Conservatory (Queen Elizabeth Park)",
+  "city": "Vancouver",
+  "category": "nature",
+  "lat": 49.242066,
+  "lon": -123.113768,
+  "x": -17761.8,
+  "z": -3566.2,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 21,
+  "footprint": [
+   43,
+   43
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 150.0,
+  "viewRange": 1600.0,
+  "reward": 2500,
+  "blurb": "A 1969 dome of 1,500 plexiglass bubbles full of tropical birds, on the highest point in the City of Vancouver.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 8.3,
+    "poly": [
+     [
+      -16.0,
+      -15.0
+     ],
+     [
+      -20.1,
+      -8.7
+     ],
+     [
+      -21.8,
+      -2.3
+     ],
+     [
+      -21.8,
+      2.7
+     ],
+     [
+      -20.0,
+      9.1
+     ],
+     [
+      -15.9,
+      15.1
+     ],
+     [
+      -12.5,
+      18.0
+     ],
+     [
+      -5.4,
+      21.2
+     ],
+     [
+      2.3,
+      21.7
+     ],
+     [
+      8.1,
+      20.3
+     ],
+     [
+      13.2,
+      17.4
+     ],
+     [
+      17.0,
+      13.7
+     ],
+     [
+      19.9,
+      9.0
+     ],
+     [
+      21.8,
+      1.4
+     ],
+     [
+      21.9,
+      -0.2
+     ],
+     [
+      21.5,
+      -4.1
+     ],
+     [
+      19.2,
+      -10.4
+     ],
+     [
+      17.3,
+      -13.3
+     ],
+     [
+      11.8,
+      -18.4
+     ],
+     [
+      4.8,
+      -21.3
+     ],
+     [
+      -2.7,
+      -21.7
+     ],
+     [
+      -9.9,
+      -19.5
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "burrard_bridge",
+  "name": "Burrard Street Bridge",
+  "city": "Vancouver",
+  "category": "bridge",
+  "lat": 49.27497,
+  "lon": -123.13853,
+  "x": -19566.1,
+  "z": -7225.6,
+  "yaw": 1.117,
+  "hasYaw": true,
+  "heightM": 42,
+  "footprint": [
+   836,
+   25
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "An Art Deco gateway from 1932: cream concrete towers hide the steel truss as you cross the mouth of False Creek.",
+  "parts": [
+   {
+    "name": "south_end",
+    "x": -19955.2,
+    "z": -7033.2,
+    "lat": 49.27324,
+    "lon": -123.14387
+   },
+   {
+    "name": "north_end",
+    "x": -19177.0,
+    "z": -7416.8,
+    "lat": 49.27669,
+    "lon": -123.13319
+   }
+  ]
+ },
+ {
+  "id": "cambie_bridge",
+  "name": "Cambie Bridge",
+  "city": "Vancouver",
+  "category": "bridge",
+  "lat": 49.2717,
+  "lon": -123.115,
+  "x": -17851.6,
+  "z": -6861.9,
+  "yaw": 3.002,
+  "hasYaw": true,
+  "heightM": 18,
+  "footprint": [
+   1100,
+   28
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "A smooth concrete sweep from 1985 that lands downtown beside BC Place with one of the best skyline views in the city.",
+  "parts": []
+ },
+ {
+  "id": "canada_place",
+  "name": "Canada Place",
+  "city": "Vancouver",
+  "category": "pier",
+  "lat": 49.28862,
+  "lon": -123.11135,
+  "x": -17585.6,
+  "z": -8743.6,
+  "yaw": 0.9599,
+  "hasYaw": true,
+  "heightM": 47,
+  "footprint": [
+   520,
+   110
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 300.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Five white sails on the harbour, built as the Canada Pavilion for Expo 86. Cruise ships for Alaska leave from both sides.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 22.7,
+    "poly": [
+     [
+      -207.7,
+      61.2
+     ],
+     [
+      -221.6,
+      68.6
+     ],
+     [
+      -225.4,
+      70.6
+     ],
+     [
+      -233.5,
+      75.1
+     ],
+     [
+      -198.2,
+      90.3
+     ],
+     [
+      -192.5,
+      92.4
+     ],
+     [
+      -134.0,
+      119.3
+     ],
+     [
+      -125.4,
+      123.3
+     ],
+     [
+      -118.4,
+      126.6
+     ],
+     [
+      -108.3,
+      131.6
+     ],
+     [
+      -92.0,
+      93.0
+     ],
+     [
+      -73.8,
+      83.0
+     ],
+     [
+      -67.9,
+      79.7
+     ],
+     [
+      -59.9,
+      75.3
+     ],
+     [
+      100.0,
+      -11.2
+     ],
+     [
+      149.1,
+      -37.0
+     ],
+     [
+      202.9,
+      -66.1
+     ],
+     [
+      260.0,
+      -97.0
+     ],
+     [
+      262.1,
+      -99.2
+     ],
+     [
+      263.2,
+      -100.9
+     ],
+     [
+      263.7,
+      -103.1
+     ],
+     [
+      263.7,
+      -105.5
+     ],
+     [
+      262.9,
+      -107.9
+     ],
+     [
+      261.8,
+      -109.8
+     ],
+     [
+      260.2,
+      -111.5
+     ],
+     [
+      257.9,
+      -112.7
+     ],
+     [
+      255.8,
+      -113.3
+     ],
+     [
+      253.4,
+      -113.2
+     ],
+     [
+      219.8,
+      -108.3
+     ],
+     [
+      196.2,
+      -104.9
+     ],
+     [
+      150.9,
+      -98.3
+     ],
+     [
+      128.5,
+      -95.1
+     ],
+     [
+      94.7,
+      -90.1
+     ],
+     [
+      64.0,
+      -85.7
+     ]
+    ]
+   },
+   {
+    "h": 36.8,
+    "poly": [
+     [
+      -27.6,
+      -14.2
+     ],
+     [
+      -49.5,
+      -2.5
+     ],
+     [
+      18.5,
+      20.5
+     ],
+     [
+      41.9,
+      8.6
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "gastown_steam_clock",
+  "name": "Gastown Steam Clock",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.284384,
+  "lon": -123.10889,
+  "x": -17406.4,
+  "z": -8272.5,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 5,
+  "footprint": [
+   1.5,
+   1.5
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 45.0,
+  "viewRange": 600.0,
+  "reward": 2500,
+  "blurb": "Built in 1977 over a steam vent, it whistles the Westminster chimes every quarter hour in the oldest part of town.",
+  "parts": []
+ },
+ {
+  "id": "massey_tunnel",
+  "name": "George Massey Tunnel",
+  "city": "Richmond / Delta",
+  "category": "transport",
+  "lat": 49.12148,
+  "lon": -123.07512,
+  "x": -14945.8,
+  "z": 9844.6,
+  "yaw": 2.4609,
+  "hasYaw": true,
+  "heightM": 0,
+  "footprint": [
+   629,
+   24
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 374.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Since 1959 Highway 99 has dived twenty metres below the Fraser here, through a concrete tube sunk into the riverbed.",
+  "parts": [
+   {
+    "name": "north_portal",
+    "x": -15181.9,
+    "z": 9552.2,
+    "lat": 49.12411,
+    "lon": -123.07836
+   },
+   {
+    "name": "south_portal",
+    "x": -14709.0,
+    "z": 10138.2,
+    "lat": 49.11884,
+    "lon": -123.07187
+   }
+  ]
+ },
+ {
+  "id": "golden_ears_bridge",
+  "name": "Golden Ears Bridge",
+  "city": "Pitt Meadows / Langley",
+  "category": "bridge",
+  "lat": 49.1962,
+  "lon": -122.6655,
+  "x": 14900.6,
+  "z": 1534.7,
+  "yaw": 6.1087,
+  "hasYaw": true,
+  "heightM": 80,
+  "footprint": [
+   968,
+   32
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Low, elegant and guarded by golden eagles on every pylon, it has linked Maple Ridge and Langley since 2009.",
+  "parts": []
+ },
+ {
+  "id": "granville_island_market",
+  "name": "Granville Island Public Market",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.27255,
+  "lon": -123.13515,
+  "x": -19319.8,
+  "z": -6956.4,
+  "yaw": 0.8727,
+  "hasYaw": true,
+  "heightM": 10,
+  "footprint": [
+   100,
+   55
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 120.0,
+  "viewRange": 2500.0,
+  "reward": 2500,
+  "blurb": "Tin sheds full of fresh salmon, doughnuts and buskers under the Granville Bridge. Watch out for the seagulls.",
+  "parts": [
+   {
+    "name": "main_market_shed",
+    "x": -19328.8,
+    "z": -6977.3,
+    "lat": 49.272738,
+    "lon": -123.135273
+   },
+   {
+    "name": "south_market_shed",
+    "x": -19327.7,
+    "z": -6946.1,
+    "lat": 49.272457,
+    "lon": -123.135258
+   },
+   {
+    "name": "aquabus_dock",
+    "x": -19231.8,
+    "z": -6949.2,
+    "lat": 49.272485,
+    "lon": -123.133943
+   }
+  ],
+  "standIn": [
+   {
+    "h": 6.1,
+    "poly": [
+     [
+      -19.4,
+      22.0
+     ],
+     [
+      -13.0,
+      29.4
+     ],
+     [
+      -7.2,
+      24.7
+     ],
+     [
+      10.8,
+      9.8
+     ],
+     [
+      14.7,
+      6.5
+     ],
+     [
+      12.5,
+      3.6
+     ],
+     [
+      12.2,
+      3.3
+     ],
+     [
+      10.8,
+      4.4
+     ],
+     [
+      9.2,
+      2.3
+     ],
+     [
+      6.6,
+      4.4
+     ],
+     [
+      4.7,
+      2.1
+     ],
+     [
+      -2.0,
+      -5.9
+     ],
+     [
+      -4.1,
+      -8.5
+     ],
+     [
+      -4.6,
+      -8.1
+     ],
+     [
+      -22.4,
+      6.6
+     ],
+     [
+      -28.2,
+      11.4
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "granville_bridge",
+  "name": "Granville Street Bridge",
+  "city": "Vancouver",
+  "category": "bridge",
+  "lat": 49.27255,
+  "lon": -123.13305,
+  "x": -19166.8,
+  "z": -6956.4,
+  "yaw": 0.7854,
+  "hasYaw": true,
+  "heightM": 30,
+  "footprint": [
+   1100,
+   30
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "The eight-lane workhorse of False Creek since 1954, striding right over the rooftops of Granville Island.",
+  "parts": []
+ },
+ {
+  "id": "grouse_skyride_base",
+  "name": "Grouse Mountain Skyride base station",
+  "city": "North Vancouver (District)",
+  "category": "mountain",
+  "lat": 49.372609,
+  "lon": -123.099507,
+  "x": -16722.7,
+  "z": -18084.4,
+  "yaw": 0.9425,
+  "hasYaw": true,
+  "heightM": 15,
+  "footprint": [
+   50,
+   30
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 85.0,
+  "viewRange": 6000.0,
+  "reward": 2500,
+  "blurb": "Bottom of the Skyride and of the Grouse Grind: 2,830 steps straight up, or a few easy minutes in the red gondola.",
+  "parts": [
+   {
+    "name": "skyride_base_attraction_node",
+    "x": -16685.4,
+    "z": -18040.9,
+    "lat": 49.372218,
+    "lon": -123.098995
+   }
+  ],
+  "treeFree": [
+   {
+    "x": -16735.1,
+    "z": -18076.0,
+    "bearing": 56.02,
+    "length": 1440.1,
+    "width": 30
+   }
+  ]
+ },
+ {
+  "id": "harbour_centre",
+  "name": "Harbour Centre (Vancouver Lookout)",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28468,
+  "lon": -123.11191,
+  "x": -17626.4,
+  "z": -8305.4,
+  "yaw": 2.3562,
+  "hasYaw": true,
+  "heightM": 147,
+  "footprint": [
+   82,
+   81
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 101.0,
+  "viewRange": 11000.0,
+  "reward": 2500,
+  "blurb": "The flying saucer on a stick: since 1977 the Vancouver Lookout and its revolving restaurant have crowned Hastings Street, 147 m up.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 60.0,
+    "poly": [
+     [
+      -6.1,
+      -49.7
+     ],
+     [
+      -19.0,
+      -37.1
+     ],
+     [
+      -37.4,
+      -19.1
+     ],
+     [
+      -44.8,
+      -11.9
+     ],
+     [
+      -40.2,
+      -7.5
+     ],
+     [
+      -52.1,
+      -7.5
+     ],
+     [
+      -53.8,
+      -7.5
+     ],
+     [
+      -53.8,
+      -5.6
+     ],
+     [
+      -54.0,
+      4.2
+     ],
+     [
+      -51.4,
+      4.2
+     ],
+     [
+      -52.4,
+      5.4
+     ],
+     [
+      -43.0,
+      14.6
+     ],
+     [
+      -39.8,
+      17.7
+     ],
+     [
+      -36.6,
+      21.0
+     ],
+     [
+      -27.6,
+      29.8
+     ],
+     [
+      -26.7,
+      29.0
+     ],
+     [
+      -25.0,
+      28.9
+     ],
+     [
+      -23.3,
+      30.7
+     ],
+     [
+      -23.1,
+      32.3
+     ],
+     [
+      -22.4,
+      32.9
+     ],
+     [
+      -9.2,
+      19.6
+     ],
+     [
+      25.5,
+      -15.2
+     ],
+     [
+      30.2,
+      -19.9
+     ],
+     [
+      32.8,
+      -22.6
+     ],
+     [
+      29.9,
+      -25.5
+     ],
+     [
+      28.9,
+      -26.5
+     ],
+     [
+      29.7,
+      -27.4
+     ],
+     [
+      5.8,
+      -51.1
+     ],
+     [
+      4.5,
+      -52.4
+     ],
+     [
+      3.4,
+      -51.4
+     ],
+     [
+      -0.4,
+      -55.2
+     ],
+     [
+      -2.9,
+      -52.8
+     ]
+    ]
+   },
+   {
+    "h": 140.2,
+    "poly": [
+     [
+      -13.5,
+      -34.4
+     ],
+     [
+      -38.2,
+      -9.7
+     ],
+     [
+      -28.8,
+      -0.2
+     ],
+     [
+      -22.3,
+      6.4
+     ],
+     [
+      -13.4,
+      15.3
+     ],
+     [
+      11.9,
+      -9.7
+     ],
+     [
+      9.1,
+      -12.4
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "horseshoe_bay_terminal",
+  "name": "Horseshoe Bay ferry terminal",
+  "city": "West Vancouver",
+  "category": "transport",
+  "lat": 49.37412,
+  "lon": -123.27282,
+  "x": -29350.9,
+  "z": -18252.4,
+  "yaw": 0.1396,
+  "hasYaw": true,
+  "heightM": 15,
+  "footprint": [
+   600,
+   200
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 360.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Where Highway 1 runs out of mainland: white ferries leave this little cove for Vancouver Island, Bowen Island and the Sunshine Coast.",
+  "parts": [
+   {
+    "name": "berths",
+    "x": -29278.1,
+    "z": -18417.0,
+    "lat": 49.3756,
+    "lon": -123.27182
+   }
+  ]
+ },
+ {
+  "id": "ironworkers_memorial_bridge",
+  "name": "Ironworkers Memorial Second Narrows Crossing",
+  "city": "Vancouver / North Vancouver",
+  "category": "bridge",
+  "lat": 49.29753,
+  "lon": -123.02634,
+  "x": -11391.5,
+  "z": -9734.5,
+  "yaw": 3.1241,
+  "hasYaw": true,
+  "heightM": 80,
+  "footprint": [
+   1292,
+   30
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Six lanes of Highway 1 ride a humped steel cantilever truss over Second Narrows. Its name honours the ironworkers who died building it in 1958.",
+  "parts": [
+   {
+    "name": "second_narrows_rail_bridge",
+    "x": -11254.7,
+    "z": -9538.6,
+    "lat": 49.295768,
+    "lon": -123.024463
+   }
+  ]
+ },
+ {
+  "id": "lions_gate_bridge",
+  "name": "Lions Gate Bridge",
+  "city": "Vancouver / West Vancouver",
+  "category": "bridge",
+  "lat": 49.31507,
+  "lon": -123.1389,
+  "x": -19593.0,
+  "z": -11685.2,
+  "yaw": 0.5411,
+  "hasYaw": true,
+  "heightM": 111,
+  "footprint": [
+   1550,
+   22
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Opened in 1938, this slender green suspension bridge leaps 472 m across First Narrows on two 111 m towers. At night its cables sparkle with a necklace of lights.",
+  "parts": [
+   {
+    "name": "south_tower",
+    "x": -19714.7,
+    "z": -11482.8,
+    "lat": 49.31325,
+    "lon": -123.14057
+   },
+   {
+    "name": "north_tower",
+    "x": -19470.6,
+    "z": -11887.6,
+    "lat": 49.31689,
+    "lon": -123.13722
+   },
+   {
+    "name": "south_abutment",
+    "x": -19811.6,
+    "z": -11322.7,
+    "lat": 49.31181,
+    "lon": -123.1419
+   },
+   {
+    "name": "north_end",
+    "x": -19008.7,
+    "z": -12655.0,
+    "lat": 49.32379,
+    "lon": -123.13088
+   }
+  ]
+ },
+ {
+  "id": "living_shangri_la",
+  "name": "Living Shangri-La",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28573,
+  "lon": -123.1238,
+  "x": -18492.8,
+  "z": -8422.2,
+  "yaw": 2.3562,
+  "hasYaw": true,
+  "heightM": 201,
+  "footprint": [
+   40,
+   28
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 80.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "At 201 m and 62 storeys, the tallest building in Vancouver: a blue glass blade over West Georgia.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 150.2,
+    "poly": [
+     [
+      -4.7,
+      -28.0
+     ],
+     [
+      -6.7,
+      -30.0
+     ],
+     [
+      -6.7,
+      -17.6
+     ],
+     [
+      -8.8,
+      -17.4
+     ],
+     [
+      -8.6,
+      -6.5
+     ],
+     [
+      -12.8,
+      -6.0
+     ],
+     [
+      -24.8,
+      -2.3
+     ],
+     [
+      -23.8,
+      -1.1
+     ],
+     [
+      -26.0,
+      -0.4
+     ],
+     [
+      -26.1,
+      1.6
+     ],
+     [
+      -9.8,
+      15.5
+     ],
+     [
+      -8.6,
+      14.5
+     ],
+     [
+      -8.0,
+      17.6
+     ],
+     [
+      -5.3,
+      17.6
+     ],
+     [
+      0.9,
+      23.1
+     ],
+     [
+      1.6,
+      23.7
+     ],
+     [
+      -0.9,
+      26.2
+     ],
+     [
+      2.6,
+      30.0
+     ],
+     [
+      29.6,
+      3.7
+     ],
+     [
+      26.0,
+      0.2
+     ],
+     [
+      22.1,
+      -3.6
+     ],
+     [
+      -3.8,
+      -28.9
+     ]
+    ]
+   },
+   {
+    "h": 196.2,
+    "poly": [
+     [
+      3.7,
+      -18.1
+     ],
+     [
+      -1.6,
+      -12.7
+     ],
+     [
+      -2.5,
+      -13.6
+     ],
+     [
+      -8.0,
+      17.6
+     ],
+     [
+      0.9,
+      8.6
+     ],
+     [
+      2.9,
+      10.6
+     ],
+     [
+      12.1,
+      0.5
+     ],
+     [
+      6.7,
+      -4.9
+     ],
+     [
+      12.0,
+      -10.1
+     ]
+    ]
+   },
+   {
+    "h": 195.0,
+    "poly": [
+     [
+      26.0,
+      0.2
+     ],
+     [
+      22.1,
+      -3.6
+     ],
+     [
+      -3.8,
+      -28.9
+     ],
+     [
+      -4.7,
+      -28.0
+     ],
+     [
+      -6.7,
+      -30.0
+     ],
+     [
+      -6.7,
+      -17.6
+     ],
+     [
+      -8.8,
+      -17.4
+     ],
+     [
+      -8.6,
+      -6.5
+     ],
+     [
+      -8.0,
+      17.6
+     ],
+     [
+      -5.3,
+      17.6
+     ],
+     [
+      0.9,
+      23.1
+     ],
+     [
+      1.6,
+      23.7
+     ],
+     [
+      21.6,
+      4.4
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lonsdale_quay_shipyards",
+  "name": "Lonsdale Quay (rotating Q) + The Shipyards",
+  "city": "North Vancouver (City)",
+  "category": "pier",
+  "lat": 49.310381,
+  "lon": -123.081928,
+  "x": -15441.8,
+  "z": -11163.7,
+  "yaw": 0.5934,
+  "hasYaw": true,
+  "heightM": 25,
+  "footprint": [
+   121,
+   50
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 120.0,
+  "viewRange": 3000.0,
+  "reward": 2500,
+  "blurb": "The SeaBus lands at the big red Q. Next door a yellow shipyard crane watches over the old Burrard Dry Dock.",
+  "parts": [
+   {
+    "name": "the_shipyards",
+    "x": -15268.5,
+    "z": -11102.6,
+    "lat": 49.309831,
+    "lon": -123.079549
+   },
+   {
+    "name": "seabus_terminal",
+    "x": -15586.8,
+    "z": -11070.2,
+    "lat": 49.30954,
+    "lon": -123.083918
+   }
+  ]
+ },
+ {
+  "id": "marine_building",
+  "name": "Marine Building",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28751,
+  "lon": -123.1171,
+  "x": -18004.6,
+  "z": -8620.2,
+  "yaw": 0.7854,
+  "hasYaw": true,
+  "heightM": 98,
+  "footprint": [
+   52,
+   50
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 86.0,
+  "viewRange": 7400.0,
+  "reward": 2500,
+  "blurb": "An Art Deco jewel from 1930, covered in terracotta sea horses, ships and waves, still glowing warm brick among the glass towers.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 39.4,
+    "poly": [
+     [
+      19.3,
+      -17.2
+     ],
+     [
+      -11.2,
+      -26.9
+     ],
+     [
+      -22.2,
+      -1.4
+     ],
+     [
+      -24.8,
+      4.5
+     ],
+     [
+      -29.5,
+      15.3
+     ],
+     [
+      -3.3,
+      27.9
+     ],
+     [
+      -1.7,
+      26.4
+     ],
+     [
+      17.5,
+      7.6
+     ],
+     [
+      33.3,
+      -7.9
+     ],
+     [
+      37.0,
+      -11.5
+     ],
+     [
+      25.8,
+      -15.1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "metrotown",
+  "name": "Metropolis at Metrotown",
+  "city": "Burnaby",
+  "category": "mall",
+  "lat": 49.226378,
+  "lon": -122.999611,
+  "x": -9443.9,
+  "z": -1821.5,
+  "yaw": 2.1642,
+  "hasYaw": true,
+  "heightM": 20,
+  "footprint": [
+   549,
+   322
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 334.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "The biggest mall in British Columbia, ringed by a forest of Burnaby condo towers.",
+  "parts": [
+   {
+    "name": "metrotower_iii",
+    "x": -9553.6,
+    "z": -1689.4,
+    "lat": 49.225191,
+    "lon": -123.001116
+   }
+  ],
+  "standIn": [
+   {
+    "h": 12.0,
+    "poly": [
+     [
+      252.6,
+      26.7
+     ],
+     [
+      235.9,
+      38.5
+     ],
+     [
+      236.0,
+      48.4
+     ],
+     [
+      229.9,
+      48.3
+     ],
+     [
+      225.2,
+      48.2
+     ],
+     [
+      219.0,
+      48.2
+     ],
+     [
+      213.5,
+      48.1
+     ],
+     [
+      208.3,
+      48.1
+     ],
+     [
+      195.1,
+      47.9
+     ],
+     [
+      191.7,
+      47.9
+     ],
+     [
+      191.8,
+      45.9
+     ],
+     [
+      184.7,
+      46.1
+     ],
+     [
+      184.6,
+      43.8
+     ],
+     [
+      179.4,
+      43.6
+     ],
+     [
+      173.4,
+      43.7
+     ],
+     [
+      173.4,
+      46.1
+     ],
+     [
+      166.2,
+      46.3
+     ],
+     [
+      166.3,
+      48.1
+     ],
+     [
+      162.8,
+      48.3
+     ],
+     [
+      154.2,
+      39.8
+     ],
+     [
+      143.1,
+      40.0
+     ],
+     [
+      128.5,
+      39.9
+     ],
+     [
+      124.8,
+      44.2
+     ],
+     [
+      120.2,
+      44.2
+     ],
+     [
+      109.1,
+      44.2
+     ],
+     [
+      105.8,
+      44.2
+     ],
+     [
+      104.4,
+      44.2
+     ],
+     [
+      105.9,
+      42.1
+     ],
+     [
+      122.7,
+      19.8
+     ],
+     [
+      117.1,
+      15.9
+     ],
+     [
+      116.2,
+      15.3
+     ],
+     [
+      140.3,
+      -20.2
+     ],
+     [
+      144.4,
+      -26.2
+     ],
+     [
+      169.3,
+      -8.1
+     ],
+     [
+      195.0,
+      -43.7
+     ],
+     [
+      162.0,
+      -67.2
+     ],
+     [
+      106.5,
+      -105.5
+     ],
+     [
+      81.6,
+      -70.1
+     ],
+     [
+      89.8,
+      -64.2
+     ],
+     [
+      84.2,
+      -55.7
+     ],
+     [
+      87.8,
+      -52.8
+     ],
+     [
+      75.0,
+      -35.6
+     ],
+     [
+      73.4,
+      -33.3
+     ],
+     [
+      68.5,
+      -26.2
+     ],
+     [
+      65.3,
+      -21.6
+     ],
+     [
+      57.8,
+      -26.6
+     ],
+     [
+      39.0,
+      0.5
+     ],
+     [
+      24.8,
+      -9.4
+     ],
+     [
+      16.3,
+      -15.3
+     ],
+     [
+      24.1,
+      -25.8
+     ],
+     [
+      59.6,
+      -74.0
+     ],
+     [
+      29.4,
+      -94.4
+     ],
+     [
+      33.2,
+      -101.0
+     ],
+     [
+      31.3,
+      -102.5
+     ],
+     [
+      15.9,
+      -114.1
+     ],
+     [
+      14.0,
+      -114.4
+     ],
+     [
+      10.3,
+      -114.9
+     ],
+     [
+      6.7,
+      -115.8
+     ],
+     [
+      -0.2,
+      -117.6
+     ],
+     [
+      -4.3,
+      -119.5
+     ],
+     [
+      -5.8,
+      -120.1
+     ],
+     [
+      -9.7,
+      -122.6
+     ],
+     [
+      -13.8,
+      -126.0
+     ],
+     [
+      -17.8,
+      -128.8
+     ],
+     [
+      -24.8,
+      -133.7
+     ],
+     [
+      -17.4,
+      -134.9
+     ],
+     [
+      -18.6,
+      -140.5
+     ],
+     [
+      -30.0,
+      -138.2
+     ],
+     [
+      -30.9,
+      -143.9
+     ],
+     [
+      -31.5,
+      -147.2
+     ],
+     [
+      -36.3,
+      -146.4
+     ],
+     [
+      -40.1,
+      -145.8
+     ],
+     [
+      -40.4,
+      -147.6
+     ],
+     [
+      -40.7,
+      -149.8
+     ],
+     [
+      -40.9,
+      -150.9
+     ],
+     [
+      -39.5,
+      -151.2
+     ],
+     [
+      -40.1,
+      -154.9
+     ],
+     [
+      -38.3,
+      -157.9
+     ],
+     [
+      -40.5,
+      -159.4
+     ],
+     [
+      -44.6,
+      -162.4
+     ],
+     [
+      -55.2,
+      -169.8
+     ],
+     [
+      -72.0,
+      -181.4
+     ],
+     [
+      -115.3,
+      -211.1
+     ],
+     [
+      -114.9,
+      -211.7
+     ],
+     [
+      -121.5,
+      -216.1
+     ],
+     [
+      -128.5,
+      -205.3
+     ],
+     [
+      -121.5,
+      -200.4
+     ],
+     [
+      -133.1,
+      -183.6
+     ],
+     [
+      -140.9,
+      -188.6
+     ],
+     [
+      -148.5,
+      -177.8
+     ],
+     [
+      -157.1,
+      -165.4
+     ],
+     [
+      -149.7,
+      -160.5
+     ],
+     [
+      -170.8,
+      -130.1
+     ],
+     [
+      -178.0,
+      -119.9
+     ],
+     [
+      -185.4,
+      -124.7
+     ],
+     [
+      -193.9,
+      -112.3
+     ],
+     [
+      -186.6,
+      -107.2
+     ],
+     [
+      -199.9,
+      -88.3
+     ],
+     [
+      -204.5,
+      -87.5
+     ],
+     [
+      -212.9,
+      -75.3
+     ],
+     [
+      -212.1,
+      -70.6
+     ],
+     [
+      -214.0,
+      -67.8
+     ],
+     [
+      -238.4,
+      -33.1
+     ],
+     [
+      -246.0,
+      -38.6
+     ],
+     [
+      -248.0,
+      -38.0
+     ],
+     [
+      -253.1,
+      -31.0
+     ],
+     [
+      -244.9,
+      -25.2
+     ],
+     [
+      -255.8,
+      -9.3
+     ],
+     [
+      -261.8,
+      0.0
+     ],
+     [
+      -271.0,
+      12.4
+     ],
+     [
+      -261.5,
+      19.0
+     ],
+     [
+      -258.3,
+      21.2
+     ],
+     [
+      -250.6,
+      26.5
+     ],
+     [
+      -247.7,
+      28.5
+     ],
+     [
+      -240.1,
+      33.8
+     ],
+     [
+      -237.1,
+      35.8
+     ],
+     [
+      -228.8,
+      41.6
+     ],
+     [
+      -223.6,
+      45.2
+     ],
+     [
+      -210.4,
+      54.3
+     ],
+     [
+      -202.2,
+      42.6
+     ],
+     [
+      -201.5,
+      41.6
+     ],
+     [
+      -186.9,
+      39.1
+     ],
+     [
+      -142.6,
+      31.6
+     ],
+     [
+      -143.3,
+      27.5
+     ],
+     [
+      -139.9,
+      26.9
+     ],
+     [
+      -140.4,
+      23.7
+     ],
+     [
+      -137.0,
+      23.1
+     ],
+     [
+      -137.4,
+      20.9
+     ],
+     [
+      -134.0,
+      20.3
+     ],
+     [
+      -134.5,
+      17.6
+     ],
+     [
+      -126.1,
+      16.1
+     ],
+     [
+      -128.1,
+      1.1
+     ],
+     [
+      -96.6,
+      -4.3
+     ],
+     [
+      -81.8,
+      57.8
+     ],
+     [
+      -81.3,
+      60.5
+     ],
+     [
+      -78.0,
+      59.9
+     ],
+     [
+      -77.5,
+      62.8
+     ],
+     [
+      -74.2,
+      62.2
+     ],
+     [
+      -73.8,
+      64.7
+     ],
+     [
+      -70.1,
+      64.1
+     ],
+     [
+      -66.8,
+      84.3
+     ],
+     [
+      -69.4,
+      84.7
+     ],
+     [
+      -68.8,
+      88.2
+     ],
+     [
+      -71.7,
+      88.7
+     ],
+     [
+      -71.2,
+      91.9
+     ],
+     [
+      -74.4,
+      92.4
+     ],
+     [
+      -73.9,
+      94.9
+     ],
+     [
+      -86.6,
+      97.0
+     ],
+     [
+      -77.0,
+      103.5
+     ],
+     [
+      -69.2,
+      108.7
+     ],
+     [
+      -31.4,
+      53.1
+     ],
+     [
+      -20.3,
+      60.5
+     ],
+     [
+      -10.6,
+      67.0
+     ],
+     [
+      -63.1,
+      141.7
+     ],
+     [
+      -59.2,
+      144.4
+     ],
+     [
+      -62.6,
+      149.2
+     ],
+     [
+      -72.9,
+      164.3
+     ],
+     [
+      -44.0,
+      184.0
+     ],
+     [
+      -39.3,
+      183.3
+     ],
+     [
+      -34.2,
+      186.9
+     ],
+     [
+      -23.2,
+      194.6
+     ],
+     [
+      -15.1,
+      200.3
+     ],
+     [
+      -7.9,
+      205.3
+     ],
+     [
+      3.6,
+      188.2
+     ],
+     [
+      10.1,
+      178.9
+     ],
+     [
+      11.8,
+      176.5
+     ],
+     [
+      12.9,
+      175.0
+     ],
+     [
+      28.2,
+      153.3
+     ],
+     [
+      37.6,
+      140.1
+     ],
+     [
+      42.0,
+      133.8
+     ],
+     [
+      76.1,
+      84.8
+     ],
+     [
+      79.9,
+      87.5
+     ],
+     [
+      83.0,
+      89.8
+     ],
+     [
+      88.1,
+      93.9
+     ],
+     [
+      90.2,
+      91.3
+     ],
+     [
+      94.3,
+      94.0
+     ],
+     [
+      99.6,
+      97.6
+     ],
+     [
+      106.4,
+      88.7
+     ],
+     [
+      109.1,
+      90.6
+     ],
+     [
+      114.8,
+      94.6
+     ],
+     [
+      120.5,
+      98.5
+     ],
+     [
+      127.1,
+      103.2
+     ],
+     [
+      118.3,
+      115.7
+     ],
+     [
+      155.9,
+      144.4
+     ],
+     [
+      141.3,
+      164.9
+     ],
+     [
+      160.8,
+      178.6
+     ],
+     [
+      182.7,
+      147.6
+     ],
+     [
+      180.9,
+      140.6
+     ],
+     [
+      172.2,
+      134.7
+     ],
+     [
+      163.8,
+      134.2
+     ],
+     [
+      163.6,
+      129.7
+     ],
+     [
+      163.5,
+      128.5
+     ],
+     [
+      163.3,
+      127.0
+     ],
+     [
+      155.9,
+      122.1
+     ],
+     [
+      162.0,
+      113.9
+     ],
+     [
+      162.0,
+      112.0
+     ],
+     [
+      163.2,
+      110.2
+     ],
+     [
+      177.6,
+      110.5
+     ],
+     [
+      208.1,
+      110.3
+     ],
+     [
+      213.3,
+      110.2
+     ],
+     [
+      218.9,
+      110.2
+     ],
+     [
+      224.2,
+      110.3
+     ],
+     [
+      229.8,
+      110.2
+     ],
+     [
+      236.2,
+      110.1
+     ],
+     [
+      265.4,
+      110.4
+     ],
+     [
+      265.3,
+      113.7
+     ],
+     [
+      274.6,
+      113.5
+     ],
+     [
+      313.8,
+      113.3
+     ],
+     [
+      324.0,
+      100.1
+     ],
+     [
+      310.1,
+      90.9
+     ],
+     [
+      310.0,
+      71.5
+     ],
+     [
+      313.9,
+      71.5
+     ],
+     [
+      313.6,
+      37.9
+     ],
+     [
+      293.3,
+      23.1
+     ],
+     [
+      266.7,
+      23.3
+     ],
+     [
+      266.7,
+      26.9
+     ]
+    ]
+   },
+   {
+    "h": 21.7,
+    "poly": [
+     [
+      24.1,
+      -25.8
+     ],
+     [
+      -54.6,
+      -11.8
+     ],
+     [
+      -63.9,
+      -10.1
+     ],
+     [
+      -96.6,
+      -4.3
+     ],
+     [
+      -81.8,
+      57.8
+     ],
+     [
+      -81.3,
+      60.5
+     ],
+     [
+      -78.0,
+      59.9
+     ],
+     [
+      -77.5,
+      62.8
+     ],
+     [
+      -74.2,
+      62.2
+     ],
+     [
+      -73.8,
+      64.7
+     ],
+     [
+      -70.1,
+      64.1
+     ],
+     [
+      -66.8,
+      84.3
+     ],
+     [
+      -69.4,
+      84.7
+     ],
+     [
+      -68.8,
+      88.2
+     ],
+     [
+      -71.7,
+      88.7
+     ],
+     [
+      -71.2,
+      91.9
+     ],
+     [
+      -74.4,
+      92.4
+     ],
+     [
+      -73.9,
+      94.9
+     ],
+     [
+      -86.6,
+      97.0
+     ],
+     [
+      -77.0,
+      103.5
+     ],
+     [
+      -69.2,
+      108.7
+     ],
+     [
+      -31.4,
+      53.1
+     ],
+     [
+      -12.9,
+      26.9
+     ],
+     [
+      2.2,
+      5.4
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "peace_arch",
+  "name": "Peace Arch",
+  "city": "Surrey / Blaine WA (border)",
+  "category": "monument",
+  "lat": 49.002092,
+  "lon": -122.75653,
+  "x": 8267.8,
+  "z": 23122.2,
+  "yaw": 1.3439,
+  "hasYaw": true,
+  "heightM": 20.5,
+  "footprint": [
+   17,
+   9
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 150.0,
+  "viewRange": 1500.0,
+  "reward": 2500,
+  "blurb": "It has stood exactly on the border since 1921, half in Canada and half in the United States. Its gates are fixed open.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 10.9,
+    "poly": [
+     [
+      7.3,
+      -6.1
+     ],
+     [
+      -9.2,
+      -2.3
+     ],
+     [
+      -7.3,
+      6.2
+     ],
+     [
+      9.3,
+      2.4
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "port_mann_bridge",
+  "name": "Port Mann Bridge",
+  "city": "Coquitlam / Surrey",
+  "category": "bridge",
+  "lat": 49.22019,
+  "lon": -122.81317,
+  "x": 4140.8,
+  "z": -1133.3,
+  "yaw": 2.8972,
+  "hasYaw": true,
+  "heightM": 163,
+  "footprint": [
+   2020,
+   65
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Ten lanes and 65 m wide: one of the widest bridges on Earth, hung from 288 white cables over the Fraser.",
+  "parts": [
+   {
+    "name": "north_end",
+    "x": 3617.0,
+    "z": -1909.1,
+    "lat": 49.227166,
+    "lon": -122.820359
+   },
+   {
+    "name": "south_end",
+    "x": 4492.9,
+    "z": -120.3,
+    "lat": 49.211082,
+    "lon": -122.808338
+   }
+  ]
+ },
+ {
+  "id": "richmond_olympic_oval",
+  "name": "Richmond Olympic Oval",
+  "city": "Richmond",
+  "category": "stadium",
+  "lat": 49.174687,
+  "lon": -123.151657,
+  "x": -20522.6,
+  "z": 3927.3,
+  "yaw": 1.3963,
+  "hasYaw": true,
+  "heightM": 22,
+  "footprint": [
+   214,
+   116
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 167.0,
+  "viewRange": 5400.0,
+  "reward": 2500,
+  "blurb": "Olympic speed skaters raced here in 2010 under a wave roof built from pine-beetle-killed wood.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 24.4,
+    "poly": [
+     [
+      89.3,
+      -68.5
+     ],
+     [
+      88.0,
+      -68.2
+     ],
+     [
+      87.0,
+      -71.0
+     ],
+     [
+      76.1,
+      -69.0
+     ],
+     [
+      72.5,
+      -68.3
+     ],
+     [
+      61.6,
+      -66.3
+     ],
+     [
+      58.6,
+      -65.7
+     ],
+     [
+      47.6,
+      -63.7
+     ],
+     [
+      44.4,
+      -63.1
+     ],
+     [
+      33.5,
+      -61.2
+     ],
+     [
+      30.5,
+      -60.6
+     ],
+     [
+      19.4,
+      -58.6
+     ],
+     [
+      16.5,
+      -58.1
+     ],
+     [
+      5.4,
+      -56.1
+     ],
+     [
+      2.5,
+      -55.6
+     ],
+     [
+      -8.6,
+      -53.6
+     ],
+     [
+      -11.5,
+      -53.0
+     ],
+     [
+      -22.6,
+      -51.0
+     ],
+     [
+      -25.7,
+      -50.5
+     ],
+     [
+      -37.0,
+      -48.4
+     ],
+     [
+      -39.7,
+      -47.9
+     ],
+     [
+      -50.8,
+      -45.9
+     ],
+     [
+      -53.9,
+      -45.4
+     ],
+     [
+      -64.8,
+      -43.4
+     ],
+     [
+      -68.0,
+      -42.8
+     ],
+     [
+      -78.8,
+      -40.9
+     ],
+     [
+      -81.7,
+      -40.3
+     ],
+     [
+      -92.8,
+      -38.3
+     ],
+     [
+      -95.7,
+      -37.8
+     ],
+     [
+      -107.0,
+      -33.6
+     ],
+     [
+      -108.1,
+      -33.2
+     ],
+     [
+      -103.3,
+      -5.9
+     ],
+     [
+      -103.1,
+      -4.9
+     ],
+     [
+      -108.4,
+      -4.1
+     ],
+     [
+      -107.9,
+      2.8
+     ],
+     [
+      -107.7,
+      7.2
+     ],
+     [
+      -107.6,
+      9.7
+     ],
+     [
+      -106.2,
+      17.5
+     ],
+     [
+      -98.0,
+      45.2
+     ],
+     [
+      -94.2,
+      57.9
+     ],
+     [
+      -92.4,
+      57.6
+     ],
+     [
+      -90.2,
+      68.9
+     ],
+     [
+      8.1,
+      51.2
+     ],
+     [
+      22.5,
+      48.4
+     ],
+     [
+      25.1,
+      58.4
+     ],
+     [
+      36.9,
+      56.2
+     ],
+     [
+      39.5,
+      55.7
+     ],
+     [
+      51.3,
+      53.5
+     ],
+     [
+      53.4,
+      53.1
+     ],
+     [
+      65.7,
+      50.8
+     ],
+     [
+      64.0,
+      40.4
+     ],
+     [
+      105.5,
+      32.4
+     ],
+     [
+      106.7,
+      21.7
+     ],
+     [
+      104.1,
+      -24.8
+     ],
+     [
+      100.1,
+      -40.7
+     ],
+     [
+      94.7,
+      -39.5
+     ],
+     [
+      92.1,
+      -50.9
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "rogers_arena",
+  "name": "Rogers Arena",
+  "city": "Vancouver",
+  "category": "stadium",
+  "lat": 49.27785,
+  "lon": -123.10884,
+  "x": -17402.8,
+  "z": -7545.9,
+  "yaw": 2.2166,
+  "hasYaw": true,
+  "heightM": 33,
+  "footprint": [
+   166,
+   121
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 143.0,
+  "viewRange": 4200.0,
+  "reward": 2500,
+  "blurb": "Where the Canucks play: 18,900 seats squeezed between the downtown viaducts.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 32.9,
+    "poly": [
+     [
+      -9.2,
+      -67.1
+     ],
+     [
+      -12.5,
+      -65.8
+     ],
+     [
+      -42.1,
+      -42.8
+     ],
+     [
+      -46.6,
+      -39.3
+     ],
+     [
+      -63.5,
+      -26.3
+     ],
+     [
+      -86.9,
+      -8.2
+     ],
+     [
+      -90.8,
+      -4.8
+     ],
+     [
+      -92.2,
+      -2.8
+     ],
+     [
+      -93.7,
+      -0.7
+     ],
+     [
+      -95.0,
+      3.9
+     ],
+     [
+      -93.4,
+      9.1
+     ],
+     [
+      -87.7,
+      13.3
+     ],
+     [
+      -69.5,
+      24.5
+     ],
+     [
+      -65.3,
+      27.1
+     ],
+     [
+      -61.0,
+      29.8
+     ],
+     [
+      -50.4,
+      33.3
+     ],
+     [
+      -44.1,
+      39.0
+     ],
+     [
+      -37.5,
+      42.2
+     ],
+     [
+      -27.8,
+      45.0
+     ],
+     [
+      23.9,
+      54.7
+     ],
+     [
+      29.2,
+      54.8
+     ],
+     [
+      66.7,
+      55.1
+     ],
+     [
+      72.9,
+      55.1
+     ],
+     [
+      74.2,
+      -13.7
+     ],
+     [
+      67.5,
+      -13.9
+     ],
+     [
+      66.1,
+      -13.9
+     ],
+     [
+      63.9,
+      -20.3
+     ],
+     [
+      60.4,
+      -26.6
+     ],
+     [
+      55.4,
+      -30.9
+     ],
+     [
+      47.5,
+      -36.6
+     ],
+     [
+      42.1,
+      -40.6
+     ],
+     [
+      20.8,
+      -56.2
+     ],
+     [
+      16.6,
+      -56.9
+     ],
+     [
+      3.5,
+      -59.1
+     ],
+     [
+      1.9,
+      -71.3
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "science_world",
+  "name": "Science World",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.27341,
+  "lon": -123.10364,
+  "x": -17023.9,
+  "z": -7052.1,
+  "yaw": 1.1345,
+  "hasYaw": true,
+  "heightM": 47,
+  "footprint": [
+   100,
+   81
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 130.0,
+  "viewRange": 3500.0,
+  "reward": 2500,
+  "blurb": "The mirrored golf ball of Expo 86: 766 triangles and 391 lights at the end of False Creek.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 13.5,
+    "poly": [
+     [
+      -8.7,
+      -26.7
+     ],
+     [
+      -19.4,
+      -28.3
+     ],
+     [
+      -30.8,
+      -26.8
+     ],
+     [
+      -30.2,
+      -24.0
+     ],
+     [
+      -35.9,
+      -21.3
+     ],
+     [
+      -36.6,
+      -22.0
+     ],
+     [
+      -42.8,
+      -17.2
+     ],
+     [
+      -47.7,
+      -10.6
+     ],
+     [
+      -50.9,
+      -2.4
+     ],
+     [
+      -51.8,
+      6.2
+     ],
+     [
+      -50.6,
+      15.7
+     ],
+     [
+      -47.0,
+      24.4
+     ],
+     [
+      -42.5,
+      30.4
+     ],
+     [
+      -36.6,
+      35.5
+     ],
+     [
+      -35.9,
+      34.1
+     ],
+     [
+      -28.7,
+      37.0
+     ],
+     [
+      -29.3,
+      39.6
+     ],
+     [
+      -19.7,
+      41.0
+     ],
+     [
+      -8.5,
+      39.1
+     ],
+     [
+      1.2,
+      33.6
+     ],
+     [
+      7.9,
+      27.3
+     ],
+     [
+      12.3,
+      18.4
+     ],
+     [
+      17.2,
+      20.0
+     ],
+     [
+      16.0,
+      23.3
+     ],
+     [
+      35.0,
+      32.2
+     ],
+     [
+      37.9,
+      25.0
+     ],
+     [
+      45.2,
+      27.7
+     ],
+     [
+      46.6,
+      22.3
+     ],
+     [
+      48.1,
+      16.4
+     ],
+     [
+      48.5,
+      5.8
+     ],
+     [
+      47.1,
+      -5.1
+     ],
+     [
+      45.0,
+      -4.6
+     ],
+     [
+      43.0,
+      -13.9
+     ],
+     [
+      44.8,
+      -15.0
+     ],
+     [
+      41.2,
+      -24.3
+     ],
+     [
+      35.3,
+      -33.7
+     ],
+     [
+      28.8,
+      -41.6
+     ],
+     [
+      30.0,
+      -43.0
+     ],
+     [
+      21.3,
+      -50.7
+     ],
+     [
+      15.0,
+      -41.2
+     ],
+     [
+      8.9,
+      -44.9
+     ],
+     [
+      -1.0,
+      -28.4
+     ],
+     [
+      4.7,
+      -24.1
+     ],
+     [
+      2.0,
+      -19.8
+     ]
+    ]
+   },
+   {
+    "h": 41.6,
+    "poly": [
+     [
+      15.0,
+      -41.2
+     ],
+     [
+      8.9,
+      -44.9
+     ],
+     [
+      -1.0,
+      -28.4
+     ],
+     [
+      4.7,
+      -24.1
+     ],
+     [
+      2.0,
+      -19.8
+     ],
+     [
+      -8.7,
+      -26.7
+     ],
+     [
+      -19.4,
+      -28.3
+     ],
+     [
+      -30.8,
+      -26.8
+     ],
+     [
+      -30.2,
+      -24.0
+     ],
+     [
+      -35.9,
+      -21.3
+     ],
+     [
+      -36.6,
+      -22.0
+     ],
+     [
+      -42.8,
+      -17.2
+     ],
+     [
+      -47.7,
+      -10.6
+     ],
+     [
+      -50.9,
+      -2.4
+     ],
+     [
+      -51.8,
+      6.2
+     ],
+     [
+      -50.6,
+      15.7
+     ],
+     [
+      -47.0,
+      24.4
+     ],
+     [
+      -42.5,
+      30.4
+     ],
+     [
+      -36.6,
+      35.5
+     ],
+     [
+      -35.9,
+      34.1
+     ],
+     [
+      -28.7,
+      37.0
+     ],
+     [
+      -29.3,
+      39.6
+     ],
+     [
+      -19.7,
+      41.0
+     ],
+     [
+      -8.5,
+      39.1
+     ],
+     [
+      1.2,
+      33.6
+     ],
+     [
+      7.9,
+      27.3
+     ],
+     [
+      12.3,
+      18.4
+     ],
+     [
+      17.2,
+      20.0
+     ],
+     [
+      16.0,
+      23.3
+     ],
+     [
+      35.0,
+      32.2
+     ],
+     [
+      37.9,
+      25.0
+     ],
+     [
+      21.9,
+      19.8
+     ],
+     [
+      23.1,
+      16.5
+     ],
+     [
+      18.3,
+      15.1
+     ],
+     [
+      19.5,
+      11.9
+     ],
+     [
+      19.8,
+      6.1
+     ],
+     [
+      19.2,
+      -0.7
+     ],
+     [
+      17.7,
+      -6.8
+     ],
+     [
+      14.7,
+      -13.3
+     ],
+     [
+      11.2,
+      -18.1
+     ],
+     [
+      8.6,
+      -21.1
+     ],
+     [
+      5.7,
+      -23.7
+     ],
+     [
+      8.9,
+      -27.4
+     ],
+     [
+      6.2,
+      -29.5
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sfu_burnaby",
+  "name": "Simon Fraser University (Burnaby Mountain campus)",
+  "city": "Burnaby",
+  "category": "campus",
+  "lat": 49.278881,
+  "lon": -122.917399,
+  "x": -3453.7,
+  "z": -7660.5,
+  "yaw": 1.5708,
+  "hasYaw": true,
+  "heightM": 20,
+  "footprint": [
+   150,
+   150
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 135.0,
+  "viewRange": 3800.0,
+  "reward": 2500,
+  "blurb": "Arthur Erickson's concrete campus in the clouds, 365 m up on Burnaby Mountain. You may know it from a science fiction film or ten.",
+  "parts": [
+   {
+    "name": "campus_centre",
+    "x": -3668.8,
+    "z": -7706.8,
+    "lat": 49.279297,
+    "lon": -122.920352
+   }
+  ],
+  "standIn": [
+   {
+    "h": 12.9,
+    "poly": [
+     [
+      14.5,
+      52.5
+     ],
+     [
+      81.7,
+      68.5
+     ],
+     [
+      111.9,
+      75.7
+     ],
+     [
+      127.7,
+      9.8
+     ],
+     [
+      143.2,
+      -55.0
+     ],
+     [
+      13.7,
+      -85.8
+     ],
+     [
+      6.6,
+      -56.0
+     ],
+     [
+      -1.6,
+      -21.9
+     ],
+     [
+      -5.2,
+      -6.7
+     ],
+     [
+      -17.6,
+      44.9
+     ],
+     [
+      12.9,
+      52.2
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "skybridge",
+  "name": "SkyBridge (SkyTrain)",
+  "city": "New Westminster / Surrey",
+  "category": "bridge",
+  "lat": 49.20545,
+  "lon": -122.89635,
+  "x": -1920.0,
+  "z": 506.0,
+  "yaw": 1.9199,
+  "hasYaw": true,
+  "heightM": 123,
+  "footprint": [
+   616,
+   12
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 368.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Trains only: when it opened in 1990 this was the longest transit-only cable-stayed bridge in the world.",
+  "parts": []
+ },
+ {
+  "id": "surrey_central",
+  "name": "Surrey Central City tower + Civic Plaza",
+  "city": "Surrey",
+  "category": "tower",
+  "lat": 49.1868,
+  "lon": -122.8495,
+  "x": 1493.7,
+  "z": 2580.2,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 130,
+  "footprint": [
+   200,
+   150
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 160.0,
+  "viewRange": 9800.0,
+  "reward": 2500,
+  "blurb": "Bing Thom's curving glass tower over a mall and a university, the anchor of Surrey's growing downtown.",
+  "parts": [
+   {
+    "name": "city_hall",
+    "x": 1515.5,
+    "z": 2080.0,
+    "lat": 49.191297,
+    "lon": -122.849201
+   },
+   {
+    "name": "city_centre_library",
+    "x": 1503.0,
+    "z": 2157.5,
+    "lat": 49.1906,
+    "lon": -122.849373
+   }
+  ],
+  "standIn": [
+   {
+    "h": 10.1,
+    "poly": [
+     [
+      83.5,
+      -52.2
+     ],
+     [
+      83.5,
+      -53.5
+     ],
+     [
+      76.4,
+      -53.4
+     ],
+     [
+      76.5,
+      -78.6
+     ],
+     [
+      76.4,
+      -88.0
+     ],
+     [
+      84.6,
+      -90.1
+     ],
+     [
+      93.9,
+      -93.1
+     ],
+     [
+      118.3,
+      -103.4
+     ],
+     [
+      106.2,
+      -105.4
+     ],
+     [
+      97.2,
+      -107.3
+     ],
+     [
+      88.3,
+      -110.0
+     ],
+     [
+      80.0,
+      -112.6
+     ],
+     [
+      72.8,
+      -115.3
+     ],
+     [
+      69.1,
+      -110.4
+     ],
+     [
+      65.5,
+      -106.2
+     ],
+     [
+      62.0,
+      -102.3
+     ],
+     [
+      58.7,
+      -98.5
+     ],
+     [
+      54.8,
+      -94.8
+     ],
+     [
+      50.7,
+      -91.7
+     ],
+     [
+      47.0,
+      -89.5
+     ],
+     [
+      46.9,
+      -87.2
+     ],
+     [
+      41.7,
+      -87.9
+     ],
+     [
+      40.1,
+      -88.1
+     ],
+     [
+      38.3,
+      -88.9
+     ],
+     [
+      35.0,
+      -90.3
+     ],
+     [
+      32.2,
+      -92.3
+     ],
+     [
+      29.8,
+      -94.6
+     ],
+     [
+      28.0,
+      -97.2
+     ],
+     [
+      26.3,
+      -100.4
+     ],
+     [
+      24.6,
+      -105.3
+     ],
+     [
+      23.6,
+      -109.1
+     ],
+     [
+      22.8,
+      -115.4
+     ],
+     [
+      22.7,
+      -118.0
+     ],
+     [
+      22.4,
+      -122.4
+     ],
+     [
+      22.7,
+      -129.7
+     ],
+     [
+      23.1,
+      -135.1
+     ],
+     [
+      18.8,
+      -137.2
+     ],
+     [
+      18.8,
+      -138.0
+     ],
+     [
+      16.2,
+      -139.3
+     ],
+     [
+      17.1,
+      -145.3
+     ],
+     [
+      8.4,
+      -149.8
+     ],
+     [
+      9.1,
+      -151.7
+     ],
+     [
+      3.9,
+      -149.9
+     ],
+     [
+      0.5,
+      -148.4
+     ],
+     [
+      -7.6,
+      -153.4
+     ],
+     [
+      -5.3,
+      -157.4
+     ],
+     [
+      -20.6,
+      -165.2
+     ],
+     [
+      -32.3,
+      -171.2
+     ],
+     [
+      -35.4,
+      -171.8
+     ],
+     [
+      -37.5,
+      -171.8
+     ],
+     [
+      -40.6,
+      -170.7
+     ],
+     [
+      -42.9,
+      -168.9
+     ],
+     [
+      -48.1,
+      -162.7
+     ],
+     [
+      -56.6,
+      -154.2
+     ],
+     [
+      -57.0,
+      -154.6
+     ],
+     [
+      -88.9,
+      -118.9
+     ],
+     [
+      -100.6,
+      -104.4
+     ],
+     [
+      -76.4,
+      -90.8
+     ],
+     [
+      -70.6,
+      -86.6
+     ],
+     [
+      -65.5,
+      -84.0
+     ],
+     [
+      -53.1,
+      -78.3
+     ],
+     [
+      -38.4,
+      -70.2
+     ],
+     [
+      -35.3,
+      -68.3
+     ],
+     [
+      -27.5,
+      -54.7
+     ],
+     [
+      -31.4,
+      -44.3
+     ],
+     [
+      -33.2,
+      -40.8
+     ],
+     [
+      -36.1,
+      -35.3
+     ],
+     [
+      -74.2,
+      37.1
+     ],
+     [
+      -76.5,
+      41.4
+     ],
+     [
+      -79.1,
+      40.0
+     ],
+     [
+      -80.8,
+      43.9
+     ],
+     [
+      -83.5,
+      48.2
+     ],
+     [
+      -113.6,
+      32.0
+     ],
+     [
+      -140.2,
+      82.4
+     ],
+     [
+      -11.8,
+      152.9
+     ],
+     [
+      -7.8,
+      145.7
+     ],
+     [
+      44.1,
+      174.5
+     ],
+     [
+      62.2,
+      156.7
+     ],
+     [
+      65.3,
+      159.8
+     ],
+     [
+      103.1,
+      160.1
+     ],
+     [
+      105.0,
+      160.1
+     ],
+     [
+      113.2,
+      160.1
+     ],
+     [
+      141.3,
+      160.3
+     ],
+     [
+      159.3,
+      160.4
+     ],
+     [
+      164.9,
+      160.5
+     ],
+     [
+      165.2,
+      125.5
+     ],
+     [
+      166.3,
+      125.4
+     ],
+     [
+      166.6,
+      92.7
+     ],
+     [
+      164.8,
+      92.7
+     ],
+     [
+      164.7,
+      89.5
+     ],
+     [
+      156.4,
+      89.6
+     ],
+     [
+      156.4,
+      88.5
+     ],
+     [
+      156.4,
+      86.6
+     ],
+     [
+      158.8,
+      86.7
+     ],
+     [
+      158.7,
+      78.4
+     ],
+     [
+      157.1,
+      78.3
+     ],
+     [
+      157.2,
+      73.3
+     ],
+     [
+      158.6,
+      73.4
+     ],
+     [
+      158.6,
+      67.2
+     ],
+     [
+      158.7,
+      61.8
+     ],
+     [
+      156.9,
+      61.8
+     ],
+     [
+      157.2,
+      22.0
+     ],
+     [
+      158.4,
+      21.1
+     ],
+     [
+      158.4,
+      16.0
+     ],
+     [
+      157.3,
+      14.6
+     ],
+     [
+      157.3,
+      11.6
+     ],
+     [
+      160.2,
+      11.6
+     ],
+     [
+      160.7,
+      11.5
+     ],
+     [
+      161.1,
+      11.3
+     ],
+     [
+      161.4,
+      11.0
+     ],
+     [
+      162.0,
+      10.2
+     ],
+     [
+      162.3,
+      9.3
+     ],
+     [
+      162.9,
+      8.0
+     ],
+     [
+      162.9,
+      -3.5
+     ],
+     [
+      164.7,
+      -3.5
+     ],
+     [
+      164.7,
+      -4.7
+     ],
+     [
+      165.3,
+      -4.7
+     ],
+     [
+      165.3,
+      -8.6
+     ],
+     [
+      165.4,
+      -14.4
+     ],
+     [
+      165.5,
+      -33.4
+     ],
+     [
+      166.3,
+      -33.5
+     ],
+     [
+      166.9,
+      -34.3
+     ],
+     [
+      167.1,
+      -49.1
+     ],
+     [
+      166.8,
+      -49.7
+     ],
+     [
+      166.2,
+      -50.3
+     ],
+     [
+      165.3,
+      -50.8
+     ],
+     [
+      164.4,
+      -51.2
+     ],
+     [
+      169.4,
+      -51.2
+     ],
+     [
+      164.6,
+      -66.4
+     ],
+     [
+      134.0,
+      -66.9
+     ],
+     [
+      133.7,
+      -67.6
+     ],
+     [
+      133.2,
+      -68.3
+     ],
+     [
+      132.8,
+      -68.5
+     ],
+     [
+      127.2,
+      -68.5
+     ],
+     [
+      126.6,
+      -67.8
+     ],
+     [
+      125.3,
+      -62.8
+     ],
+     [
+      127.3,
+      -62.8
+     ],
+     [
+      127.4,
+      -58.4
+     ],
+     [
+      126.1,
+      -58.4
+     ],
+     [
+      126.2,
+      -53.8
+     ],
+     [
+      116.3,
+      -53.8
+     ],
+     [
+      116.2,
+      -55.7
+     ],
+     [
+      115.2,
+      -56.5
+     ],
+     [
+      109.8,
+      -56.4
+     ],
+     [
+      109.1,
+      -55.6
+     ],
+     [
+      109.1,
+      -54.0
+     ],
+     [
+      95.4,
+      -54.1
+     ],
+     [
+      95.4,
+      -52.1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "amazing_brentwood",
+  "name": "The Amazing Brentwood towers",
+  "city": "Burnaby",
+  "category": "mall",
+  "lat": 49.2672,
+  "lon": -123.0012,
+  "x": -9559.7,
+  "z": -6361.4,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 187,
+  "footprint": [
+   390,
+   360
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 255.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Three glass towers close to 190 m tall rising straight out of a shopping plaza: Burnaby's new skyline.",
+  "parts": [
+   {
+    "name": "brentwood_one",
+    "x": -9661.2,
+    "z": -6420.0,
+    "lat": 49.267727,
+    "lon": -123.002593
+   },
+   {
+    "name": "brentwood_two",
+    "x": -9539.0,
+    "z": -6310.8,
+    "lat": 49.266745,
+    "lon": -123.000916
+   },
+   {
+    "name": "brentwood_three",
+    "x": -9453.3,
+    "z": -6313.4,
+    "lat": 49.266768,
+    "lon": -122.999739
+   }
+  ],
+  "standIn": [
+   {
+    "h": 16.8,
+    "poly": [
+     [
+      -118.5,
+      39.0
+     ],
+     [
+      -111.4,
+      45.0
+     ],
+     [
+      -108.5,
+      47.6
+     ],
+     [
+      -106.1,
+      46.3
+     ],
+     [
+      -96.7,
+      48.4
+     ],
+     [
+      -95.6,
+      46.5
+     ],
+     [
+      -92.6,
+      42.0
+     ],
+     [
+      -91.0,
+      42.5
+     ],
+     [
+      -86.6,
+      29.2
+     ],
+     [
+      -84.3,
+      22.8
+     ],
+     [
+      -83.6,
+      21.8
+     ],
+     [
+      -80.7,
+      16.9
+     ],
+     [
+      -69.7,
+      2.5
+     ],
+     [
+      -58.2,
+      -10.5
+     ],
+     [
+      -54.8,
+      -13.9
+     ],
+     [
+      -51.8,
+      -16.5
+     ],
+     [
+      -51.1,
+      -13.5
+     ],
+     [
+      -50.3,
+      -9.8
+     ],
+     [
+      -49.5,
+      -6.2
+     ],
+     [
+      -48.8,
+      -5.0
+     ],
+     [
+      -50.7,
+      -5.1
+     ],
+     [
+      -50.5,
+      4.2
+     ],
+     [
+      -38.0,
+      9.6
+     ],
+     [
+      -36.2,
+      7.4
+     ],
+     [
+      -20.7,
+      14.2
+     ],
+     [
+      -12.0,
+      5.6
+     ],
+     [
+      -10.6,
+      7.2
+     ],
+     [
+      -7.3,
+      3.8
+     ],
+     [
+      -5.4,
+      5.5
+     ],
+     [
+      8.1,
+      -8.0
+     ],
+     [
+      4.9,
+      -11.4
+     ],
+     [
+      12.9,
+      -19.3
+     ],
+     [
+      -0.8,
+      -31.5
+     ],
+     [
+      -14.1,
+      -45.5
+     ],
+     [
+      -10.8,
+      -48.9
+     ],
+     [
+      -5.1,
+      -54.4
+     ],
+     [
+      -4.7,
+      -54.8
+     ],
+     [
+      -4.2,
+      -54.4
+     ],
+     [
+      -1.4,
+      -57.2
+     ],
+     [
+      -1.9,
+      -57.7
+     ],
+     [
+      1.0,
+      -60.3
+     ],
+     [
+      2.0,
+      -61.3
+     ],
+     [
+      -0.2,
+      -64.0
+     ],
+     [
+      -2.0,
+      -66.3
+     ],
+     [
+      -2.9,
+      -65.4
+     ],
+     [
+      -9.3,
+      -59.1
+     ],
+     [
+      -12.2,
+      -56.1
+     ],
+     [
+      -12.6,
+      -56.6
+     ],
+     [
+      -15.7,
+      -53.8
+     ],
+     [
+      -17.6,
+      -52.1
+     ],
+     [
+      -19.2,
+      -57.7
+     ],
+     [
+      -21.7,
+      -65.9
+     ],
+     [
+      -24.8,
+      -65.2
+     ],
+     [
+      -26.7,
+      -64.7
+     ],
+     [
+      -34.3,
+      -76.9
+     ],
+     [
+      -49.4,
+      -71.1
+     ],
+     [
+      -49.6,
+      -64.8
+     ],
+     [
+      -49.5,
+      -55.8
+     ],
+     [
+      -62.8,
+      -47.9
+     ],
+     [
+      -63.3,
+      -59.0
+     ],
+     [
+      -62.9,
+      -67.1
+     ],
+     [
+      -64.3,
+      -67.0
+     ],
+     [
+      -65.1,
+      -74.6
+     ],
+     [
+      -84.7,
+      -74.7
+     ],
+     [
+      -103.7,
+      -74.9
+     ],
+     [
+      -103.6,
+      -77.0
+     ],
+     [
+      -116.7,
+      -77.0
+     ],
+     [
+      -120.6,
+      -77.1
+     ],
+     [
+      -120.6,
+      -75.9
+     ],
+     [
+      -120.6,
+      -66.5
+     ],
+     [
+      -118.5,
+      -66.4
+     ],
+     [
+      -118.7,
+      -57.2
+     ],
+     [
+      -117.9,
+      -57.2
+     ],
+     [
+      -118.0,
+      -48.4
+     ],
+     [
+      -120.5,
+      -48.4
+     ],
+     [
+      -120.6,
+      18.2
+     ],
+     [
+      -116.6,
+      18.2
+     ],
+     [
+      -119.7,
+      26.9
+     ],
+     [
+      -122.0,
+      35.1
+     ]
+    ]
+   },
+   {
+    "h": 24.5,
+    "poly": [
+     [
+      -18.1,
+      -35.8
+     ],
+     [
+      -31.7,
+      -31.3
+     ],
+     [
+      -48.5,
+      -22.6
+     ],
+     [
+      -47.0,
+      -20.1
+     ],
+     [
+      -51.8,
+      -16.5
+     ],
+     [
+      -51.1,
+      -13.5
+     ],
+     [
+      -50.3,
+      -9.8
+     ],
+     [
+      -49.5,
+      -6.2
+     ],
+     [
+      -33.9,
+      -6.4
+     ],
+     [
+      -30.0,
+      -6.4
+     ],
+     [
+      -27.1,
+      -10.1
+     ],
+     [
+      -25.1,
+      -8.0
+     ],
+     [
+      -12.0,
+      5.6
+     ],
+     [
+      -10.6,
+      7.2
+     ],
+     [
+      -7.3,
+      3.8
+     ],
+     [
+      -5.4,
+      5.5
+     ],
+     [
+      8.1,
+      -8.0
+     ],
+     [
+      4.9,
+      -11.4
+     ],
+     [
+      -11.6,
+      -28.0
+     ],
+     [
+      -14.7,
+      -25.4
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "tsawwassen_ferry_terminal",
+  "name": "Tsawwassen ferry terminal + causeway",
+  "city": "Delta",
+  "category": "transport",
+  "lat": 49.008802,
+  "lon": -123.12797,
+  "x": -18796.6,
+  "z": 22376.0,
+  "yaw": 0.7854,
+  "hasYaw": true,
+  "heightM": 15,
+  "footprint": [
+   1183,
+   374
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Three kilometres out to sea on a causeway: the biggest terminal of BC Ferries, gateway to Victoria and the Gulf Islands.",
+  "parts": []
+ },
+ {
+  "id": "vancouver_art_gallery",
+  "name": "Vancouver Art Gallery",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28285,
+  "lon": -123.12062,
+  "x": -18261.1,
+  "z": -8101.9,
+  "yaw": 0.7854,
+  "hasYaw": true,
+  "heightM": 30,
+  "footprint": [
+   90,
+   55
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 105.0,
+  "viewRange": 2200.0,
+  "reward": 2500,
+  "blurb": "Once the provincial courthouse, guarded by stone lions. Its steps are the city's favourite meeting place and soapbox.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 14.9,
+    "poly": [
+     [
+      -39.6,
+      29.4
+     ],
+     [
+      -35.8,
+      33.4
+     ],
+     [
+      -29.3,
+      26.8
+     ],
+     [
+      -18.4,
+      15.7
+     ],
+     [
+      -11.4,
+      8.5
+     ],
+     [
+      -4.7,
+      14.9
+     ],
+     [
+      9.3,
+      27.9
+     ],
+     [
+      11.1,
+      26.2
+     ],
+     [
+      13.0,
+      27.8
+     ],
+     [
+      14.3,
+      28.3
+     ],
+     [
+      15.8,
+      28.4
+     ],
+     [
+      17.0,
+      28.1
+     ],
+     [
+      18.3,
+      27.4
+     ],
+     [
+      19.2,
+      26.4
+     ],
+     [
+      19.6,
+      25.1
+     ],
+     [
+      19.6,
+      23.8
+     ],
+     [
+      19.2,
+      22.4
+     ],
+     [
+      18.2,
+      21.3
+     ],
+     [
+      19.2,
+      20.4
+     ],
+     [
+      24.7,
+      25.6
+     ],
+     [
+      32.0,
+      18.3
+     ],
+     [
+      31.5,
+      17.9
+     ],
+     [
+      39.8,
+      9.1
+     ],
+     [
+      40.3,
+      9.6
+     ],
+     [
+      47.3,
+      2.5
+     ],
+     [
+      33.6,
+      -10.9
+     ],
+     [
+      31.6,
+      -12.7
+     ],
+     [
+      32.2,
+      -13.5
+     ],
+     [
+      31.6,
+      -14.2
+     ],
+     [
+      34.6,
+      -17.2
+     ],
+     [
+      29.5,
+      -22.3
+     ],
+     [
+      23.0,
+      -28.7
+     ],
+     [
+      20.1,
+      -25.8
+     ],
+     [
+      19.4,
+      -26.5
+     ],
+     [
+      19.1,
+      -26.1
+     ],
+     [
+      14.2,
+      -30.8
+     ],
+     [
+      3.9,
+      -40.9
+     ],
+     [
+      -3.3,
+      -34.0
+     ],
+     [
+      -2.8,
+      -33.5
+     ],
+     [
+      -11.7,
+      -24.9
+     ],
+     [
+      -12.1,
+      -25.3
+     ],
+     [
+      -19.7,
+      -17.9
+     ],
+     [
+      -16.2,
+      -14.3
+     ],
+     [
+      -21.4,
+      -8.9
+     ],
+     [
+      -25.2,
+      -4.9
+     ],
+     [
+      -28.3,
+      -8.0
+     ],
+     [
+      -35.4,
+      -1.1
+     ],
+     [
+      -46.3,
+      9.5
+     ],
+     [
+      -52.9,
+      15.9
+     ],
+     [
+      -49.5,
+      19.5
+     ],
+     [
+      -52.7,
+      22.6
+     ],
+     [
+      -47.7,
+      27.9
+     ],
+     [
+      -42.9,
+      32.8
+     ]
+    ]
+   },
+   {
+    "h": 21.3,
+    "poly": [
+     [
+      8.5,
+      11.2
+     ],
+     [
+      9.2,
+      10.5
+     ],
+     [
+      16.5,
+      3.0
+     ],
+     [
+      24.7,
+      -5.6
+     ],
+     [
+      31.6,
+      -12.7
+     ],
+     [
+      32.2,
+      -13.5
+     ],
+     [
+      31.6,
+      -14.2
+     ],
+     [
+      20.1,
+      -25.8
+     ],
+     [
+      19.4,
+      -26.5
+     ],
+     [
+      19.1,
+      -26.1
+     ],
+     [
+      12.0,
+      -18.7
+     ],
+     [
+      3.4,
+      -9.9
+     ],
+     [
+      -4.0,
+      -2.2
+     ],
+     [
+      -4.7,
+      -1.5
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "vancouver_city_hall",
+  "name": "Vancouver City Hall",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.26089,
+  "lon": -123.113956,
+  "x": -17775.5,
+  "z": -5659.7,
+  "yaw": 0.0,
+  "hasYaw": true,
+  "heightM": 60,
+  "footprint": [
+   77,
+   37
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 98.0,
+  "viewRange": 4500.0,
+  "reward": 2500,
+  "blurb": "An Art Deco tower from 1936 with a neon clock on every side, looking north over downtown from 12th Avenue.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 17.0,
+    "poly": [
+     [
+      -30.9,
+      11.0
+     ],
+     [
+      -30.9,
+      14.1
+     ],
+     [
+      -16.0,
+      14.8
+     ],
+     [
+      -15.9,
+      12.0
+     ],
+     [
+      -9.0,
+      12.3
+     ],
+     [
+      -8.5,
+      18.5
+     ],
+     [
+      -4.2,
+      18.8
+     ],
+     [
+      -2.6,
+      17.4
+     ],
+     [
+      2.1,
+      17.5
+     ],
+     [
+      2.7,
+      19.1
+     ],
+     [
+      7.0,
+      19.1
+     ],
+     [
+      7.2,
+      12.3
+     ],
+     [
+      14.5,
+      12.4
+     ],
+     [
+      14.5,
+      15.4
+     ],
+     [
+      29.9,
+      15.8
+     ],
+     [
+      29.9,
+      12.7
+     ],
+     [
+      34.3,
+      12.5
+     ],
+     [
+      34.5,
+      9.5
+     ],
+     [
+      38.2,
+      9.6
+     ],
+     [
+      38.6,
+      -6.3
+     ],
+     [
+      34.9,
+      -6.4
+     ],
+     [
+      35.0,
+      -10.9
+     ],
+     [
+      31.2,
+      -11.0
+     ],
+     [
+      31.1,
+      -14.4
+     ],
+     [
+      15.3,
+      -14.8
+     ],
+     [
+      15.1,
+      -11.1
+     ],
+     [
+      8.1,
+      -11.4
+     ],
+     [
+      8.1,
+      -18.1
+     ],
+     [
+      3.7,
+      -18.5
+     ],
+     [
+      -1.7,
+      -18.5
+     ],
+     [
+      -4.1,
+      -18.5
+     ],
+     [
+      -7.9,
+      -18.5
+     ],
+     [
+      -8.2,
+      -12.0
+     ],
+     [
+      -15.2,
+      -12.2
+     ],
+     [
+      -15.3,
+      -15.7
+     ],
+     [
+      -29.9,
+      -16.1
+     ],
+     [
+      -30.0,
+      -12.6
+     ],
+     [
+      -34.6,
+      -12.7
+     ],
+     [
+      -34.7,
+      -8.2
+     ],
+     [
+      -38.3,
+      -8.2
+     ],
+     [
+      -38.5,
+      -3.9
+     ],
+     [
+      -38.5,
+      -1.3
+     ],
+     [
+      -38.7,
+      1.6
+     ],
+     [
+      -38.7,
+      6.2
+     ],
+     [
+      -35.2,
+      6.4
+     ],
+     [
+      -35.2,
+      10.8
+     ]
+    ]
+   },
+   {
+    "h": 47.5,
+    "poly": [
+     [
+      -5.4,
+      -7.9
+     ],
+     [
+      -5.8,
+      6.6
+     ],
+     [
+      5.9,
+      7.0
+     ],
+     [
+      6.2,
+      -7.6
+     ]
+    ]
+   },
+   {
+    "h": 48.0,
+    "poly": [
+     [
+      -2.0,
+      -1.7
+     ],
+     [
+      -2.2,
+      5.6
+     ],
+     [
+      2.5,
+      5.7
+     ],
+     [
+      2.8,
+      -1.6
+     ]
+    ]
+   },
+   {
+    "h": 47.2,
+    "poly": [
+     [
+      -7.2,
+      -8.0
+     ],
+     [
+      -7.3,
+      -7.3
+     ],
+     [
+      -7.8,
+      5.7
+     ],
+     [
+      -7.8,
+      6.5
+     ],
+     [
+      -5.8,
+      6.6
+     ],
+     [
+      -5.9,
+      9.0
+     ],
+     [
+      5.8,
+      9.4
+     ],
+     [
+      5.9,
+      7.0
+     ],
+     [
+      7.8,
+      7.1
+     ],
+     [
+      7.9,
+      6.3
+     ],
+     [
+      8.2,
+      -6.7
+     ],
+     [
+      8.3,
+      -7.6
+     ],
+     [
+      6.2,
+      -7.6
+     ],
+     [
+      6.2,
+      -9.8
+     ],
+     [
+      -5.4,
+      -10.1
+     ],
+     [
+      -5.4,
+      -7.9
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "convention_centre",
+  "name": "Vancouver Convention Centre (West) + Olympic Cauldron",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28908,
+  "lon": -123.11597,
+  "x": -17922.3,
+  "z": -8794.8,
+  "yaw": 1.9722,
+  "hasYaw": true,
+  "heightM": 25,
+  "footprint": [
+   203,
+   140
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 180.0,
+  "viewRange": 5100.0,
+  "reward": 2500,
+  "blurb": "A six-acre meadow for a roof, with the 2010 Olympic Cauldron standing next door on Jack Poole Plaza.",
+  "parts": [
+   {
+    "name": "olympic_cauldron",
+    "x": -18045.4,
+    "z": -8826.0,
+    "lat": 49.289361,
+    "lon": -123.11766
+   }
+  ],
+  "standIn": [
+   {
+    "h": 22.6,
+    "poly": [
+     [
+      -7.0,
+      73.9
+     ],
+     [
+      33.0,
+      90.8
+     ],
+     [
+      37.3,
+      84.1
+     ],
+     [
+      50.2,
+      61.4
+     ],
+     [
+      117.9,
+      -26.4
+     ],
+     [
+      59.8,
+      -51.0
+     ],
+     [
+      58.5,
+      -47.8
+     ],
+     [
+      37.6,
+      -56.4
+     ],
+     [
+      38.7,
+      -59.1
+     ],
+     [
+      -24.4,
+      -84.5
+     ],
+     [
+      -115.3,
+      3.1
+     ],
+     [
+      -81.4,
+      35.4
+     ],
+     [
+      -68.3,
+      47.9
+     ],
+     [
+      -11.9,
+      71.8
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "vancouver_house",
+  "name": "Vancouver House",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.2749,
+  "lon": -123.1309,
+  "x": -19010.1,
+  "z": -7217.8,
+  "yaw": 0.7854,
+  "hasYaw": true,
+  "heightM": 155,
+  "footprint": [
+   52,
+   40
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 86.0,
+  "viewRange": 11600.0,
+  "reward": 2500,
+  "blurb": "It starts as a triangle and ends as a rectangle. Bjarke Ingels' twisting tower squeezes in beside the Granville Bridge ramps.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 56.7,
+    "poly": [
+     [
+      -38.3,
+      2.5
+     ],
+     [
+      -10.1,
+      29.7
+     ],
+     [
+      -7.6,
+      32.5
+     ],
+     [
+      -23.3,
+      48.4
+     ],
+     [
+      -5.2,
+      66.8
+     ],
+     [
+      18.5,
+      -4.6
+     ],
+     [
+      35.2,
+      -55.1
+     ],
+     [
+      28.7,
+      -61.5
+     ],
+     [
+      -4.7,
+      -28.4
+     ]
+    ]
+   },
+   {
+    "h": 156.6,
+    "poly": [
+     [
+      -4.7,
+      -28.4
+     ],
+     [
+      -34.9,
+      2.7
+     ],
+     [
+      -14.1,
+      22.7
+     ],
+     [
+      16.1,
+      -8.4
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "vancouver_public_library",
+  "name": "Vancouver Public Library (Central Branch, Library Square)",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.27969,
+  "lon": -123.11552,
+  "x": -17889.5,
+  "z": -7750.5,
+  "yaw": 0.7854,
+  "hasYaw": true,
+  "heightM": 40,
+  "footprint": [
+   148,
+   78
+  ],
+  "priority": 1,
+  "replace": true,
+  "discoverRadius": 134.0,
+  "viewRange": 3700.0,
+  "reward": 2500,
+  "blurb": "Moshe Safdie's 1995 Library Square wraps nine floors of books in a wall that looks a lot like the Roman Colosseum.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 35.2,
+    "poly": [
+     [
+      -19.9,
+      -39.6
+     ],
+     [
+      -24.4,
+      -37.0
+     ],
+     [
+      -29.3,
+      -33.5
+     ],
+     [
+      -33.2,
+      -30.1
+     ],
+     [
+      -37.6,
+      -26.0
+     ],
+     [
+      -41.0,
+      -22.0
+     ],
+     [
+      -44.2,
+      -17.2
+     ],
+     [
+      -47.0,
+      -12.3
+     ],
+     [
+      -49.4,
+      -7.1
+     ],
+     [
+      -51.5,
+      -1.6
+     ],
+     [
+      -47.4,
+      -0.2
+     ],
+     [
+      -48.1,
+      1.7
+     ],
+     [
+      -48.9,
+      4.0
+     ],
+     [
+      -53.0,
+      2.9
+     ],
+     [
+      -53.3,
+      9.2
+     ],
+     [
+      -52.7,
+      12.2
+     ],
+     [
+      -52.1,
+      15.8
+     ],
+     [
+      -50.1,
+      21.5
+     ],
+     [
+      -46.8,
+      26.7
+     ],
+     [
+      -42.6,
+      30.9
+     ],
+     [
+      -37.4,
+      34.4
+     ],
+     [
+      -31.8,
+      36.5
+     ],
+     [
+      -25.5,
+      37.3
+     ],
+     [
+      -19.8,
+      37.5
+     ],
+     [
+      -19.1,
+      40.3
+     ],
+     [
+      -18.4,
+      43.1
+     ],
+     [
+      -24.3,
+      44.6
+     ],
+     [
+      -30.9,
+      45.1
+     ],
+     [
+      -38.3,
+      45.3
+     ],
+     [
+      -45.6,
+      44.5
+     ],
+     [
+      -52.4,
+      43.2
+     ],
+     [
+      -58.3,
+      41.5
+     ],
+     [
+      -59.4,
+      45.1
+     ],
+     [
+      -54.0,
+      46.9
+     ],
+     [
+      -54.5,
+      50.7
+     ],
+     [
+      -48.7,
+      51.6
+     ],
+     [
+      -49.3,
+      54.0
+     ],
+     [
+      -43.9,
+      54.7
+     ],
+     [
+      -44.0,
+      59.7
+     ],
+     [
+      -38.4,
+      60.1
+     ],
+     [
+      -38.3,
+      65.8
+     ],
+     [
+      -31.3,
+      65.3
+     ],
+     [
+      -25.4,
+      64.9
+     ],
+     [
+      -18.6,
+      64.6
+     ],
+     [
+      -18.6,
+      61.6
+     ],
+     [
+      -13.5,
+      61.1
+     ],
+     [
+      -14.2,
+      57.1
+     ],
+     [
+      -8.1,
+      55.6
+     ],
+     [
+      -8.6,
+      52.6
+     ],
+     [
+      -3.2,
+      50.4
+     ],
+     [
+      -4.6,
+      46.5
+     ],
+     [
+      0.6,
+      44.5
+     ],
+     [
+      5.9,
+      41.5
+     ],
+     [
+      3.8,
+      38.0
+     ],
+     [
+      10.9,
+      33.0
+     ],
+     [
+      19.1,
+      26.4
+     ],
+     [
+      26.6,
+      17.9
+     ],
+     [
+      32.9,
+      8.1
+     ],
+     [
+      36.2,
+      0.8
+     ],
+     [
+      37.9,
+      -4.2
+     ],
+     [
+      38.5,
+      -5.7
+     ],
+     [
+      39.4,
+      -4.8
+     ],
+     [
+      45.6,
+      1.7
+     ],
+     [
+      49.7,
+      -2.3
+     ],
+     [
+      54.6,
+      -7.3
+     ],
+     [
+      56.0,
+      -8.6
+     ],
+     [
+      58.6,
+      -11.2
+     ],
+     [
+      65.5,
+      -18.0
+     ],
+     [
+      67.6,
+      -20.1
+     ],
+     [
+      76.2,
+      -28.7
+     ],
+     [
+      67.9,
+      -36.8
+     ],
+     [
+      65.5,
+      -39.1
+     ],
+     [
+      56.5,
+      -48.0
+     ],
+     [
+      54.6,
+      -49.8
+     ],
+     [
+      45.6,
+      -58.6
+     ],
+     [
+      38.9,
+      -52.3
+     ],
+     [
+      34.3,
+      -50.7
+     ],
+     [
+      36.6,
+      -40.5
+     ],
+     [
+      37.0,
+      -36.2
+     ],
+     [
+      37.8,
+      -28.5
+     ],
+     [
+      37.1,
+      -18.6
+     ],
+     [
+      35.9,
+      -11.1
+     ],
+     [
+      33.0,
+      -12.2
+     ],
+     [
+      30.1,
+      -13.2
+     ],
+     [
+      29.8,
+      -18.5
+     ],
+     [
+      28.8,
+      -24.5
+     ],
+     [
+      26.6,
+      -30.0
+     ],
+     [
+      23.2,
+      -35.1
+     ],
+     [
+      18.8,
+      -39.5
+     ],
+     [
+      13.6,
+      -42.8
+     ],
+     [
+      8.0,
+      -44.7
+     ],
+     [
+      2.0,
+      -45.4
+     ],
+     [
+      -4.4,
+      -45.2
+     ],
+     [
+      -3.8,
+      -41.3
+     ],
+     [
+      -5.3,
+      -40.9
+     ],
+     [
+      -8.2,
+      -40.2
+     ],
+     [
+      -9.7,
+      -43.9
+     ],
+     [
+      -14.9,
+      -41.9
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "white_rock_pier",
+  "name": "White Rock Pier + the white rock",
+  "city": "White Rock",
+  "category": "pier",
+  "lat": 49.018853,
+  "lon": -122.80571,
+  "x": 4684.4,
+  "z": 21258.2,
+  "yaw": 0.0,
+  "hasYaw": true,
+  "heightM": 6,
+  "footprint": [
+   470,
+   6
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 300.0,
+  "viewRange": 11800.0,
+  "reward": 2500,
+  "blurb": "The longest pier in Canada, 470 m straight out into Semiahmoo Bay. The white rock itself, all 486 tonnes of it, sits on the beach nearby.",
+  "parts": [
+   {
+    "name": "pier_foot",
+    "x": 4685.0,
+    "z": 21026.3,
+    "lat": 49.020938,
+    "lon": -122.805702
+   },
+   {
+    "name": "pier_head",
+    "x": 4683.9,
+    "z": 21489.9,
+    "lat": 49.016769,
+    "lon": -122.805717
+   },
+   {
+    "name": "white_rock_boulder",
+    "x": 4918.5,
+    "z": 21142.5,
+    "lat": 49.019893,
+    "lon": -122.802497
+   }
+  ]
+ },
+ {
+  "id": "yvr_airport",
+  "name": "YVR Vancouver International Airport terminal + control tower",
+  "city": "Richmond (Sea Island)",
+  "category": "transport",
+  "lat": 49.193836,
+  "lon": -123.181979,
+  "x": -22731.9,
+  "z": 1797.7,
+  "yaw": 2.81,
+  "hasYaw": true,
+  "heightM": 25,
+  "footprint": [
+   753,
+   362
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "Vancouver International on Sea Island: green glass, cedar and totem poles, regularly voted the best airport in North America.",
+  "parts": [
+   {
+    "name": "control_tower",
+    "x": -22466.6,
+    "z": 1676.1,
+    "lat": 49.194929,
+    "lon": -123.178338
+   },
+   {
+    "name": "concourse_d_international",
+    "x": -22620.1,
+    "z": 1257.5,
+    "lat": 49.198693,
+    "lon": -123.180444
+   },
+   {
+    "name": "concourse_e_transborder",
+    "x": -22137.8,
+    "z": 1601.6,
+    "lat": 49.195599,
+    "lon": -123.173825
+   },
+   {
+    "name": "south_terminal",
+    "x": -21882.5,
+    "z": 3276.2,
+    "lat": 49.180541,
+    "lon": -123.170321
+   }
+  ]
+ },
+ {
+  "id": "riverview_bridge",
+  "name": "stal̕əw̓asəm (Riverview) Bridge - Pattullo Bridge replacement (old Pattullo closed Feb 2026)",
+  "city": "New Westminster / Surrey",
+  "category": "bridge",
+  "lat": 49.20818,
+  "lon": -122.89268,
+  "x": -1652.5,
+  "z": 202.4,
+  "yaw": 2.0595,
+  "hasYaw": true,
+  "heightM": 167,
+  "footprint": [
+   1230,
+   28
+  ],
+  "priority": 1,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 2500,
+  "blurb": "The newest crossing of the Fraser, fully open since 2026 in place of the old orange Pattullo arch. Its pylon stands 167 m tall.",
+  "parts": [
+   {
+    "name": "new_bridge_new_west_end",
+    "x": -2031.4,
+    "z": 6.2,
+    "lat": 49.209944,
+    "lon": -122.89788
+   },
+   {
+    "name": "new_bridge_surrey_end",
+    "x": -1273.9,
+    "z": 402.4,
+    "lat": 49.206382,
+    "lon": -122.887484
+   },
+   {
+    "name": "old_pattullo_centre",
+    "x": -1737.7,
+    "z": 282.9,
+    "lat": 49.207456,
+    "lon": -122.893848
+   }
+  ]
+ },
+ {
+  "id": "arthur_laing_bridge",
+  "name": "Arthur Laing Bridge",
+  "city": "Vancouver / Richmond (Sea Island)",
+  "category": "bridge",
+  "lat": 49.19816,
+  "lon": -123.13629,
+  "x": -19402.9,
+  "z": 1316.8,
+  "yaw": 0.3316,
+  "hasYaw": true,
+  "heightM": 22,
+  "footprint": [
+   1676,
+   22
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 1200,
+  "blurb": "The quick way to the airport: a 1975 box-girder bridge from Marpole across to Sea Island.",
+  "parts": []
+ },
+ {
+  "id": "brockton_point",
+  "name": "Brockton Point: totem poles + lighthouse (Stanley Park)",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.299227,
+  "lon": -123.121165,
+  "x": -18300.8,
+  "z": -9923.3,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 12,
+  "footprint": [
+   110,
+   98
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 150.0,
+  "viewRange": 2800.0,
+  "reward": 1200,
+  "blurb": "The most visited spot in Stanley Park: nine totem poles on the lawn and a little 1914 lighthouse out on the point.",
+  "parts": [
+   {
+    "name": "lighthouse",
+    "x": -17997.0,
+    "z": -10108.7,
+    "lat": 49.300894,
+    "lon": -123.116995
+   }
+  ]
+ },
+ {
+  "id": "capilano_suspension_bridge",
+  "name": "Capilano Suspension Bridge",
+  "city": "North Vancouver (District)",
+  "category": "nature",
+  "lat": 49.342901,
+  "lon": -123.115105,
+  "x": -17859.2,
+  "z": -14780.4,
+  "yaw": 1.8675,
+  "hasYaw": true,
+  "heightM": 70,
+  "footprint": [
+   137,
+   2
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 220.0,
+  "viewRange": 5200.0,
+  "reward": 1200,
+  "blurb": "137 m of swaying planks, 70 m above the Capilano River. People have been daring each other across since 1889.",
+  "parts": []
+ },
+ {
+  "id": "cleveland_dam",
+  "name": "Cleveland Dam",
+  "city": "North Vancouver (District)",
+  "category": "industrial",
+  "lat": 49.360218,
+  "lon": -123.11076,
+  "x": -17542.7,
+  "z": -16706.3,
+  "yaw": 1.9373,
+  "hasYaw": true,
+  "heightM": 91,
+  "footprint": [
+   195,
+   24
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 220.0,
+  "viewRange": 6800.0,
+  "reward": 1200,
+  "blurb": "A 91 m wall of concrete holding back Capilano Lake, with the twin peaks of the Lions framed above the water.",
+  "parts": [],
+  "treeFree": [
+   {
+    "x": -17653.0,
+    "z": -16692.4,
+    "bearing": 111.0,
+    "length": 196,
+    "width": 85
+   }
+  ]
+ },
+ {
+  "id": "cypress_mountain",
+  "name": "Cypress Mountain (Cypress Creek Lodge)",
+  "city": "West Vancouver",
+  "category": "mountain",
+  "lat": 49.395993,
+  "lon": -123.204599,
+  "x": -24380.1,
+  "z": -20685.0,
+  "yaw": 2.426,
+  "hasYaw": true,
+  "heightM": 15,
+  "footprint": [
+   77,
+   40
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 98.0,
+  "viewRange": 1900.0,
+  "reward": 1200,
+  "blurb": "Olympic freestyle and snowboard venue of 2010, with the best high lookout over the city on the way up.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 10.2,
+    "poly": [
+     [
+      -15.1,
+      -34.3
+     ],
+     [
+      -33.0,
+      -18.8
+     ],
+     [
+      -22.1,
+      -6.4
+     ],
+     [
+      -30.6,
+      1.0
+     ],
+     [
+      -14.7,
+      19.0
+     ],
+     [
+      -5.6,
+      11.1
+     ],
+     [
+      16.8,
+      36.5
+     ],
+     [
+      38.0,
+      18.1
+     ],
+     [
+      5.3,
+      -19.0
+     ],
+     [
+      -13.1,
+      -39.9
+     ],
+     [
+      -17.0,
+      -36.5
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "deep_cove",
+  "name": "Deep Cove",
+  "city": "North Vancouver (District)",
+  "category": "nature",
+  "lat": 49.327,
+  "lon": -122.9486,
+  "x": -5727.1,
+  "z": -13012.0,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 8,
+  "footprint": [
+   300,
+   200
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 250.0,
+  "viewRange": 7500.0,
+  "reward": 1200,
+  "blurb": "A quiet village on Indian Arm, known for kayaks, steep green mountains and very good doughnuts.",
+  "parts": [
+   {
+    "name": "village_node",
+    "x": -5847.8,
+    "z": -12989.7,
+    "lat": 49.326799,
+    "lon": -122.950257
+   }
+  ]
+ },
+ {
+  "id": "deltaport",
+  "name": "Deltaport container cranes (Roberts Bank)",
+  "city": "Delta",
+  "category": "industrial",
+  "lat": 49.02184,
+  "lon": -123.157277,
+  "x": -20932.0,
+  "z": 20926.0,
+  "yaw": 0.6109,
+  "hasYaw": true,
+  "heightM": 80,
+  "footprint": [
+   1400,
+   1210
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 800.0,
+  "viewRange": 12000.0,
+  "reward": 1200,
+  "blurb": "Canada's largest container terminal, a skyline of giant cranes at Roberts Bank loading ships for Asia.",
+  "parts": []
+ },
+ {
+  "id": "english_bay_inukshuk",
+  "name": "English Bay Inukshuk",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.284306,
+  "lon": -123.143728,
+  "x": -19944.8,
+  "z": -8263.9,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 6,
+  "footprint": [
+   4,
+   2
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 90.0,
+  "viewRange": 600.0,
+  "reward": 1200,
+  "blurb": "Six metres of stacked granite by Alvin Kanak, made for Expo 86 and the inspiration for the 2010 Olympic logo.",
+  "parts": []
+ },
+ {
+  "id": "fort_langley",
+  "name": "Fort Langley National Historic Site",
+  "city": "Langley (Township)",
+  "category": "monument",
+  "lat": 49.168,
+  "lon": -122.5721,
+  "x": 21706.1,
+  "z": 4671.0,
+  "yaw": 1.1694,
+  "hasYaw": true,
+  "heightM": 6,
+  "footprint": [
+   200,
+   80
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 200.0,
+  "viewRange": 5000.0,
+  "reward": 1200,
+  "blurb": "The birthplace of British Columbia: a Hudson's Bay Company fort behind a log palisade, where the colony was proclaimed in 1858.",
+  "parts": []
+ },
+ {
+  "id": "grouse_mountain_top",
+  "name": "Grouse Mountain: Peak Chalet + Eye of the Wind",
+  "city": "North Vancouver (District)",
+  "category": "mountain",
+  "lat": 49.379272,
+  "lon": -123.083366,
+  "x": -15546.6,
+  "z": -18825.4,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 15,
+  "footprint": [
+   60,
+   50
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 1500.0,
+  "viewRange": 6000.0,
+  "reward": 1200,
+  "blurb": "The Peak of Vancouver, 1,128 m up, with a wind turbine you can ride to the top of. The ski runs light up the city's night sky.",
+  "parts": [
+   {
+    "name": "eye_of_the_wind",
+    "x": -14866.8,
+    "z": -19740.1,
+    "lat": 49.387497,
+    "lon": -123.074036
+   },
+   {
+    "name": "skyride_peak_station",
+    "x": -15553.4,
+    "z": -18872.5,
+    "lat": 49.379696,
+    "lon": -123.083459
+   }
+  ]
+ },
+ {
+  "id": "gulf_of_georgia_cannery",
+  "name": "Gulf of Georgia Cannery (Steveston)",
+  "city": "Richmond",
+  "category": "industrial",
+  "lat": 49.124725,
+  "lon": -123.186943,
+  "x": -23093.6,
+  "z": 9483.8,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 12,
+  "footprint": [
+   83,
+   72
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 102.0,
+  "viewRange": 2100.0,
+  "reward": 1200,
+  "blurb": "The 'Monster Cannery' of 1894 on the Steveston waterfront, once the biggest salmon cannery in British Columbia.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 9.0,
+    "poly": [
+     [
+      -26.9,
+      -42.6
+     ],
+     [
+      -27.5,
+      37.3
+     ],
+     [
+      -25.5,
+      37.3
+     ],
+     [
+      -25.4,
+      39.5
+     ],
+     [
+      -24.4,
+      39.6
+     ],
+     [
+      -23.4,
+      40.5
+     ],
+     [
+      8.8,
+      41.2
+     ],
+     [
+      15.2,
+      37.8
+     ],
+     [
+      18.8,
+      37.9
+     ],
+     [
+      18.7,
+      36.4
+     ],
+     [
+      19.5,
+      36.4
+     ],
+     [
+      19.4,
+      23.9
+     ],
+     [
+      17.8,
+      24.0
+     ],
+     [
+      17.8,
+      23.6
+     ],
+     [
+      17.1,
+      23.5
+     ],
+     [
+      17.1,
+      22.8
+     ],
+     [
+      45.1,
+      23.1
+     ],
+     [
+      45.2,
+      10.1
+     ],
+     [
+      29.6,
+      9.9
+     ],
+     [
+      29.7,
+      5.6
+     ],
+     [
+      25.0,
+      5.4
+     ],
+     [
+      25.0,
+      3.7
+     ],
+     [
+      26.7,
+      3.7
+     ],
+     [
+      26.8,
+      -3.7
+     ],
+     [
+      24.5,
+      -3.7
+     ],
+     [
+      24.5,
+      -7.8
+     ],
+     [
+      21.4,
+      -7.8
+     ],
+     [
+      21.1,
+      -21.7
+     ],
+     [
+      21.4,
+      -42.5
+     ],
+     [
+      9.3,
+      -42.5
+     ],
+     [
+      -5.9,
+      -42.5
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "international_buddhist_temple",
+  "name": "International Buddhist Temple",
+  "city": "Richmond",
+  "category": "civic",
+  "lat": 49.133166,
+  "lon": -123.12355,
+  "x": -18474.6,
+  "z": 8545.0,
+  "yaw": 1.5708,
+  "hasYaw": true,
+  "heightM": 20,
+  "footprint": [
+   115,
+   44
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 118.0,
+  "viewRange": 2900.0,
+  "reward": 1200,
+  "blurb": "Golden roofs and vermilion columns on the Steveston Highway, modelled on the Forbidden City in Beijing.",
+  "parts": [],
+  "standIn": []
+ },
+ {
+  "id": "knight_street_bridge",
+  "name": "Knight Street Bridge",
+  "city": "Vancouver / Richmond",
+  "category": "bridge",
+  "lat": 49.20199,
+  "lon": -123.07744,
+  "x": -15114.8,
+  "z": 890.8,
+  "yaw": 0.0175,
+  "hasYaw": true,
+  "heightM": 28,
+  "footprint": [
+   1436,
+   28
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 1200,
+  "blurb": "A long concrete hump over the Fraser's North Arm and Mitchell Island, and the favourite shortcut of every truck heading for Richmond.",
+  "parts": []
+ },
+ {
+  "id": "lafarge_lake",
+  "name": "Lafarge Lake / Town Centre Park + Coquitlam Centre",
+  "city": "Coquitlam",
+  "category": "nature",
+  "lat": 49.286652,
+  "lon": -122.788775,
+  "x": 5918.3,
+  "z": -8524.8,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 2,
+  "footprint": [
+   328,
+   212
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 300.0,
+  "viewRange": 8200.0,
+  "reward": 1200,
+  "blurb": "A gravel pit turned city lake at the end of the SkyTrain line, lit by a hundred thousand lights every winter.",
+  "parts": [
+   {
+    "name": "coquitlam_centre_mall",
+    "x": 5238.5,
+    "z": -7584.2,
+    "lat": 49.278195,
+    "lon": -122.798106
+   }
+  ]
+ },
+ {
+  "id": "mount_seymour",
+  "name": "Mount Seymour ski area",
+  "city": "North Vancouver (District)",
+  "category": "mountain",
+  "lat": 49.3671,
+  "lon": -122.9483,
+  "x": -5705.2,
+  "z": -17471.7,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 10,
+  "footprint": [
+   300,
+   120
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 210.0,
+  "viewRange": 7500.0,
+  "reward": 1200,
+  "blurb": "A family ski hill at the end of thirteen kilometres of switchbacks, a thousand metres above Burrard Inlet.",
+  "parts": [
+   {
+    "name": "mystery_peak_express_base",
+    "x": -5725.9,
+    "z": -17589.6,
+    "lat": 49.36816,
+    "lon": -122.948584
+   },
+   {
+    "name": "road_end",
+    "x": -5748.2,
+    "z": -17265.9,
+    "lat": 49.36525,
+    "lon": -122.94889
+   }
+  ],
+  "treeFree": [
+   {
+    "x": -5723.8,
+    "z": -17579.8,
+    "bearing": 348.0,
+    "length": 650,
+    "width": 20
+   }
+  ]
+ },
+ {
+  "id": "museum_of_anthropology",
+  "name": "Museum of Anthropology at UBC",
+  "city": "UBC (Electoral Area A)",
+  "category": "campus",
+  "lat": 49.269498,
+  "lon": -123.259391,
+  "x": -28372.4,
+  "z": -6617.0,
+  "yaw": 0.384,
+  "hasYaw": true,
+  "heightM": 15,
+  "footprint": [
+   142,
+   98
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 160.0,
+  "viewRange": 3600.0,
+  "reward": 1200,
+  "blurb": "Arthur Erickson's 1976 concrete echo of a Haida longhouse, filled with totem poles and looking out to sea.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 4.9,
+    "poly": [
+     [
+      -56.2,
+      42.9
+     ],
+     [
+      -57.2,
+      45.3
+     ],
+     [
+      -42.6,
+      51.2
+     ],
+     [
+      -39.0,
+      52.7
+     ],
+     [
+      -40.5,
+      56.2
+     ],
+     [
+      -14.0,
+      67.0
+     ],
+     [
+      -3.7,
+      41.9
+     ],
+     [
+      4.9,
+      45.5
+     ],
+     [
+      6.2,
+      42.4
+     ],
+     [
+      14.9,
+      21.1
+     ],
+     [
+      36.9,
+      30.0
+     ],
+     [
+      43.4,
+      14.1
+     ],
+     [
+      70.6,
+      -52.2
+     ],
+     [
+      51.6,
+      -59.9
+     ],
+     [
+      47.2,
+      -49.3
+     ],
+     [
+      46.2,
+      -49.8
+     ],
+     [
+      27.8,
+      -57.3
+     ],
+     [
+      21.3,
+      -41.5
+     ],
+     [
+      0.9,
+      -49.7
+     ],
+     [
+      -5.3,
+      -34.5
+     ],
+     [
+      -9.1,
+      -36.1
+     ],
+     [
+      -5.8,
+      -44.1
+     ],
+     [
+      -16.4,
+      -48.4
+     ],
+     [
+      -22.7,
+      -33.2
+     ],
+     [
+      -29.2,
+      -35.9
+     ],
+     [
+      -36.6,
+      -17.9
+     ],
+     [
+      -43.4,
+      -1.2
+     ],
+     [
+      -45.8,
+      -2.2
+     ],
+     [
+      -47.2,
+      1.3
+     ],
+     [
+      -50.0,
+      0.2
+     ],
+     [
+      -51.5,
+      3.9
+     ],
+     [
+      -54.7,
+      2.6
+     ],
+     [
+      -56.2,
+      6.0
+     ],
+     [
+      -58.8,
+      4.9
+     ],
+     [
+      -66.1,
+      22.5
+     ],
+     [
+      -63.3,
+      23.6
+     ],
+     [
+      -64.6,
+      26.7
+     ],
+     [
+      -61.6,
+      27.9
+     ],
+     [
+      -63.0,
+      31.1
+     ],
+     [
+      -59.4,
+      32.6
+     ],
+     [
+      -61.0,
+      36.4
+     ],
+     [
+      -57.9,
+      37.7
+     ],
+     [
+      -59.4,
+      41.5
+     ],
+     [
+      -57.9,
+      42.1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "new_westminster_quay",
+  "name": "New Westminster Quay (River Market)",
+  "city": "New Westminster",
+  "category": "pier",
+  "lat": 49.200177,
+  "lon": -122.9115,
+  "x": -3023.8,
+  "z": 1092.5,
+  "yaw": 1.2566,
+  "hasYaw": true,
+  "heightM": 12,
+  "footprint": [
+   102,
+   53
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 111.0,
+  "viewRange": 2600.0,
+  "reward": 1200,
+  "blurb": "River Market on the Fraser boardwalk, guarded by the world's tallest tin soldier.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 10.8,
+    "poly": [
+     [
+      -1.9,
+      35.6
+     ],
+     [
+      1.8,
+      27.9
+     ],
+     [
+      -1.0,
+      19.6
+     ],
+     [
+      9.8,
+      16.0
+     ],
+     [
+      15.6,
+      14.1
+     ],
+     [
+      14.6,
+      11.0
+     ],
+     [
+      32.4,
+      5.0
+     ],
+     [
+      30.6,
+      -0.4
+     ],
+     [
+      48.1,
+      -6.3
+     ],
+     [
+      52.4,
+      -14.2
+     ],
+     [
+      50.7,
+      -19.4
+     ],
+     [
+      47.4,
+      -29.4
+     ],
+     [
+      46.5,
+      -29.8
+     ],
+     [
+      38.4,
+      -33.1
+     ],
+     [
+      -28.3,
+      -11.4
+     ],
+     [
+      -46.1,
+      -5.6
+     ],
+     [
+      -49.9,
+      2.3
+     ],
+     [
+      -46.9,
+      11.3
+     ],
+     [
+      -45.1,
+      16.8
+     ],
+     [
+      -37.3,
+      20.9
+     ],
+     [
+      -28.5,
+      18.0
+     ],
+     [
+      -22.7,
+      35.8
+     ],
+     [
+      -14.7,
+      39.1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "oak_street_bridge",
+  "name": "Oak Street Bridge",
+  "city": "Vancouver / Richmond",
+  "category": "bridge",
+  "lat": 49.19931,
+  "lon": -123.12519,
+  "x": -18594.1,
+  "z": 1188.9,
+  "yaw": 2.618,
+  "hasYaw": true,
+  "heightM": 22,
+  "footprint": [
+   1839,
+   22
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 1200,
+  "blurb": "Green steel girders have carried Highway 99 from Marpole to Richmond since 1957.",
+  "parts": []
+ },
+ {
+  "id": "playland_coaster",
+  "name": "PNE / Playland Wooden Roller Coaster",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.282371,
+  "lon": -123.03522,
+  "x": -12038.5,
+  "z": -8048.7,
+  "yaw": 3.1416,
+  "hasYaw": true,
+  "heightM": 23,
+  "footprint": [
+   158,
+   60
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 200.0,
+  "viewRange": 4000.0,
+  "reward": 1200,
+  "blurb": "Built in 1958 and still one of the finest wooden roller coasters anywhere. You can hear the screams from Hastings Street.",
+  "parts": [
+   {
+    "name": "pacific_coliseum",
+    "x": -12589.1,
+    "z": -8427.8,
+    "lat": 49.28578,
+    "lon": -123.042776
+   },
+   {
+    "name": "playland_centre",
+    "x": -12117.0,
+    "z": -8067.0,
+    "lat": 49.282536,
+    "lon": -123.036297
+   }
+  ],
+  "standIn": []
+ },
+ {
+  "id": "pacific_central_station",
+  "name": "Pacific Central Station",
+  "city": "Vancouver",
+  "category": "transport",
+  "lat": 49.273749,
+  "lon": -123.097861,
+  "x": -16602.8,
+  "z": -7089.8,
+  "yaw": 0.0349,
+  "hasYaw": true,
+  "heightM": 20,
+  "footprint": [
+   95,
+   50
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 108.0,
+  "viewRange": 2400.0,
+  "reward": 1200,
+  "blurb": "The end of the line since 1919: trains for Seattle and Toronto leave from behind its big red neon letters.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 10.6,
+    "poly": [
+     [
+      -10.1,
+      -48.2
+     ],
+     [
+      -19.9,
+      -48.5
+     ],
+     [
+      -20.1,
+      -39.9
+     ],
+     [
+      -20.9,
+      -10.9
+     ],
+     [
+      -21.0,
+      -7.5
+     ],
+     [
+      -24.7,
+      -7.6
+     ],
+     [
+      -27.8,
+      -7.7
+     ],
+     [
+      -27.9,
+      -0.5
+     ],
+     [
+      -28.2,
+      7.9
+     ],
+     [
+      -25.2,
+      8.0
+     ],
+     [
+      -21.1,
+      8.1
+     ],
+     [
+      -21.2,
+      10.3
+     ],
+     [
+      -22.0,
+      38.4
+     ],
+     [
+      -22.3,
+      47.3
+     ],
+     [
+      -13.7,
+      47.6
+     ],
+     [
+      8.6,
+      48.2
+     ],
+     [
+      8.6,
+      47.3
+     ],
+     [
+      21.1,
+      47.7
+     ],
+     [
+      21.2,
+      44.8
+     ],
+     [
+      21.8,
+      23.4
+     ],
+     [
+      22.0,
+      18.1
+     ],
+     [
+      22.0,
+      15.7
+     ],
+     [
+      22.1,
+      13.2
+     ],
+     [
+      22.4,
+      4.0
+     ],
+     [
+      22.5,
+      -0.8
+     ],
+     [
+      22.8,
+      -10.4
+     ],
+     [
+      23.0,
+      -15.6
+     ],
+     [
+      23.3,
+      -24.8
+     ],
+     [
+      23.9,
+      -45.7
+     ],
+     [
+      11.4,
+      -46.1
+     ],
+     [
+      11.4,
+      -47.6
+     ]
+    ]
+   },
+   {
+    "h": 17.2,
+    "poly": [
+     [
+      -21.0,
+      -7.5
+     ],
+     [
+      -24.7,
+      -7.6
+     ],
+     [
+      -24.9,
+      -0.3
+     ],
+     [
+      -25.2,
+      8.0
+     ],
+     [
+      -21.1,
+      8.1
+     ],
+     [
+      -21.2,
+      10.3
+     ],
+     [
+      -22.0,
+      38.4
+     ],
+     [
+      -22.3,
+      47.3
+     ],
+     [
+      -13.7,
+      47.6
+     ],
+     [
+      8.6,
+      48.2
+     ],
+     [
+      8.6,
+      47.3
+     ],
+     [
+      9.1,
+      31.1
+     ],
+     [
+      10.9,
+      -30.6
+     ],
+     [
+      11.4,
+      -46.1
+     ],
+     [
+      11.4,
+      -47.6
+     ],
+     [
+      -10.1,
+      -48.2
+     ],
+     [
+      -19.9,
+      -48.5
+     ],
+     [
+      -20.1,
+      -39.9
+     ],
+     [
+      -20.9,
+      -10.9
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "pitt_river_bridge",
+  "name": "Pitt River Bridge",
+  "city": "Port Coquitlam / Pitt Meadows",
+  "category": "bridge",
+  "lat": 49.24794,
+  "lon": -122.72926,
+  "x": 10254.8,
+  "z": -4219.5,
+  "yaw": 2.1468,
+  "hasYaw": true,
+  "heightM": 60,
+  "footprint": [
+   510,
+   48
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 315.0,
+  "viewRange": 12000.0,
+  "reward": 1200,
+  "blurb": "Seven lanes of the Lougheed Highway held up by three fans of cables over the Pitt River.",
+  "parts": []
+ },
+ {
+  "id": "point_atkinson_lighthouse",
+  "name": "Point Atkinson Lighthouse (Lighthouse Park)",
+  "city": "West Vancouver",
+  "category": "monument",
+  "lat": 49.330393,
+  "lon": -123.264586,
+  "x": -28751.0,
+  "z": -13389.4,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 18,
+  "footprint": [
+   5.4,
+   5.3
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 650.0,
+  "viewRange": 1400.0,
+  "reward": 1200,
+  "blurb": "A white six-sided tower from 1912 on bare granite, guarding the entrance to Burrard Inlet in front of an old-growth forest.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 18.0,
+    "poly": [
+     [
+      -2.5,
+      1.0
+     ],
+     [
+      -2.1,
+      1.7
+     ],
+     [
+      -1.5,
+      2.3
+     ],
+     [
+      -0.6,
+      2.7
+     ],
+     [
+      0.2,
+      2.7
+     ],
+     [
+      1.1,
+      2.5
+     ],
+     [
+      1.9,
+      2.0
+     ],
+     [
+      2.4,
+      1.3
+     ],
+     [
+      2.7,
+      0.5
+     ],
+     [
+      2.7,
+      -0.4
+     ],
+     [
+      2.4,
+      -1.2
+     ],
+     [
+      1.8,
+      -1.9
+     ],
+     [
+      1.1,
+      -2.4
+     ],
+     [
+      0.2,
+      -2.6
+     ],
+     [
+      -0.7,
+      -2.6
+     ],
+     [
+      -1.5,
+      -2.2
+     ],
+     [
+      -2.2,
+      -1.6
+     ],
+     [
+      -2.6,
+      -0.8
+     ],
+     [
+      -2.7,
+      0.1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "prospect_point",
+  "name": "Prospect Point (Stanley Park)",
+  "city": "Vancouver",
+  "category": "nature",
+  "lat": 49.31268,
+  "lon": -123.14256,
+  "x": -19859.7,
+  "z": -11419.4,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 6,
+  "footprint": [
+   36,
+   29
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 120.0,
+  "viewRange": 900.0,
+  "reward": 1200,
+  "blurb": "The highest lookout in Stanley Park, 64 m above First Narrows and eye to eye with the Lions Gate Bridge.",
+  "parts": [
+   {
+    "name": "prospect_point_light",
+    "x": -19778.0,
+    "z": -11566.9,
+    "lat": 49.314006,
+    "lon": -123.141438
+   }
+  ],
+  "standIn": [
+   {
+    "h": 7.0,
+    "poly": [
+     [
+      16.4,
+      -7.4
+     ],
+     [
+      10.0,
+      -16.9
+     ],
+     [
+      -4.5,
+      -20.2
+     ],
+     [
+      -8.8,
+      -2.0
+     ],
+     [
+      -14.2,
+      -3.2
+     ],
+     [
+      -18.2,
+      14.1
+     ],
+     [
+      -17.9,
+      14.2
+     ],
+     [
+      -13.7,
+      15.2
+     ],
+     [
+      3.9,
+      19.2
+     ],
+     [
+      5.3,
+      12.8
+     ],
+     [
+      11.4,
+      14.2
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "queensborough_bridge",
+  "name": "Queensborough Bridge",
+  "city": "New Westminster",
+  "category": "bridge",
+  "lat": 49.19531,
+  "lon": -122.94609,
+  "x": -5544.2,
+  "z": 1633.7,
+  "yaw": 2.5482,
+  "hasYaw": true,
+  "heightM": 60,
+  "footprint": [
+   924,
+   18
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 400.0,
+  "viewRange": 12000.0,
+  "reward": 1200,
+  "blurb": "A steep green steel climb to a tied arch high above the Fraser's North Arm. Mind the crest.",
+  "parts": []
+ },
+ {
+  "id": "siwash_rock",
+  "name": "Siwash Rock (Stanley Park)",
+  "city": "Vancouver",
+  "category": "nature",
+  "lat": 49.308752,
+  "lon": -123.156018,
+  "x": -20840.3,
+  "z": -10982.6,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 17,
+  "footprint": [
+   14,
+   11
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 260.0,
+  "viewRange": 1300.0,
+  "reward": 1200,
+  "blurb": "A 32-million-year-old basalt sea stack with one stubborn fir on top, standing just off the Stanley Park seawall.",
+  "parts": []
+ },
+ {
+  "id": "ubc_clock_tower",
+  "name": "UBC Ladner Clock Tower",
+  "city": "UBC (Electoral Area A)",
+  "category": "campus",
+  "lat": 49.26735,
+  "lon": -123.253675,
+  "x": -27956.0,
+  "z": -6378.1,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 37,
+  "footprint": [
+   4,
+   4
+  ],
+  "priority": 2,
+  "replace": true,
+  "discoverRadius": 200.0,
+  "viewRange": 2800.0,
+  "reward": 1200,
+  "blurb": "The Ladner Clock Tower: 37 m of concrete with a 55-bell carillon in the middle of the UBC campus.",
+  "parts": [],
+  "standIn": [
+   {
+    "h": 32.5,
+    "poly": [
+     [
+      -0.9,
+      2.3
+     ],
+     [
+      -0.8,
+      2.5
+     ],
+     [
+      -0.7,
+      2.4
+     ],
+     [
+      0.9,
+      1.6
+     ],
+     [
+      2.4,
+      0.9
+     ],
+     [
+      2.4,
+      0.8
+     ],
+     [
+      2.4,
+      0.7
+     ],
+     [
+      1.6,
+      -1.0
+     ],
+     [
+      0.8,
+      -2.5
+     ],
+     [
+      -0.8,
+      -1.7
+     ],
+     [
+      -2.3,
+      -0.9
+     ],
+     [
+      -2.5,
+      -0.8
+     ],
+     [
+      -2.4,
+      -0.6
+     ],
+     [
+      -1.7,
+      0.7
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "jericho_spanish_banks",
+  "name": "Jericho Beach / Spanish Banks",
+  "city": "Vancouver",
+  "category": "nature",
+  "lat": 49.2717,
+  "lon": -123.194,
+  "x": -23607.8,
+  "z": -6861.9,
+  "yaw": 2.0071,
+  "hasYaw": true,
+  "heightM": 3,
+  "footprint": [
+   980,
+   221
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 450.0,
+  "viewRange": 12000.0,
+  "reward": 500,
+  "blurb": "Low tide uncovers hundreds of metres of sand here, with the classic postcard view of downtown and the mountains.",
+  "parts": [
+   {
+    "name": "spanish_banks",
+    "x": -25465.8,
+    "z": -7490.1,
+    "lat": 49.277349,
+    "lon": -123.219499
+   }
+  ]
+ },
+ {
+  "id": "kitsilano_pool",
+  "name": "Kitsilano Pool",
+  "city": "Vancouver",
+  "category": "nature",
+  "lat": 49.27358,
+  "lon": -123.158118,
+  "x": -20993.3,
+  "z": -7071.0,
+  "yaw": 1.5708,
+  "hasYaw": true,
+  "heightM": 2,
+  "footprint": [
+   137,
+   46
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 150.0,
+  "viewRange": 3400.0,
+  "reward": 500,
+  "blurb": "At 137 m, the longest pool in Canada: heated salt water right beside the ocean.",
+  "parts": []
+ },
+ {
+  "id": "lynn_canyon_bridge",
+  "name": "Lynn Canyon Suspension Bridge",
+  "city": "North Vancouver (District)",
+  "category": "nature",
+  "lat": 49.343901,
+  "lon": -123.018072,
+  "x": -10789.1,
+  "z": -14891.6,
+  "yaw": 1.0472,
+  "hasYaw": true,
+  "heightM": 50,
+  "footprint": [
+   48,
+   1.5
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 240.0,
+  "viewRange": 3800.0,
+  "reward": 500,
+  "blurb": "A free, narrow and very wobbly suspension bridge 50 m above Lynn Creek, loved by locals since 1912.",
+  "parts": []
+ },
+ {
+  "id": "nat_bailey_stadium",
+  "name": "Nat Bailey Stadium",
+  "city": "Vancouver",
+  "category": "stadium",
+  "lat": 49.242719,
+  "lon": -123.106641,
+  "x": -17242.5,
+  "z": -3638.8,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 15,
+  "footprint": [
+   155,
+   152
+  ],
+  "priority": 3,
+  "replace": true,
+  "discoverRadius": 138.0,
+  "viewRange": 3900.0,
+  "reward": 500,
+  "blurb": "'The Nat', home of the Vancouver Canadians: baseball, hot dogs and a mascot sushi race since 1951.",
+  "parts": [],
+  "standIn": []
+ },
+ {
+  "id": "rocky_point_park",
+  "name": "Rocky Point Park",
+  "city": "Port Moody",
+  "category": "nature",
+  "lat": 49.2801,
+  "lon": -122.849,
+  "x": 1530.1,
+  "z": -7796.1,
+  "yaw": 0,
+  "hasYaw": false,
+  "heightM": 6,
+  "footprint": [
+   350,
+   200
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 235.0,
+  "viewRange": 8800.0,
+  "reward": 500,
+  "blurb": "Port Moody's front porch at the head of Burrard Inlet: a pier over the mudflats, ice cream and Brewers Row behind.",
+  "parts": []
+ },
+ {
+  "id": "swangard_stadium",
+  "name": "Swangard Stadium / Central Park",
+  "city": "Burnaby",
+  "category": "stadium",
+  "lat": 49.230838,
+  "lon": -123.021674,
+  "x": -11051.5,
+  "z": -2317.5,
+  "yaw": 3.0369,
+  "hasYaw": true,
+  "heightM": 15,
+  "footprint": [
+   210,
+   151
+  ],
+  "priority": 3,
+  "replace": true,
+  "discoverRadius": 165.0,
+  "viewRange": 5200.0,
+  "reward": 500,
+  "blurb": "A little stadium wrapped in giant firs in Burnaby's Central Park, with a fine view of the North Shore mountains.",
+  "parts": [],
+  "standIn": []
+ }
+]
