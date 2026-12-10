@@ -27,6 +27,34 @@ const INTRO_SECONDS = 7.5;
 const INTRO_MIN_SECONDS = 1.2; // world streaming grace before the countdown may start
 const FOREIGN_DEPTH = 1.5; // m inside the kerb line from which a world collider counts as standing on the track
 const FOREIGN_ALONG = 0.8; // |cos| between a collider and the road direction above which it runs along the road
+const SPAN_CENTRE = 1.0; // m: a collider across the road that comes this close to the route's centre line spans the road
+const WALL_SCAN_STEP = 10; // m of route between two collider queries of the world-wall sweep
+const WALL_SCAN_PER_FRAME = 8; // queries per frame
+const WALL_SCAN_BEHIND = 120; // m behind the player's car ...
+const WALL_SCAN_AHEAD = 620; // ... to this far ahead of it is swept (about what is streamed in)
+const WALL_Y_BELOW = 0.3; // a collider must reach this far above the road surface ...
+const WALL_Y_ABOVE = 1.6; // ... and start below this height above it to matter to a car on the route
+const SHORT_RACE_M = 2600; // races shorter than this (under a minute in the sport class) ...
+const SHORT_HIT_SCALE = 0.6; // ... shorten every item hit to this share: one hit must not decide a 40 s sprint
+// A spin is whole turns that end on the road direction (see _applySpin, yaw rate limited to 14 rad/s): under about
+// 0.9 s one turn cannot be finished and the car came out of the "spin" sideways at full speed (seen 06:59 on
+// georgia_street_dash: three cars took 4 s each to recover, spread 36.8 %). So a spin is never shortened below
+// this; in short races it costs less speed instead.
+const SPIN_MIN_SECONDS = 0.95;
+const SHORT_SPIN_KEEP = 0.75; // share of its speed a car keeps through a spin-out in a short race (SPIN_KEEP otherwise)
+const KERB_PROBE_STEP = 0.5; // m between two road-surface probes outwards from the route's centre line
+const KERB_CLEAR = 0.35; // m a car's side keeps from the real kerb where the corridor is wider than the carriageway
+const KERB_HALF_LEN = 5.5; // m: each probed kerb point stands for this much kerb either way along the route
+const KERB_Y_TOL = 1.0; // m a surface may differ from the route's height and still be the same carriageway
+const GHOST_AFTER_SPIN = 0.8; // s a car stays ghosted to other cars after a spin-out ended
+const GHOST_AFTER_RESCUE = 2.0; // s after being put back on the track
+const GHOST_CLEAR_DIST = 5.2; // m to the nearest car before a ghosted car turns solid again
+const GHOST_BLINK_HZ = 9;
+// The corridor is closed everywhere (see _holdInCorridor): the fence line of the dressing is at halfWidth + 0.8 m
+// (trackLayout.js: wallOff of the fence runs), half a car is 0.95 m.
+const HOLD_EDGE = -0.05; // m beyond halfWidth where the centre of a car is held
+const HOLD_MAX = 4; // m: a car already further out than this is left to the rescue logic (no big jumps)
+const HOLD_END_FREE = 6; // m at both ends of an open route where nothing is held (run-out after the line)
 const SPIN_RATE = 7.5; // rad/s of a spin-out
 const SPIN_KEEP = 0.5; // share of its speed a car keeps through a spin-out
 const SPIN_SLIDE_MIN = 6; // m/s: slower cars spin on the spot
@@ -72,6 +100,10 @@ const _s2 = { x: 0, y: 0, z: 0, yaw: 0, halfWidth: 4, k: 0, i: 0 };
 const _pr = { s: 0, lateral: 0, dist: 0, i: 0 };
 const _v = new THREE.Vector3();
 const _props = [];
+const _walls = [];
+const _rs = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null, sidewalk: false };
+/** Identity of a static collider segment (the world reuses the objects in its out[] array). */
+const wallKey = (w) => (Math.round(w.x1 * 16) * 73856093) ^ (Math.round(w.z1 * 16) * 19349663) ^ (Math.round(w.x2 * 16) * 83492791) ^ (Math.round(w.z2 * 16) * 15485863);
 
 export function create(game) {
   return new RaceSystem(game);
@@ -345,11 +377,28 @@ class RaceSystem {
     const pv = this._pv();
     const cars = this._mods.cars;
     const playerSpec = pv?.spec || cars?.getCar?.(pl?.carId) || null;
-    const line = pickOpponents(aiCount, playerSpec, cars?.CARS, rand);
+    // a cup is one field of drivers over all its races (points are kept per name); the grid of every later
+    // race is the standings order, the player always starts from the back
+    let line;
+    const cupNow = this.cup;
+    if (cupNow && cupNow.lineup && cupNow.lineup.length === aiCount) {
+      const pts = cupNow.points || {};
+      line = cupNow.lineup.slice().sort((a, b) => (pts[b.name] || 0) - (pts[a.name] || 0));
+    } else {
+      line = pickOpponents(aiCount, playerSpec, cars?.CARS, rand);
+      if (cupNow) cupNow.lineup = line;
+    }
     this.racers.length = 0;
     this.vehicles.length = 0;
     this.ai.prepare(this.geom, pv?.half?.x ?? 0.95);
     this._aiWalls = null;
+    this._wallSeen = new Set();
+    this._wallCursor = -WALL_SCAN_BEHIND;
+    this._wallBatch = [];
+    this._kerbDone = new Uint8Array(Math.ceil(this.geom.length / WALL_SCAN_STEP) + 2);
+    this.stats.worldWalls = 0;
+    this.stats.kerbs = 0;
+    this.stats.holds = 0;
     this._propSeen = new WeakSet();
     this._propT = 0;
     this._blocks = 0;
@@ -558,16 +607,46 @@ class RaceSystem {
 
   // ---------------------------------------------------------------------------------- teardown
   /**
-   * Work-around until the world keeps its own colliders off a closed track (see docs/status/race-pass2.md,
-   * REQUESTS 4): while a race is loaded, static collider segments of the world that reach more than
-   * FOREIGN_DEPTH metres into the corridor are not handed to the vehicles (walls of skybridges that go down to
-   * the street, fence lines across a lane). The world object gets an own 'obstacles' that filters the result
-   * of the original method; the idle state removes it again. The track's own barriers stand outside the kerb
-   * line and are not affected.
+   * A world collider that lies ACROSS the road and reaches the route's centre line closes the road: nothing can
+   * drive round it. (One known case: the Law Courts / Robson Square bridge over Smithe Street, whose footprint
+   * is extruded from the ground, burrard_granville_bridges s 5510-5530; see docs/status/race-pass3.md REQUESTS.)
+   * Walls that run along the road or only reach in from one side are real obstacles and are NOT matched: the
+   * AI is told about those (_feedWorldWalls) and cars collide with them.
+   */
+  _spansRoad(w, pr, sm) {
+    const g = this.geom;
+    const dx = w.x2 - w.x1, dz = w.z2 - w.z1;
+    const len = Math.hypot(dx, dz);
+    if (len < 2 * SPAN_CENTRE) return false;
+    const steps = Math.min(64, Math.max(2, Math.ceil(len / 2)));
+    let neg = false, pos = false, across = false, level = false;
+    for (let k = 0; k <= steps; k++) {
+      const x = w.x1 + (dx * k) / steps, z = w.z1 + (dz * k) / steps;
+      if (!g.inCorridor(x, z, -FOREIGN_DEPTH)) continue;
+      g.project(x, z, null, pr);
+      g.sample(pr.s, sm);
+      if (Math.abs(dx * Math.sin(sm.yaw) - dz * Math.cos(sm.yaw)) / len >= FOREIGN_ALONG) continue; // runs along the road here
+      across = true;
+      if (pr.lateral <= SPAN_CENTRE) neg = true;
+      if (pr.lateral >= -SPAN_CENTRE) pos = true;
+      // on the route's own level (a wall under a bridge deck, or a properly raised skybridge, is none of ours)
+      if (!g.yKnown[sm.i] || w.y1 === undefined || (w.y1 > g.y[sm.i] + WALL_Y_BELOW && w.y0 < g.y[sm.i] + WALL_Y_ABOVE)) level = true;
+    }
+    return across && neg && pos && level;
+  }
+
+  /**
+   * While a race is loaded, colliders that span the road (_spansRoad) are not handed to vehicles: the world
+   * object gets an own 'obstacles' that filters the result of the original method; the idle state removes it
+   * again. `race.stats.ghosted` counts them, `race.stats.ghostedAt` lists the first few (route s, length) so a
+   * test can tell which objects the cars drove through. On a clean world both stay empty.
    */
   _closeTrackToWorld(on) {
     const world = this.game.world;
-    if (on) this.stats.ghosted = 0;
+    if (on) {
+      this.stats.ghosted = 0;
+      this.stats.ghostedAt = [];
+    }
     if (!on) {
       if (this._worldObstacles) {
         delete world.obstacles;
@@ -582,6 +661,7 @@ class RaceSystem {
     const pr = { s: 0, lateral: 0, dist: 0, i: 0 }; // own scratch: this runs inside vehicle steps
     const sm = { x: 0, y: 0, z: 0, yaw: 0, halfWidth: 4, k: 0, i: 0 };
     this._worldObstacles = orig;
+    this._wallMemo = memo;
     world.obstacles = function (minX, minZ, maxX, maxZ, out) {
       const n = orig.call(this, minX, minZ, maxX, maxZ, out) | 0;
       const g = self.geom;
@@ -589,26 +669,16 @@ class RaceSystem {
       let m = 0;
       for (let i = 0; i < n; i++) {
         const w = out[i];
-        const key = (Math.round(w.x1 * 16) * 73856093) ^ (Math.round(w.z1 * 16) * 19349663) ^ (Math.round(w.x2 * 16) * 83492791) ^ (Math.round(w.z2 * 16) * 15485863);
+        const key = wallKey(w);
         let drop = memo.get(key);
         if (drop === undefined) {
-          drop = false;
-          const dx = w.x2 - w.x1, dz = w.z2 - w.z1;
-          const steps = Math.min(64, Math.max(2, Math.ceil(Math.hypot(dx, dz) / 2.5)));
-          const len = Math.hypot(dx, dz) || 1e-6;
-          for (let k = 0; k <= steps && !drop; k++) {
-            const x = w.x1 + (dx * k) / steps, z = w.z1 + (dz * k) / steps;
-            if (!g.inCorridor(x, z, -FOREIGN_DEPTH)) continue;
-            // only what lies ACROSS the road: walls and railings that run along it (bridge parapets inside a
-            // generous corridor width) keep the cars on the road and stay
-            g.project(x, z, null, pr);
-            g.sample(pr.s, sm);
-            const along = Math.abs(dx * Math.sin(sm.yaw) - dz * Math.cos(sm.yaw)) / len;
-            drop = along < FOREIGN_ALONG || len < 1.5;
-          }
+          drop = self._spansRoad(w, pr, sm);
           if (memo.size > 50000) memo.clear();
           memo.set(key, drop);
-          if (drop) self.stats.ghosted = (self.stats.ghosted || 0) + 1;
+          if (drop) {
+            self.stats.ghosted = (self.stats.ghosted || 0) + 1;
+            if (self.stats.ghostedAt.length < 12) self.stats.ghostedAt.push({ s: Math.round(pr.s), len: Math.round(Math.hypot(w.x2 - w.x1, w.z2 - w.z1)) });
+          }
         }
         if (drop) continue;
         if (m !== i) {
@@ -621,10 +691,139 @@ class RaceSystem {
     };
   }
 
+  /**
+   * The racing line has to know the world's own walls inside the corridor: the route's half width is a number
+   * per vertex, the world is not that tidy (a bridge deck narrower than the corridor, a median, a building
+   * corner, street trees and poles on a pavement the corridor includes). A sweep along the route around the
+   * player's car asks the world for its colliders a few queries per frame; each new segment that stands on the
+   * route's level and inside the kerb line goes to ai.addWalls (once). Track barriers are part of the answer
+   * too; they stand on the kerb line and change nothing.
+   */
+  _feedWorldWalls() {
+    const g = this.geom;
+    const world = this.game.world;
+    const query = this._worldObstacles || world.obstacles;
+    if (!g || typeof query !== 'function') return;
+    const me = this.playerRacer;
+    const sMe = me?.prog ? me.prog.s : 0;
+    const batch = this._wallBatch;
+    for (let q = 0; q < WALL_SCAN_PER_FRAME; q++) {
+      let s = sMe + this._wallCursor;
+      this._wallCursor += WALL_SCAN_STEP;
+      if (this._wallCursor > WALL_SCAN_AHEAD) {
+        this._wallCursor = -WALL_SCAN_BEHIND;
+        if (batch.length) {
+          this.stats.worldWalls += this.ai.addWalls(batch);
+          batch.length = 0;
+        }
+      }
+      if (g.closed) s = g.wrap(s);
+      else if (s < 0 || s > g.length) continue;
+      g.sample(s, _s2);
+      if (!g.yKnown[_s2.i]) continue; // the road here is not streamed in yet: colliders are not either
+      const roadY = g.y[_s2.i];
+      const slot = Math.round(s / WALL_SCAN_STEP);
+      if (!this._kerbDone[slot] && this._probeKerbs(_s2, roadY, batch)) this._kerbDone[slot] = 1;
+      const r = _s2.halfWidth + 1;
+      const n = query.call(world, _s2.x - r, _s2.z - r, _s2.x + r, _s2.z + r, _walls) | 0;
+      for (let i = 0; i < n; i++) {
+        const w = _walls[i];
+        const key = wallKey(w);
+        if (this._wallSeen.has(key)) continue;
+        this._wallSeen.add(key);
+        if (w.y1 !== undefined && (w.y1 < roadY + WALL_Y_BELOW || w.y0 > roadY + WALL_Y_ABOVE)) continue; // another level
+        if (this._wallMemo && this._wallMemo.get(key) === true) continue; // spans the road: cars are let through
+        const dx = w.x2 - w.x1, dz = w.z2 - w.z1;
+        const steps = Math.min(40, Math.max(2, Math.ceil(Math.hypot(dx, dz) / 3)));
+        let inside = false;
+        for (let k = 0; k <= steps && !inside; k++) inside = g.inCorridor(w.x1 + (dx * k) / steps, w.z1 + (dz * k) / steps, 0.3);
+        if (!inside || this._spansRoad(w, _pr, _s)) continue;
+        batch.push({ x1: w.x1, z1: w.z1, x2: w.x2, z2: w.z2 });
+      }
+    }
+  }
+
+  /**
+   * Where does the carriageway really end? The corridor's half width comes from the route data and can be wider
+   * than the road the path runs on (a path along one side of a wide street, a pavement or a bridge walkway
+   * inside the corridor). Probes the road surface outwards from the path at one route position; a kerb found
+   * inside the corridor becomes a short wall line along the route for the AI (KERB_CLEAR instead of the wall
+   * margin: it is a kerb, not a wall). Returns false while the road is not streamed in.
+   */
+  _probeKerbs(sm, roadY, batch) {
+    const roads = this.game.world.roads;
+    if (!roads?.surfaceAt) return true; // no road system: nothing to learn
+    const yRef = roadY + 0.3;
+    if (!roads.surfaceAt(sm.x, sm.z, yRef, _rs) || _rs.sidewalk) return false;
+    const rx = Math.cos(sm.yaw), rz = Math.sin(sm.yaw); // right of the route
+    const fx = Math.sin(sm.yaw), fz = -Math.cos(sm.yaw);
+    for (let side = -1; side <= 1; side += 2) {
+      let kerb = -1;
+      for (let d = KERB_PROBE_STEP; d <= sm.halfWidth - 0.4; d += KERB_PROBE_STEP) {
+        const x = sm.x + rx * d * side, z = sm.z + rz * d * side;
+        if (roads.surfaceAt(x, z, yRef, _rs) && !_rs.sidewalk && Math.abs(_rs.y - roadY) < KERB_Y_TOL) continue;
+        kerb = d - KERB_PROBE_STEP * 0.5;
+        break;
+      }
+      if (kerb < 0) continue;
+      const x = sm.x + rx * kerb * side, z = sm.z + rz * kerb * side;
+      batch.push({ x1: x - fx * KERB_HALF_LEN, z1: z - fz * KERB_HALF_LEN, x2: x + fx * KERB_HALF_LEN, z2: z + fz * KERB_HALF_LEN, clear: KERB_CLEAR });
+      this.stats.kerbs = (this.stats.kerbs || 0) + 1;
+    }
+    return true;
+  }
+
+  /**
+   * Ghosting, the kart-racer rule: a car that is spinning (item hit) or has just been put back on the track
+   * does not collide with other cars until it is under control again and clear of them, so one hit on a narrow
+   * road cannot turn into a pile-up. Walls stay solid. AI cars blink while ghosted.
+   */
+  _updateGhosts() {
+    const t = this.time;
+    for (let i = 0; i < this.racers.length; i++) {
+      const r = this.racers[i];
+      const v = r.vehicle;
+      if (!v || r.isRemote) continue;
+      const spinning = r.spinUntil > t && r.spinKind !== 'slow';
+      if (spinning) r.ghostUntil = Math.max(r.ghostUntil ?? -1e9, r.spinUntil + GHOST_AFTER_SPIN);
+      let want = (r.ghostUntil ?? -1e9) > t;
+      if (!want && r.ghost) {
+        // turn solid only when no car overlaps (two boxes inside each other would be thrown apart)
+        for (let k = 0; k < this.racers.length && !want; k++) {
+          const o = this.racers[k];
+          if (o === r || !o.vehicle?.pos) continue;
+          const dx = o.vehicle.pos.x - v.pos.x, dz = o.vehicle.pos.z - v.pos.z;
+          if (dx * dx + dz * dz < GHOST_CLEAR_DIST * GHOST_CLEAR_DIST) want = true;
+        }
+      }
+      if (want !== !!r.ghost) this._setGhost(r, want);
+      if (r.ghost && r.isAI && r.car?.root) r.car.root.visible = Math.floor(t * GHOST_BLINK_HZ * 2) % 2 === 0;
+    }
+  }
+
+  _setGhost(r, on) {
+    const v = r.vehicle;
+    r.ghost = on;
+    if ('collidesDynamic' in v) v.collidesDynamic = !on;
+    const list = r.isAI ? this.vehicles : r.isPlayer ? this._playerDyn : null;
+    if (list) {
+      const i = list.indexOf(v);
+      if (on && i >= 0) {
+        list.splice(i, 1);
+        r._ghostListed = true;
+      } else if (!on && i < 0 && r._ghostListed) {
+        list.push(v);
+        r._ghostListed = false;
+      }
+    }
+    if (!on && r.isAI && r.car?.root) r.car.root.visible = true;
+  }
+
   _teardown() {
     const game = this.game;
     const prev = this.state;
     this._closeTrackToWorld(false);
+    for (const r of this.racers) if (r.ghost && r.vehicle) this._setGhost(r, false); // the player's car collides again
     game.time.scale = 1;
     this.ghost.onRaceEnd();
     for (const r of this.racers) {
@@ -667,6 +866,7 @@ class RaceSystem {
     const st = this.state;
     if (st === 'idle') return;
     const racing = st === 'racing' || st === 'finished';
+    if (racing) this._updateGhosts();
     for (let i = 0; i < this.racers.length; i++) {
       const r = this.racers[i];
       const v = r.vehicle;
@@ -698,6 +898,44 @@ class RaceSystem {
     for (const k in this.plugins) this.plugins[k]?.fixedUpdate?.(h);
   }
 
+  /**
+   * The corridor is closed. The dressing fences only parts of the kerb line (runs of fence panels with 24-54 m
+   * between them away from the start line), and where no building or kerb stands behind such a gap (most of
+   * the routes outside downtown) a car that was shoved by an item or had spun slid out of the corridor at speed
+   * and had to be rescued (seen 06:41 on richmond_oval_no3_road at s 1115, 12 m outside, and on
+   * burnaby_mountain_climb at s 703, 13 m outside; on burrard_granville_bridges at s 860). The fence line is
+   * therefore held for every local racer everywhere: the part of the car's position that is beyond it is taken
+   * back and so is its speed across the line; the speed along it stays, the car slides on as along a wall.
+   * Called once per frame with last frame's projection (a car gets a few centimetres out at most).
+   */
+  _holdInCorridor(r, v) {
+    const g = this.geom;
+    const p = r.prog;
+    if (!g || !p || !v.vel) return;
+    if (!g.closed && (p.s < HOLD_END_FREE || p.s > g.raceLength - HOLD_END_FREE)) return;
+    g.sample(p.s, _s2);
+    const dx = v.pos.x - _s2.x;
+    const dz = v.pos.z - _s2.z;
+    const d = Math.hypot(dx, dz);
+    const over = d - (_s2.halfWidth + HOLD_EDGE);
+    if (over <= 0 || over > HOLD_MAX || d < 1e-3) return;
+    const ox = dx / d;
+    const oz = dz / d;
+    v.pos.x -= ox * over;
+    v.pos.z -= oz * over;
+    if (v.com) {
+      v.com.x -= ox * over;
+      v.com.z -= oz * over;
+    }
+    const out = v.vel.x * ox + v.vel.z * oz;
+    if (out > 0) {
+      v.vel.x -= ox * out;
+      v.vel.z -= oz * out;
+    }
+    if (this.time - (r.heldT ?? -9) > 1) this.stats.holds = (this.stats.holds | 0) + 1;
+    r.heldT = this.time;
+  }
+
   _applySpin(r, v, h) {
     const kind = r.spinKind || 'spin';
     if (kind === 'spin') {
@@ -714,7 +952,7 @@ class RaceSystem {
       } else v.angVel.y = (r.spinDir || 1) * SPIN_RATE;
       const cur = Math.hypot(v.vel.x, v.vel.z);
       if (r.spinSpeed0 > SPIN_SLIDE_MIN && r.prog && this.geom) {
-        const want = r.spinSpeed0 * (1 - (1 - SPIN_KEEP) * u);
+        const want = r.spinSpeed0 * (1 - (1 - (r.spinKeep ?? SPIN_KEEP)) * u);
         const sp = cur < want - 4 ? cur : want; // far below the plan: it hit something, leave that alone
         v.vel.x = Math.sin(_s2.yaw) * sp;
         v.vel.z = -Math.cos(_s2.yaw) * sp;
@@ -743,6 +981,10 @@ class RaceSystem {
       this._emit('itemHit', { item: item || kind, kind, by: by?.id ?? by, victim: racer.id, blocked: true });
       return false;
     }
+    const short = !!this.geom && this.geom.raceLength * this.laps < SHORT_RACE_M;
+    if (short) seconds *= SHORT_HIT_SCALE;
+    if (kind === 'spin') seconds = Math.max(seconds, SPIN_MIN_SECONDS);
+    racer.spinKeep = short ? SHORT_SPIN_KEEP : SPIN_KEEP;
     racer.spinUntil = this.time + seconds;
     racer.spinKind = kind;
     racer.spinDir = Math.random() < 0.5 ? -1 : 1;
@@ -800,6 +1042,7 @@ class RaceSystem {
     racer.u = prog.u;
     racer.frozenUntil = this.time + RESCUE_FREEZE;
     racer.spinUntil = -1e9;
+    racer.ghostUntil = this.time + GHOST_AFTER_RESCUE; // it may have been put down on top of another car
     const d = this.ai.drivers.get(racer);
     if (d) {
       d.s = prog.s;
@@ -831,6 +1074,7 @@ class RaceSystem {
 
     this._refreshElevation();
     this._feedAI(dt);
+    this._feedWorldWalls();
     if (st === 'intro') this._updateIntro(dt);
     else if (st === 'countdown') this._updateCountdown(sim);
     else if (st === 'racing') this._updateRacing(sim);
@@ -1183,6 +1427,7 @@ class RaceSystem {
         v.vel.set(0, v.vel.y, 0);
         v.angVel?.set(0, 0, 0);
       }
+      if (!r.finished) this._holdInCorridor(r, v);
       const ev = r.prog.update(v.pos.x, v.pos.z, this.time);
       r.u = r.prog.u;
       r.s = Math.max(0, r.prog.best);
@@ -1276,6 +1521,7 @@ class RaceSystem {
     this.time += sim;
     for (const r of this.racers) {
       if (r.isRemote || !r.vehicle || !r.prog || r.finished) continue;
+      this._holdInCorridor(r, r.vehicle);
       const ev = r.prog.update(r.vehicle.pos.x, r.vehicle.pos.z, this.time);
       r.u = r.prog.u;
       if (ev & EV_FINISH) {
@@ -1328,10 +1574,16 @@ class RaceSystem {
     let cup = null;
     if (this.cup) {
       const c = this.cup;
+      // points per race, totals summed from them: a retried race replaces its own round, never counts twice
+      const round = {};
       list.forEach((r) => {
         r.points = CUP_POINTS[r.pos - 1] ?? 0;
-        c.points[r.name] = (c.points[r.name] || 0) + r.points;
+        round[r.name] = r.points;
       });
+      c.rounds = c.rounds || [];
+      c.rounds[c.index] = round;
+      c.points = {};
+      for (const rd of c.rounds) if (rd) for (const name in rd) c.points[name] = (c.points[name] || 0) + rd[name];
       const standings = Object.entries(c.points).map(([name, points]) => ({ name, points, isPlayer: name === me.name })).sort((a, b) => b.points - a.points);
       standings.forEach((s, i) => (s.pos = i + 1));
       c.standings = standings;
@@ -1340,7 +1592,8 @@ class RaceSystem {
       if (c.done) {
         const p = standings.find((s) => s.isPlayer)?.pos ?? 9;
         bonus = CUP_BONUS[p - 1] ?? 0;
-        if (bonus && profile?.addMoney) profile.addMoney(bonus, 'cup');
+        if (bonus && profile?.addMoney && !c.bonusPaid) profile.addMoney(bonus, 'cup');
+        c.bonusPaid = true;
       }
       cup = { id: c.id, name: c.name, index: c.index, count: c.routes.length, done: c.done, standings, bonus };
     }

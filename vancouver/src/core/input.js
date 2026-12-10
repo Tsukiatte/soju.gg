@@ -30,7 +30,8 @@ const KEYS = {
   garage: ['KeyG', 'Tab'],
   pause: ['Escape'],
   timeOfDay: ['KeyT'],
-  toggleHud: ['F1'],
+  help: ['F1'],
+  toggleHud: ['F2'],
   freeCam: ['KeyF'],
   chat: ['KeyY'],
   interact: ['KeyQ'],
@@ -50,6 +51,7 @@ const PAD_BUTTONS = {
   camera: [3], // Y
   useItem: [5], // RB
   horn: [10], // L3
+  interact: [11], // R3: activities (courier jobs, tours)
   reset: [8], // Back/View (hold)
   pause: [9], // Start
   map: [16], // Guide (rarely exposed) — map is also on d-pad up
@@ -68,7 +70,7 @@ const PAD_BUTTONS = {
 const PAD_MAP_BUTTON = 12; // d-pad up opens the map while driving
 
 const UI_ACTIONS = new Set([
-  'pause', 'map', 'garage', 'toggleHud', 'photo', 'chat',
+  'pause', 'map', 'garage', 'toggleHud', 'help', 'photo', 'chat',
   'uiAccept', 'uiBack', 'uiUp', 'uiDown', 'uiLeft', 'uiRight',
 ]);
 

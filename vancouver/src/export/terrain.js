@@ -13,17 +13,15 @@
 //   landclassToRGB(ids, palette) -> Uint8Array RGB
 //   terrainTilePrimitive(heights, tx, tz, stepM) -> { prim (local to the tile's north-west corner at y = 0), tile box }
 import { HALF, HCELL, HN, HEIGHT_SCALE, HEIGHT_OFFSET, TILE, WORLD } from '../core/config.js';
+import { decodeHeights as decodeHeightsAny } from '../core/heightcodec.js';
 
 const HS = HN + 1;
 
 export const heightMetres = (v) => v * HEIGHT_SCALE + HEIGHT_OFFSET;
 
+// both height.bin layouts (raw and the 'VHG2' byte planes) are handled by src/core/heightcodec.js
 export function decodeHeights(buf) {
-  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  if (u8.byteLength < HS * HS * 2) throw new Error(`height.bin: expected ${HS * HS * 2} bytes, got ${u8.byteLength}`);
-  // copy when the buffer is not 2-byte aligned (Node Buffers from a pool)
-  if (u8.byteOffset % 2 === 0) return new Uint16Array(u8.buffer, u8.byteOffset, HS * HS);
-  return new Uint16Array(u8.slice(0, HS * HS * 2).buffer);
+  return decodeHeightsAny(buf, HS);
 }
 
 export function sampleHeight(heights, x, z) {

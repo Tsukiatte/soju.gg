@@ -26,7 +26,8 @@ export const ACTION_LABELS = {
   lookBack: 'Look back', camera: 'Change camera', reset: 'Reset car', rewind: 'Rewind', lights: 'Headlights',
   shiftUp: 'Shift up', shiftDown: 'Shift down', radioNext: 'Next radio station', radioPrev: 'Previous radio station',
   map: 'Map', garage: 'Garage', photo: 'Photo mode', timeOfDay: 'Cycle time of day', chat: 'Chat',
-  toggleHud: 'Hide / show HUD', freeCam: 'Free camera', pause: 'Pause',
+  toggleHud: 'Hide / show HUD', freeCam: 'Free camera', pause: 'Pause', help: 'Controls and help',
+  interact: 'Interact (jobs, tours)',
 };
 // Menu-only actions are not worth a row each.
 export const HIDDEN_ACTIONS = new Set(['uiAccept', 'uiBack', 'uiUp', 'uiDown', 'uiLeft', 'uiRight']);

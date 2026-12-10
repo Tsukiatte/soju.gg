@@ -1192,24 +1192,40 @@ export function create(game, race) {
   }
 
   // -------------------------------------------------------------------------------------- net
+  // Racer ids on the wire. Every client calls its own car 'player' and the others by their net id (raceNet.js),
+  // so a message that said "player used the cone" was applied to the receiver's own car. On the wire the
+  // sender's car carries the sender's net id; the receiver turns its own net id back into its own car.
+  function wireId(id) {
+    const net = game.systems?.net;
+    const me = racers().find((r) => r.isPlayer);
+    return me && id === me.id && net?.id != null && netOnline() ? net.id : id;
+  }
+  function localId(id, fromId) {
+    const net = game.systems?.net;
+    const me = racers().find((r) => r.isPlayer);
+    if (me && net?.id != null && id === net.id) return me.id;
+    if (me && id === me.id && fromId != null) return fromId; // a sender that did not translate its own id
+    return id;
+  }
+
   /** Turn a local item event into a small plain message (JSON-safe, < 100 bytes). */
   function serialise(evt) {
     if (evt.type === 'use') {
       const o = evt.o;
       const m = {
-        k: 'u', i: evt.item, r: evt.racer.id, e: o.eid,
+        k: 'u', i: evt.item, r: wireId(evt.racer.id), e: o.eid,
         x: Math.round(o.at.x * 100) / 100, y: Math.round(o.at.y * 100) / 100, z: Math.round(o.at.z * 100) / 100,
         w: Math.round(o.at.yaw * 1000) / 1000,
       };
-      if (o.targetId !== undefined) m.t = o.targetId;
+      if (o.targetId !== undefined) m.t = wireId(o.targetId);
       if (evt.item === 'traffic_cone') {
         m.m = o.mode;
         m.v = Math.round((o.speed || 0) * 10) / 10;
       }
       return m;
     }
-    if (evt.type === 'hit') return { k: 'h', i: evt.item, v: evt.victim.id, b: evt.by ? evt.by.id : null, e: evt.eid ?? null, o: evt.outcome };
-    if (evt.type === 'box') return { k: 'b', n: evt.box, r: evt.racer.id };
+    if (evt.type === 'hit') return { k: 'h', i: evt.item, v: wireId(evt.victim.id), b: evt.by ? wireId(evt.by.id) : null, e: evt.eid ?? null, o: evt.outcome };
+    if (evt.type === 'box') return { k: 'b', n: evt.box, r: wireId(evt.racer.id) };
     return null;
   }
   function netOnline() {
@@ -1227,26 +1243,26 @@ export function create(game, race) {
     send(serialise({ type: 'hit', item, victim, by, eid, outcome }));
   }
   /** Apply a message produced by serialise() on another client. */
-  function apply(msg) {
+  function apply(msg, fromId) {
     if (!msg || !S.route) return false;
     if (msg.k === 'b') {
       const box = S.boxes[msg.n];
-      if (box && box.alive) pick(box, racerById(msg.r), true);
+      if (box && box.alive) pick(box, racerById(localId(msg.r, fromId)), true);
       return true;
     }
     if (msg.k === 'u') {
-      const racer = racerById(msg.r);
+      const racer = racerById(localId(msg.r, fromId));
       if (!racer || !racer.vehicle || !ITEMS[msg.i]) return false;
       const o = { mode: msg.m, eid: msg.e, at: { x: msg.x, y: msg.y, z: msg.z, yaw: msg.w }, speed: msg.v };
-      if ('t' in msg) o.targetId = msg.t;
+      if ('t' in msg) o.targetId = localId(msg.t, fromId);
       activate(racer, msg.i, o);
       if (racer.item === msg.i) racer.item = null;
       emit('itemUsed', { ...itemInfo(msg.i), by: racer, racerId: racer.id, isPlayer: false, remote: true });
       return true;
     }
     if (msg.k === 'h') {
-      const victim = racerById(msg.v);
-      const by = msg.b != null ? racerById(msg.b) : null;
+      const victim = racerById(localId(msg.v, fromId));
+      const by = msg.b != null ? racerById(localId(msg.b, fromId)) : null;
       const e = msg.e != null ? entById(msg.e) : null;
       if (e) {
         if (e.type === 'gull') {

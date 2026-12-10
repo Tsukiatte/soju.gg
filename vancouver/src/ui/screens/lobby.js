@@ -47,7 +47,7 @@ const CSS = `
   color: var(--accent, #ffc400); text-shadow: 2px 2px 0 #000; user-select: all; }
 .netlobby-roomname { font-size: 1.35em; font-weight: 700; font-style: italic; text-transform: uppercase; }
 .netlobby-meta { color: #9fb0d6; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-.netlobby-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; }
+.netlobby-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
 .netlobby-list { display: flex; flex-direction: column; gap: 4px; max-height: 30vh; overflow-y: auto; }
 .netlobby-player { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: rgba(22, 31, 62, 0.85);
   border-left: 4px solid #2c3b6b; font-weight: 700; font-size: 1.1em; }
@@ -311,7 +311,7 @@ export function createLobbyScreen(game, net, host) {
         h('span', { class: 'netlobby-pname', text: p.name }),
         p.host && h('span', { class: 'netlobby-tag', text: 'HOST' }),
         p.self && h('span', { class: 'netlobby-tag is-you', text: 'YOU' }),
-        h('span', { class: 'netlobby-ping', text: p.self ? '' : p.ping ? `${p.ping} ms` : '… ms' })));
+        !p.self && h('span', { class: 'netlobby-ping', text: p.ping ? `${p.ping} ms` : '… ms' })));
     }
     fillBanner();
   }

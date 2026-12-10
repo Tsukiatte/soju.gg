@@ -1,4 +1,4 @@
-// In-game HUD (visible in roam / race, hidden in menus, photo mode and with F1).
+// In-game HUD (visible in roam / race, hidden in menus, photo mode and with F2).
 //   createHud(game, ui, parent) -> { el, visible, update(dt), setMode(mode), setHidden(reason, on),
 //                                    toggleUser(), onKey(code) -> handled, dispose() }
 // Driven by game.player.vehicle (speed, rpm, gear, nitro) and the events of ARCHITECTURE 6.2:
@@ -10,9 +10,7 @@
 // strings only, nothing is allocated per frame.
 import { h, fmtInt, fmtMoney, fmtTime } from './widgets/dom.js';
 import { buildTach } from './widgets/gauge.js';
-import { keyLabel } from './widgets/keys.js';
-import { KEY_BINDINGS } from '../core/input.js';
-import { storage } from '../core/settings.js';
+import { createCoach } from './coach.js';
 
 const FAST_HZ = 15;
 const SLOW_S = 0.25;
@@ -23,12 +21,6 @@ const CHAT_MAX_LEN = 120;
 const MAX_PLAYERS = 8;
 const MONEY_ANIM_S = 0.7;
 const SCORE_LINGER_S = 2.6;
-const HINTS_MIN_S = 6; // the first-run controls panel stays at least this long ...
-const HINTS_CLEAR_MPS = 19; // ... then leaves as soon as the player is at speed (about 70 km/h): the view ahead matters more
-const HINT_KEYS = [
-  ['throttle', 'Accelerate'], ['brake', 'Brake'], ['steerLeft', 'Steer'], ['handbrake', 'Handbrake'], ['nitro', 'Nitro'],
-  ['camera', 'Camera'], ['map', 'Map'], ['garage', 'Garage'], ['reset', 'Reset'], ['pause', 'Pause'],
-];
 const CHAT_CODES = ['KeyY', 'Enter', 'NumpadEnter'];
 const ORDINAL = ['TH', 'ST', 'ND', 'RD'];
 const KMH = 3.6;
@@ -114,13 +106,9 @@ export function createHud(game, ui, parent) {
   const count = h('div', { class: 'hud-count' });
   const banner = h('div', { class: 'hud-banner' }, h('b'), h('span'));
   const wrong = h('div', { class: 'hud-wrong', text: 'WRONG WAY' });
-  const hints = h('div', { class: 'hud-hints' }, h('div', { class: 'hud-label', text: 'CONTROLS' }),
-    h('div', { class: 'hud-hints-grid' }, HINT_KEYS.map(([action, label]) => h('div', null,
-      h('kbd', { class: 'ui-key', text: action === 'steerLeft' ? 'A / D' : keyLabel((KEY_BINDINGS[action] || ['?'])[0]) }), h('span', { text: label })))),
-    h('div', { class: 'hud-hints-foot', text: 'Gamepads work too. All controls: Pause > Options > Controls' }));
-
-  // the hints sit in the top-centre column so they can never cover the area banner, the item slot or the radio
-  const tc = h('div', { class: 'hud-tc' }, area, item, hints, radio);
+  // first-run coach (src/ui/coach.js): one short tip at a time in the top-centre column, over the sky
+  const coach = createCoach(game, ui);
+  const tc = h('div', { class: 'hud-tc' }, area, item, coach.el, radio);
 
   const el = h('div', { id: 'hud', class: 'hud is-hidden' }, tl, tc, tr, bl, gauges, popupBox, count, banner, wrong, postcard);
   parent.appendChild(el);
@@ -154,8 +142,6 @@ export function createHud(game, ui, parent) {
   let chatI = 0;
   let chatOpen = false;
   let netOnline = false;
-  let hintsShown = false;
-  let hintsAge = -1; // s the first-run controls panel has been up, -1 = not up
   let fpsOn = !!settings.get('showFps');
   let fpsT = 0;
 
@@ -350,7 +336,7 @@ export function createHud(game, ui, parent) {
     f.children[2].textContent = p.total ? `${p.count} of ${p.total} postcards` : '';
     postcard.lastChild.textContent = p.reward ? '+' + fmtMoney(p.reward) : '';
     restart(postcard, 'is-show');
-    if (hintsAge >= 0) hints.classList.add('is-out'); // the discovery card needs the room of the first-run controls panel
+    coach.pause(); // the discovery card needs the room of the tip line
   });
   on('areaChanged', (p) => {
     if (!p || !p.name) return;
@@ -507,20 +493,12 @@ export function createHud(game, ui, parent) {
   chatInput.addEventListener('blur', closeChat);
 
   function maybeHints() {
-    if (hintsShown || hidden.size || game.mode !== 'roam') return;
-    hintsShown = true;
-    if (storage.get('ui.hintsSeen')) return;
-    storage.set('ui.hintsSeen', 1);
-    restart(hints, 'is-show');
-    el.classList.add('has-hints'); // score popups and banners move down while the panel is up
-    hintsAge = 0;
+    if (hidden.size || game.mode !== 'roam') return;
+    coach.start();
   }
   function endHints() {
-    hints.classList.remove('is-show', 'is-out');
-    el.classList.remove('has-hints');
-    hintsAge = -1;
+    coach.stop();
   }
-  hints.addEventListener('animationend', endHints);
 
   return {
     el,
@@ -550,11 +528,7 @@ export function createHud(game, ui, parent) {
     },
     update(dt) {
       if (hidden.size) return;
-      if (hintsAge >= 0) {
-        hintsAge += dt;
-        const v = game.player && game.player.vehicle;
-        if (hintsAge > HINTS_MIN_S && v && Math.abs(v.speed) > HINTS_CLEAR_MPS) hints.classList.add('is-out');
-      }
+      coach.update(dt);
       fastT += dt;
       if (fastT >= 1 / FAST_HZ) {
         tickFast(fastT);
@@ -567,6 +541,7 @@ export function createHud(game, ui, parent) {
       }
     },
     dispose() {
+      coach.dispose();
       closeChat();
       for (const off of offs) off();
       el.remove();

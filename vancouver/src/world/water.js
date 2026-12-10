@@ -45,26 +45,39 @@ vec3 vsWater(vec2 wxz, vec3 wp, float depth01) {
   vec3 toCam = cameraPosition - wp;
   float dist = length(toCam);
   vec3 V = toCam / max(dist, 1e-3);
-  // two scrolling wave layers: 16 m ripples and an 81 m swell turned 18 degrees so they never line up
+  // two scrolling tiled wave layers: 16 m ripples and an 81 m swell turned 18 degrees so they never line up
   // (the swell also bends the ripple lookup a little, which breaks up long straight wave lines)
   vec4 rb = texture2D(uRipple, vec2(3.0 * wxz.x + wxz.y, 3.0 * wxz.y - wxz.x) * 0.00390625 + uTime * vec2(-0.011, 0.019));
   vec4 ra = texture2D(uRipple, wxz * 0.0625 + (rb.yz - 0.5) * 0.45 + uTime * vec2(0.031, 0.017));
-  float calm = 1.0 / (1.0 + dist * 0.004);      // ripples flatten with distance (no shimmer)
-  float calmB = 1.0 / (1.0 + dist * 0.0012);
-  vec2 slope = (ra.xy - 0.5) * (0.5 * calm) + (rb.zw - 0.5) * (0.16 * calmB);
+  // A tiled wave layer reads as a regular lattice (moire) when many of its periods fit across the screen:
+  // water seen from a bridge deck, a bluff or a mountain road. mpp = metres per pixel ACROSS the view (the
+  // better resolved footprint axis; along the view mip-mapping already flattens the tiles, which is the
+  // streaky look low over the water and stays as it was). Each layer fades out before its period drops
+  // under ~40 pixels and hands over to the next larger one: 16 m ripples -> 81 m swell -> ~420 m wind
+  // patches (looked up in WORLD metres: wxz restarts every 256 / 512 m, which only suits the two small
+  // tiles) -> plain water.
+  float mpp = min(length(dFdx(wp.xz)), length(dFdy(wp.xz)));
+  float big = smoothstep(0.8, 2.0, mpp);
+  float fineA = 1.0 - smoothstep(0.16, 0.4, mpp);
+  float calm = fineA / (1.0 + dist * 0.004);   // ripples also flatten with distance
+  float calmB = (1.0 - big) / (1.0 + dist * 0.0012);
+  float calmC = big * (1.0 - smoothstep(4.0, 10.0, mpp));
+  vec4 rc = texture2D(uRipple, vec2(0.83 * wp.x - 0.56 * wp.z, 0.56 * wp.x + 0.83 * wp.z) * 0.0024 + uTime * vec2(0.0021, -0.0013));
+  vec2 slope = (ra.xy - 0.5) * (0.5 * calm) + (rb.zw - 0.5) * (0.16 * calmB) + (rc.xy - 0.5) * (0.05 * calmC);
   vec3 n = normalize(vec3(slope.x, 1.0, slope.y));
   float fres = pow(1.0 - max(dot(V, n), 0.0), 4.0);
   vec3 R = reflect(-V, n);
   vec3 sky = mix(uSkyHorizon, uSkyTop, pow(clamp(R.y, 0.0, 1.0), 0.55));
   vec3 lit = uSkyAmbient * 0.9 + uSunColor * (0.2 + 0.5 * max(uSunDir.y, 0.0));
   vec3 body = mix(vec3(0.05, 0.36, 0.33), vec3(0.014, 0.07, 0.125), depth01) * lit;
-  body *= 1.0 + (ra.z - 0.5) * 0.5 * calm + (rb.x - 0.5) * 0.3 * calmB;
+  body *= 1.0 + (ra.z - 0.5) * 0.5 * calm + (rb.x - 0.5) * 0.3 * calmB + (rc.z - 0.5) * 0.22 * calmC;
   vec3 col = mix(body, sky, 0.16 + 0.74 * fres);
   // sun glitter: a sparkling streak on the water under the sun
   vec2 vh = normalize(-toCam.xz + vec2(1e-4));
   vec2 sh = normalize(uSunDir.xz + vec2(1e-4));
   float streak = pow(max(dot(vh, sh), 0.0), 40.0) * smoothstep(0.0, 0.12, uSunDir.y) * (1.0 - uNight);
-  float sparkle = smoothstep(0.5, 0.66, ra.w * 0.55 + rb.y * 0.55);
+  // the glitter follows the same hand-over, so the sun path is a soft streak (not a dot lattice) far out
+  float sparkle = smoothstep(0.5, 0.66, 0.55 + 0.55 * ((ra.w - 0.5) * fineA + (rb.y - 0.5) * (1.0 - big)) + 0.3 * (rc.w - 0.5) * calmC);
   float low = 1.0 - V.y;
   col += uSunColor * streak * (0.08 + 1.5 * sparkle) * low * low;
   return col;

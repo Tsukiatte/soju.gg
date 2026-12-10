@@ -43,7 +43,7 @@
 .ex-card-count:empty, .ex-card-reward:empty { display: none; }
 
 /* ---- achievement toast ----------------------------------------------------------------------- */
-.ex-ach { position: absolute; right: var(--edge); top: 41%; display: flex; align-items: center; gap: calc(var(--u) * 14);
+.ex-ach { position: absolute; right: var(--edge); top: calc(var(--u) * 150); /* top right under the money counter and the tip line, clear of the car at 4:3 */ display: flex; align-items: center; gap: calc(var(--u) * 14);
   min-width: calc(var(--u) * 360); max-width: calc(var(--u) * 460); padding: calc(var(--u) * 12) calc(var(--u) * 18) calc(var(--u) * 12) calc(var(--u) * 12);
   background: rgba(11,16,32,.94); border-left: calc(var(--u) * 5) solid var(--accent); box-shadow: 0 calc(var(--u) * 6) calc(var(--u) * 18) rgba(0,0,0,.4);
   opacity: 0; }

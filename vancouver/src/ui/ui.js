@@ -11,6 +11,8 @@
 //   ui.confirm(text, {title, yes, no, defaultYes}) -> Promise<bool>
 //   ui.prompt(text, def, {title, maxLength}) -> Promise<string|null>
 //   ui.sound(id)   ui.setFocus(el)   ui.refocus()   ui.scale   ui.usingPad   ui.hud   ui.root
+//   ui.addMenuEntry(screen, {label, hint, onSelect, before?: [labels], big?})   extension point for other systems
+//                  (inserted into the screen's .ui-menu on show, before the first matching label; one per label)
 //
 // Focus model: elements with [data-nav] inside the top screen (or the modal) are focusable; the focused
 // one carries .is-focus. Enter/A fires 'click' on it, Left/Right fire a cancelable 'ui-adjust' event,
@@ -39,7 +41,7 @@ const SCREEN_LABELS = {
   photo: 'Photo mode', export: 'Asset export', postcards: 'Postcards',
 };
 // input action (src/core/input.js) -> screen it toggles while driving
-const HOTKEYS = [['pause', 'pause'], ['map', 'map'], ['garage', 'garage'], ['photo', 'photo']];
+const HOTKEYS = [['pause', 'pause'], ['map', 'map'], ['garage', 'garage'], ['photo', 'photo'], ['help', 'help']];
 const P_UP = 1, P_DOWN = 2, P_LEFT = 4, P_RIGHT = 8, P_A = 16, P_B = 32, P_LB = 64, P_RB = 128, P_START = 256, P_X = 512, P_Y = 1024;
 const P_DIRS = P_UP | P_DOWN | P_LEFT | P_RIGHT;
 
@@ -281,10 +283,38 @@ export function create(game) {
     void el.offsetWidth;
     el.classList.add('anim-in');
     safe(entry, 'onShow', item.params, { resumed });
+    applyMenuEntries(entry);
     // back from a sub-screen: the entry that led there. Fresh open: the last focus, unless the screen opts out
     const remembered = resumed ? item.focus : entry.def.rememberFocus === false ? null : entry.lastFocus;
     setFocus(defaultFocus(el, remembered), true);
   }
+  // ---- menu extension point: other systems add entries to a screen's .ui-menu (main, pause, ...)
+  // ui.addMenuEntry(screen, {label, hint, onSelect, before: ['Options', ...], big?}); idempotent per label.
+  const menuExt = new Map(); // screen name -> [{label, hint, onSelect, before, big, el}]
+  function addMenuEntry(screen, entry) {
+    if (!entry || !entry.label || typeof entry.onSelect !== 'function') return false;
+    const list = menuExt.get(screen) || [];
+    if (list.some((e) => e.label === entry.label)) return false;
+    list.push({ ...entry, el: null });
+    menuExt.set(screen, list);
+    const e = defs.get(screen);
+    if (e && e.created) applyMenuEntries(e);
+    return true;
+  }
+  function applyMenuEntries(entry) {
+    const list = menuExt.get(entry.name);
+    const menu = list && entry.el && entry.el.querySelector('.ui-menu');
+    if (!menu) return;
+    const items = [...menu.querySelectorAll('.ui-item-label')].map((l) => [l.textContent.trim().toLowerCase(), l.closest('.ui-item')]);
+    const byLabel = (t) => items.find(([text]) => text === String(t).toLowerCase())?.[1];
+    for (const x of list) {
+      if (x.el || byLabel(x.label)) continue; // inserted already, or the screen lists it itself
+      x.el = menuItem({ label: x.label, hint: x.hint || '', big: x.big ?? !!menu.querySelector('.ui-item-big'), onSelect: x.onSelect });
+      x.el.classList.add('ui-item-ext');
+      menu.insertBefore(x.el, (x.before || []).map(byLabel).find(Boolean) || null);
+    }
+  }
+
   function cover(item) {
     item.focus = focusEl;
     setFocus(null, true);
@@ -469,13 +499,25 @@ export function create(game) {
   function toast(text, opts = {}) {
     if (!enabled || text == null || text === '') return;
     const kind = ['info', 'good', 'bad', 'money'].includes(opts.kind) ? opts.kind : 'info';
+    const ms = opts.ms > 0 ? opts.ms : TOAST_MS;
+    // the same message while it is still on screen: keep the one toast and restart its timer
+    for (const old of layerToast.children) {
+      if (old._text === String(text) && !old.classList.contains('is-out')) {
+        clearTimeout(old._timer);
+        old._timer = setTimeout(() => dropToast(old), ms);
+        return;
+      }
+    }
     const el = h('div', { class: 'ui-toast ui-toast-' + kind }, h('i'), h('span', { text: String(text) }));
+    el._text = String(text);
     layerToast.appendChild(el);
     while (layerToast.children.length > TOAST_MAX) layerToast.firstChild.remove();
-    setTimeout(() => {
-      el.classList.add('is-out');
-      setTimeout(() => el.remove(), 180);
-    }, opts.ms > 0 ? opts.ms : TOAST_MS);
+    el._timer = setTimeout(() => dropToast(el), ms);
+  }
+
+  function dropToast(el) {
+    el.classList.add('is-out');
+    setTimeout(() => el.remove(), 180);
   }
 
   // ---- input -----------------------------------------------------------------------------------
@@ -676,6 +718,7 @@ export function create(game) {
     usingPad: false,
     hud: null,
     registerScreen,
+    addMenuEntry,
     open,
     close: (name) => close(name, false),
     replace,

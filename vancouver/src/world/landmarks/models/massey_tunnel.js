@@ -36,6 +36,11 @@ const BLDG_DEPTH = 24; // control building over the tube mouth, along the road
 const BLDG_H = 14.5; // building roof over the road
 const GANTRY_Z = -26; // lane-control gantry, outward of the headwall
 const GANTRY_Y = 6.7; // underside of the gantry beam over the road
+const CRANE_YELLOW = 0xd9a924;
+const CRANE_OFF = 32; // tower crane: m beside the approach wall (replacement-tunnel works, east side)
+const CRANE_Z = -45; // ... and m out along the approach
+const CRANE_H = 46; // mast height over the road
+const CRANE_JIB = 40;
 
 function half(P) {
   return P.spread / 2 + TUBE_SIDE + 0.35;
@@ -89,6 +94,17 @@ function portal(b, ctx, P, far) {
   }
   // portal floodlights under the lintel edge
   if (!far) for (const x of [-W * 0.6, 0, W * 0.6]) b.light(x, TUBE_TOP + 0.1, -1.3, [1.0, 0.9, 0.7], 2.2);
+  // dark reveal inside the mouth above the tube roof line (reads as depth from the approach)
+  if (!far) b.box(0, TUBE_TOP + 0.2, 0.45, 2 * W + 0.3, 0.9, 0.12, CONCRETE_DARK, { bottom: CONCRETE_DARK });
+  // works for the replacement tunnel on the east side: a tower crane beside the approach
+  const cx = (P.name === 'north' ? 1 : -1) * (W + CRANE_OFF);
+  b.box(cx, -4, CRANE_Z, 2.0, CRANE_H + 4, 2.0, CRANE_YELLOW, { top: false });
+  b.box(cx, CRANE_H, CRANE_Z, 2.6, 3.2, 2.6, CRANE_YELLOW, { top: STEEL });
+  const jx = cx; // the jib points along the road, over the works
+  b.beam([jx, CRANE_H + 2.6, CRANE_Z + 12], [jx, CRANE_H + 2.6, CRANE_Z - CRANE_JIB], 1.2, 1.4, CRANE_YELLOW, { up: [0, 1, 0] });
+  b.box(jx, CRANE_H + 1.0, CRANE_Z + 10, 2.4, 2.4, 3.5, CONCRETE_DARK);
+  if (!far) b.tube([jx, CRANE_H + 1.9, CRANE_Z - CRANE_JIB * 0.7], [jx, CRANE_H - 18, CRANE_Z - CRANE_JIB * 0.7], 0.08, STEEL, { n: 3 });
+  b.light(jx, CRANE_H + 4.0, CRANE_Z, [1, 0.12, 0.08], far ? 5 : 3, { kind: 'blink', period: 1.6 });
   b.restore();
 }
 
@@ -105,7 +121,7 @@ export function build(ctx) {
 
 export const lod = { distance: 900, far: (ctx) => construct(ctx, true) };
 
-/** wall segments (local metres): piers of each headwall and the inner faces of the retaining walls */
+/** wall segments (local metres): headwall piers + retaining walls of each portal, crane masts */
 export const colliders = (ctx) => {
   const out = [];
   for (const P of PORTALS) {
@@ -122,6 +138,8 @@ export const colliders = (ctx) => {
       const xo = side * (W + 3.2);
       out.push(...polyCollider([pt(xi, 1.2 + WALL_LEN), pt(xi, -0.4), pt(xo, -0.4), pt(xo, 1.2 + WALL_LEN)], y0 - 3, y0 + 6));
     }
+    const cx = (P.name === 'north' ? 1 : -1) * (W + CRANE_OFF);
+    out.push(...polyCollider([pt(cx - 1, -CRANE_Z - 1), pt(cx + 1, -CRANE_Z - 1), pt(cx + 1, -CRANE_Z + 1), pt(cx - 1, -CRANE_Z + 1)], y0 - 4, y0 + 6));
   }
   return out;
 };

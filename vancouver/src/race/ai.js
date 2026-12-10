@@ -5,6 +5,8 @@
 //   ai.setWalls(walls)                     barrier lines of the track dressing (race.plugins.track.walls): the line
 //                                          keeps clear of every piece that reaches into the corridor
 //   ai.addBlock(x, z, yaw, hx, hz)         a foreign object standing in the corridor (parked car): the line goes round it
+//   ai.addWalls(segs)                      world collider segments inside the corridor (parapets, medians, building
+//                                          corners, trees), fed by race.js as the world streams in
 //   ai.attach(racer, {slot, isPlayer})     per-driver state + speed profile (also used for the player's
 //                                          autopilot: ?autodrive=1, the "express" item)
 //   ai.control(racer, h, mode)             120 Hz: sets racer.vehicle input (pure pursuit + speed profile)
@@ -70,6 +72,9 @@ const LANE_OVERLAP = 2.15; // m centre to centre below which two cars are in eac
 const PASS_TIME = 1.2; // s of travel beyond the other car over which the road must stay wide enough to pass
 const FOLLOW_GAP = 6; // m bumper-to-bumper-ish gap held when there is no room to pass
 const DEFEND_BEHIND = 11; // m
+const OPENING_DIST = 320; // m after the start line in which the field is still a pack: ...
+const OPENING_GAP = 10; // ... a longer following gap (two cars side by side into the first corner is where races jammed)
+const OPENING_STAGGER = 0.012; // ... and each grid row arrives at the first corner this share slower than the one ahead
 const OFFSET_RATE = 3.2; // m/s the personal lateral offset can change at speed ...
 const OFFSET_SLOPE = 0.14; // ... but never faster than this fraction of the forward speed
 const LAUNCH_TIME = 1.6; // s after GO every driver holds its grid column ...
@@ -137,6 +142,7 @@ export class RaceAI {
     this.rand = Math.random; // tests replace it with a seeded generator
     this.version = 0; // bumped whenever the line changes: drivers rebuild their speed profile
     this._walls = null;
+    this._extra = []; // world collider segments inside the corridor (addWalls)
     this._blocks = [];
     this._half = 0.95;
   }
@@ -160,6 +166,7 @@ export class RaceAI {
     this._walls = null;
     this._slopeIn = null;
     this._blocks.length = 0;
+    this._extra.length = 0;
     this._rebuild();
     return this;
   }
@@ -192,6 +199,42 @@ export class RaceAI {
     return true;
   }
 
+  /**
+   * Wall-like collider segments of the world that stand inside the corridor (bridge parapets on a deck narrower
+   * than the route, medians, building corners, street trees and poles: [{x1, z1, x2, z2}]). They arrive as the
+   * world streams in, so the limits are narrowed and the line re-relaxed only around them. Returns the number
+   * of segments that narrowed the track.
+   */
+  addWalls(segs) {
+    const g = this.geom;
+    if (!g || !segs || !segs.length) return 0;
+    const lo = { i: Infinity };
+    const hi = { i: -Infinity };
+    let n = 0;
+    for (const w of segs) {
+      const keep = { x1: w.x1, z1: w.z1, x2: w.x2, z2: w.z2, clear: w.clear };
+      this._extra.push(keep);
+      if (this._narrowWall(keep, lo, hi)) n++;
+    }
+    if (!n) return 0;
+    this._rampLimits();
+    const m = g.m;
+    if (hi.i - lo.i > m / 2) this._relax(0, m - 1, LINE_LOCAL_ITERS);
+    else this._relax(lo.i - LINE_LOCAL_WINDOW, hi.i + LINE_LOCAL_WINDOW, LINE_LOCAL_ITERS);
+    this._curvature();
+    this.version++;
+    return n;
+  }
+
+  _narrowWall(w, lo, hi) {
+    const clear = this._half + (w.clear ?? WALL_CLEAR); // `clear`: own margin (a kerb needs less room than a wall)
+    const len = Math.hypot(w.x2 - w.x1, w.z2 - w.z1);
+    const n = Math.max(1, Math.ceil(len / 1.5));
+    let any = false;
+    for (let k = 0; k <= n; k++) any = this._narrow(w.x1 + ((w.x2 - w.x1) * k) / n, w.z1 + ((w.z2 - w.z1) * k) / n, clear, lo, hi) || any;
+    return any;
+  }
+
   _rebuild() {
     const g = this.geom;
     const m = g.m;
@@ -207,14 +250,8 @@ export class RaceAI {
         else this.limR[i] = Math.min(this.limR[i], inside);
       }
     }
-    if (this._walls) {
-      const clear = this._half + WALL_CLEAR;
-      for (const w of this._walls) {
-        const len = Math.hypot(w.x2 - w.x1, w.z2 - w.z1);
-        const n = Math.max(1, Math.ceil(len / 1.5));
-        for (let k = 0; k <= n; k++) this._narrow(w.x1 + ((w.x2 - w.x1) * k) / n, w.z1 + ((w.z2 - w.z1) * k) / n, clear, null, null);
-      }
-    }
+    if (this._walls) for (const w of this._walls) this._narrowWall(w, null, null);
+    for (const w of this._extra) this._narrowWall(w, null, null);
     for (const b of this._blocks) this._narrowBlock(b, null, null);
     this._rampLimits();
     this.line.fill(0);
@@ -400,6 +437,7 @@ export class RaceAI {
       finT: 0,
       vCap: Infinity,
       crowded: 0, // s: another car is close (no drifting in traffic)
+      opening: 1, // speed share while the field is still a pack (see OPENING_*)
       lat: 0,
       dist: 0,
     };
@@ -490,11 +528,13 @@ export class RaceAI {
     const myLat = d.lat;
     const sp = v.speed;
     const list = race.racers;
+    const opening = !d.isPlayer && (racer.u ?? 0) < OPENING_DIST; // the pack before it has strung out
+    const followGap = opening ? Math.min(OPENING_GAP, FOLLOW_GAP + Math.abs(v.speed) * 0.2) : FOLLOW_GAP; // grows with speed: the launch stays tight
     if (d.sideT > 0) d.sideT -= 0.05;
     if (d.crowded > 0) d.crowded -= 0.05;
     for (let n = 0; n < list.length; n++) {
       const o = list[n];
-      if (o === racer || !o.vehicle || !o.vehicle.pos) continue;
+      if (o === racer || !o.vehicle || !o.vehicle.pos || o.ghost) continue; // a ghosted (spinning) car is driven through
       const ov = o.vehicle;
       const dx = ov.pos.x - v.pos.x;
       const dz = ov.pos.z - v.pos.z;
@@ -509,9 +549,9 @@ export class RaceAI {
       const horizon = Math.max(AVOID_MIN, closing * AVOID_HORIZON + 8);
       if (ds > 1 && ds < 14) d.crowded = 0.4;
       if (ds > 1 && ds < horizon && closing > -1.5) {
-        if (Math.abs(gapLat) < LANE_OVERLAP && ds < FOLLOW_GAP + 2 + Math.max(0, closing) * 0.9) {
+        if (Math.abs(gapLat) < LANE_OVERLAP && ds < followGap + 2 + Math.max(0, closing) * 0.9) {
           // in my lane and close: never run into its tail
-          vCap = Math.min(vCap, Math.max(2, os + (ds - FOLLOW_GAP) * 0.8));
+          vCap = Math.min(vCap, Math.max(2, os + (ds - followGap) * 0.8));
         }
         if (launch || ds >= nearest || Math.abs(gapLat) > AVOID_SIDE + 0.6) continue;
         nearest = ds;
@@ -535,7 +575,7 @@ export class RaceAI {
           d.side = side;
         } else {
           // no room on either side: follow at its speed until the road opens up
-          vCap = Math.min(vCap, Math.max(2, os + (ds - FOLLOW_GAP) * 0.6));
+          vCap = Math.min(vCap, Math.max(2, os + (ds - followGap) * 0.6));
         }
       } else if (Math.abs(ds) <= 5.5 && Math.abs(gapLat) < AVOID_SIDE) {
         // alongside: give it room instead of turning in
@@ -552,6 +592,7 @@ export class RaceAI {
     }
     d.offTarget = clamp(target, -limL, limR) - lineHere;
     d.vCap = vCap;
+    d.opening = opening ? 1 - OPENING_STAGGER * Math.min(7, racer.slot | 0) : 1;
   }
 
   /** 120 Hz control. `mode`: 'race' (default) | 'stop' (after the finish: coast to a halt). */
@@ -631,6 +672,7 @@ export class RaceAI {
     // the band slows a leader everywhere, but only speeds a chaser up where the car is not grip limited
     if (d.rubber < 1) vT *= d.rubber;
     else vT *= 1 + (d.rubber - 1) * clamp((vT / d.vPlan - 0.55) / 0.3, 0, 1);
+    if (d.opening < 1 && sp > LAUNCH_SPEED) vT *= d.opening; // rows arrive at the first corner one after the other
     if (d.vCap < vT) vT = d.vCap;
     if (mode === 'stop') {
       // after the finish: roll out, then stop

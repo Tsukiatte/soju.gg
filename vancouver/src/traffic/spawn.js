@@ -237,7 +237,8 @@ export class Spawner {
       if (dist2 < 60 * 60) return false;
     } else {
       if (dist2 < NEAR_SPAWN * NEAR_SPAWN) return false;
-      if (dist2 < VIEW_SPAWN * VIEW_SPAWN && ctx.visible(x, y + 1, z, 4)) return false;
+      // in view and closer than VIEW_SPAWN: only behind buildings (ctx.occluded, see traffic.js)
+      if (dist2 < VIEW_SPAWN * VIEW_SPAWN && ctx.visible(x, y + 1, z, 4) && !(ctx.occluded && ctx.occluded(x, y, z))) return false;
     }
     const sp = Math.hypot(ctx.vx, ctx.vz);
     if (sp > FAST && (dx * ctx.vx + dz * ctx.vz) / sp < -FAST_NO_SPAWN_BEHIND) return false;

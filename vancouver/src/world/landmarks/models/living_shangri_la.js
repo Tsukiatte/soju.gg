@@ -8,9 +8,11 @@
 // BODY = Overture part tag 189 (LiDAR p50 178 m), its east prow strip tops out at about 150 m (LiDAR
 // p50 145-150); CROWN = part tag 201 (LiDAR 193-197 m); PODIUM = the building outline.
 //
-// NOTE: data/landmarks.json has "replace": false for this landmark, so the generic extruded building
-// is still drawn on the same footprint. Register this module only after the id is added to REPLACE
-// in pipeline/landmarks.py and pipeline/buildings.py has been rerun (see docs/status/lm-towers.md).
+// Detail (lm-rest pass): vertical aluminium fins on every long glass face of the three tiers (the
+// tower's strong vertical striping), a cornice band and the hotel entrance canopy on the podium,
+// and lit glass blades rising round the crown screen.
+//
+// `replace: true` (pipeline/landmarks.py REPLACE): the generic extruded building is removed.
 import { Builder, polyCollider, shade } from '../kit.js';
 
 export const id = 'living_shangri_la';
@@ -33,6 +35,11 @@ const STEP1 = 150;
 const STEP2 = 182;
 const ROOF_Y = 197;
 const CROWN_TOP = 201;
+const FIN = 0x9fb4ba; // aluminium fins
+const FIN_STEP = 3.2; // m between fins along a face
+const FIN_MIN_FACE = 5; // faces shorter than this get no fins
+const CANOPY = 0x5d676b;
+const CANOPY_LIGHT = [1.0, 0.86, 0.62];
 
 const centroid = (poly) => poly.reduce((a, p) => [a[0] + p[0] / poly.length, a[1] + p[1] / poly.length], [0, 0]);
 /** the plan between the body and the crown: body pulled 45% of the way towards the crown's centroid, prow cut back */
@@ -47,16 +54,73 @@ function footY(ctx) {
   return m - 3;
 }
 
+/** vertical fins standing proud of every long face of `poly` (overlapping the glass by 5 cm) */
+function fins(b, poly, y0, y1, depth, color, o = {}) {
+  const c = centroid(poly);
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const e = poly[(i + 1) % poly.length];
+    const ex = e[0] - a[0];
+    const ez = e[1] - a[1];
+    const len = Math.hypot(ex, ez);
+    if (len < FIN_MIN_FACE) continue;
+    const ux = ex / len;
+    const uz = ez / len;
+    let nx = -uz;
+    let nz = ux;
+    const mx = (a[0] + e[0]) / 2;
+    const mz = (a[1] + e[1]) / 2;
+    if ((mx - c[0]) * nx + (mz - c[1]) * nz < 0) {
+      nx = -nx;
+      nz = -nz;
+    }
+    const n = Math.max(1, Math.floor(len / (o.step ?? FIN_STEP)));
+    const rotY = Math.atan2(-uz, ux);
+    for (let k = 1; k < n; k++) {
+      const f = k / n;
+      const x = a[0] + ex * f + nx * (depth / 2 - 0.05);
+      const z = a[1] + ez * f + nz * (depth / 2 - 0.05);
+      b.box(x, y0, z, 0.32, y1 - y0, depth, color, { rotY, emissive: o.emissive });
+    }
+  }
+}
+
 function glassTier(b, poly, y0, y1, detailed, seed) {
   b.prism(poly, y0, y1, GLASS, { top: ROOF });
-  if (detailed) b.windowRing(poly, y0 + 0.4, y1 - 0.8, MULLION, { style: 'curtain', bay: 2.6, rows: Math.round((y1 - y0) / 3.15), lit: 0.35, minLen: 2.5, seed });
+  if (detailed) {
+    b.windowRing(poly, y0 + 0.4, y1 - 0.8, MULLION, { style: 'curtain', bay: 2.6, rows: Math.round((y1 - y0) / 3.15), lit: 0.35, minLen: 2.5, seed });
+    fins(b, poly, y0 + 0.6, y1 + 0.4, 0.8, FIN);
+  }
 }
 
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
   b.prism(OUTLINE, foot, PODIUM_TOP, PODIUM, { top: ROOF });
-  if (detailed) b.windowRing(OUTLINE, 0.5, PODIUM_TOP - 1.5, PODIUM, { style: 'curtain', bay: 3.2, rows: 2, lit: 0.7, minLen: 4, seed: 1 });
+  if (detailed) {
+    b.windowRing(OUTLINE, 0.5, PODIUM_TOP - 1.5, PODIUM, { style: 'curtain', bay: 3.2, rows: 2, lit: 0.7, minLen: 4, seed: 1 });
+    // cornice band round the podium roof (grown 0.35 m so it never shares a face with the walls)
+    const c0 = centroid(OUTLINE);
+    const grown = OUTLINE.map((p) => {
+      const dx = p[0] - c0[0];
+      const dz = p[1] - c0[1];
+      const d = Math.hypot(dx, dz) || 1;
+      return [p[0] + (dx / d) * 0.35, p[1] + (dz / d) * 0.35];
+    });
+    b.prism(grown, PODIUM_TOP - 1.0, PODIUM_TOP + 0.6, shade(PODIUM, 0.82), { top: ROOF });
+    // hotel entrance canopy on the Thurlow (south-east) face, lit underneath
+    const A = OUTLINE[16];
+    const E = OUTLINE[17];
+    const ex = E[0] - A[0];
+    const ez = E[1] - A[1];
+    const len = Math.hypot(ex, ez);
+    const nx = ez / len;
+    const nz = -ex / len;
+    const mx = (A[0] + E[0]) / 2 + nx * 2.2;
+    const mz = (A[1] + E[1]) / 2 + nz * 2.2;
+    b.box(mx, 5.2, mz, len * 0.55, 0.6, 4.8, CANOPY, { rotY: Math.atan2(-ez / len, ex / len), bottom: shade(CANOPY, 0.7) });
+    for (const f of [-0.2, 0, 0.2]) b.light(mx + (ex / len) * len * f, 4.9, mz + (ez / len) * len * f, CANOPY_LIGHT, 2.2);
+  }
   glassTier(b, BODY, PODIUM_TOP, STEP1, detailed, 10);
   const mid = midPlan();
   glassTier(b, mid, STEP1, STEP2, detailed, 20);
@@ -68,6 +132,8 @@ function construct(ctx, detailed) {
   const screen = CROWN.map((p) => [p[0] + (c[0] - p[0]) * 0.06, p[1] + (c[1] - p[1]) * 0.06]);
   const inner = CROWN.map((p) => [p[0] + (c[0] - p[0]) * 0.2, p[1] + (c[1] - p[1]) * 0.2]);
   b.prism(screen, ROOF_Y, CROWN_TOP, GLASS_DARK, { top: shade(MULLION, 0.9), holes: [inner], emissive: detailed ? CROWN_GLOW : undefined });
+  // glass blades rising round the crown screen, lit from below at night
+  if (detailed) fins(b, screen, ROOF_Y - 8, CROWN_TOP + 1.5, 1.1, shade(MULLION, 1.05), { step: 3.6, emissive: [0.3, 0.5, 0.6] });
   b.light(c[0], CROWN_TOP + 1, c[1], [1.0, 0.12, 0.08], detailed ? 3 : 7, { kind: 'blink', period: 2.0 });
   if (detailed) for (const p of [BODY[0], mid[0], CROWN[0]]) b.light(p[0], p === BODY[0] ? STEP1 + 0.8 : p === mid[0] ? STEP2 + 0.8 : CROWN_TOP, p[1], CROWN_GLOW, 3);
   return b.toObject(detailed ? id : id + ':far');

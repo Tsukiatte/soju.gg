@@ -292,6 +292,7 @@ class PropSystem {
       this.counts.cells++;
     }
     cell.props.push(pr);
+    cell.raceEpoch = -1; // a block is placed over several frames: props that arrive after the cell was tested need the corridor test too
     if (pr.light) cell.lights.push(pr);
     if (pr.t === T.CAR) cell.cars.push(pr);
     if (pr.c) cell.solid.push(pr);
@@ -472,7 +473,9 @@ class PropSystem {
   /**
    * Race corridor: while a race is loading or running, every prop standing on its track (parked cars above all)
    * is taken out of the meshes, colliders, propsNear and the knock test through the `skip` flag; `raceSkip`
-   * remembers which ones to bring back. Runs once per cell and race from the scan. Returns true on a change.
+   * remembers which ones to bring back. Runs from the scan whenever the cell's `raceEpoch` differs from the
+   * system's: once per race, and again after props were added to the cell (_addProp resets the mark, because a
+   * block is placed over several frames). Returns true when a prop changed state.
    */
   _applyRace(cell) {
     const race = this.game.systems.race;
@@ -481,19 +484,23 @@ class PropSystem {
     let changed = false;
     for (let i = 0; i < props.length; i++) {
       const pr = props[i];
-      if (pr.raceSkip) {
-        pr.raceSkip = false;
-        pr.skip = false;
-        changed = true;
-      }
-      if (!on || pr.skip || pr.dead || pr.t === T.WIRE || pr.band === BAND.SKY) continue;
-      if (race.inCorridor(pr.x, pr.z, RACE_MARGIN)) {
-        pr.skip = true;
-        pr.raceSkip = true;
-        changed = true;
-      }
+      if (pr.dead || (pr.skip && !pr.raceSkip)) continue; // gone for good (building check): not the race's business
+      const out = on && pr.t !== T.WIRE && pr.band !== BAND.SKY && race.inCorridor(pr.x, pr.z, RACE_MARGIN);
+      if (out === !!pr.raceSkip) continue;
+      pr.raceSkip = out;
+      pr.skip = out;
+      changed = true;
     }
     return changed;
+  }
+
+  /** Bring a cell's props in line with the current race corridor (scan, and lazily from the collider / propsNear queries). */
+  _syncRace(cell) {
+    cell.raceEpoch = this._raceEpoch;
+    if (!this._applyRace(cell)) return;
+    for (let k = 0; k < 5; k++) this._freeKind(cell, k);
+    this._decalsDirty = true;
+    this._scanT = 0; // rebuild the cell's meshes on the next frame
   }
 
   // -------------------------------------------------------------------------------------------- scan
@@ -518,13 +525,7 @@ class PropSystem {
           cell.checked = true;
           if (this._checkBuildings(cell)) for (let k = 0; k < 5; k++) this._freeKind(cell, k);
         }
-        if ((cell.raceEpoch | 0) !== this._raceEpoch) {
-          cell.raceEpoch = this._raceEpoch;
-          if (this._applyRace(cell)) {
-            for (let k = 0; k < 5; k++) this._freeKind(cell, k);
-            this._decalsDirty = true;
-          }
-        }
+        if ((cell.raceEpoch | 0) !== this._raceEpoch) this._syncRace(cell);
         const nearOn = d < (cell.nearOn ? R_NEAR + 12 : R_NEAR - 8);
         const closeOn = d < (cell.closeOn ? R_CLOSE + 10 : R_CLOSE - 6);
         const farIn = d < (cell.farIn ? R_FAR + 25 : R_FAR);
@@ -673,6 +674,7 @@ class PropSystem {
         const list = this.cellIndex.get(cx * 65536 + cz);
         if (!list) continue;
         for (let li = 0; li < list.length; li++) {
+          if ((list[li].raceEpoch | 0) !== this._raceEpoch) this._syncRace(list[li]); // cells beyond the scan range
           const solid = list[li].solid;
           for (let i = 0; i < solid.length; i++) {
             const pr = solid[i];
@@ -716,6 +718,7 @@ class PropSystem {
         const list = this.cellIndex.get(cx * 65536 + cz);
         if (!list) continue;
         for (const cell of list) {
+          if ((cell.raceEpoch | 0) !== this._raceEpoch) this._syncRace(cell);
           for (const pr of cell.props) {
             if (pr.dead || pr.skip) continue;
             const dx = pr.x - x, dz = pr.z - z;

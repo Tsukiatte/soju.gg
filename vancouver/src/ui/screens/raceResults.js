@@ -31,12 +31,15 @@ const CSS = `
 .scr-raceResults .rr-place small{font-size:${U(22)};color:#fff;margin-left:${U(10)}}
 .scr-raceResults .rr-kv{display:flex;justify-content:space-between;align-items:baseline;font:600 ${U(14)}/1.3 var(--f-text,sans-serif);letter-spacing:.1em;text-transform:uppercase;border-bottom:${U(1)} solid rgba(255,255,255,.12)}
 .scr-raceResults .rr-kv b{font:700 ${U(17)}/1.3 var(--f-digital,monospace);letter-spacing:0;color:#fff}
+.scr-raceResults .rr-route{font:italic 800 ${U(19)}/1.1 var(--f-display,"Barlow Condensed",sans-serif);letter-spacing:.06em;text-transform:uppercase;color:#fff;margin:${U(2)} 0 ${U(6)};overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scr-raceResults .rr-time .rr-est{font:600 ${U(10.5)}/1 var(--f-text,sans-serif);letter-spacing:.1em;opacity:.7;margin-right:${U(3)}}
 .scr-raceResults .rr-kv b.rr-good{color:#7dff9a}
 .scr-raceResults .rr-kv b.rr-money{color:#ffc400}
 .scr-raceResults .rr-flag{display:inline-block;background:#ffc400;color:#0b1020;font:italic 800 ${U(15)}/1 var(--f-display,sans-serif);letter-spacing:.12em;padding:${U(4)} ${U(10)};transform:skewX(-10deg);margin-top:${U(6)}}
 .scr-raceResults .rr-cup{font:600 ${U(12.5)}/1.28 var(--f-text,sans-serif);letter-spacing:.06em;color:#fff}
 .scr-raceResults .rr-cup div{display:flex;justify-content:space-between;padding:0 ${U(4)}}
 .scr-raceResults .rr-cup div.rr-me{color:#ffc400;font-weight:700}
+.scr-raceResults .rr-cup div.rr-flag{display:inline-block;padding:${U(4)} ${U(10)};margin-bottom:${U(2)}}
 .scr-raceResults .rr-cup h3{font:italic 800 ${U(15)}/1.25 var(--f-display,sans-serif);letter-spacing:.14em;color:#3fd0ff;margin:0;text-transform:uppercase}
 .scr-raceResults .rr-btns{margin-top:auto;flex:0 0 auto}
 `;
@@ -70,7 +73,7 @@ export function register(ui, game) {
       tableEl.appendChild(h('div', { class: 'rr-row' + (r.isPlayer ? ' rr-me' : '') + (i === 0 ? ' rr-p1' : ''), style: { animationDelay: 0.25 + i * 0.11 + 's' } },
         h('span', { class: 'rr-pos', text: String(r.pos) }),
         h('span', { class: 'rr-name' }, r.name, h('small', { text: (r.car || (r.isRemote ? 'Online player' : '')) + (r.bestLap && res.laps > 1 ? '   best lap ' + fmtTime(r.bestLap) : '') })),
-        h('span', { class: 'rr-time', text: (r.estimated ? '~' : '') + gap }),
+        h('span', { class: 'rr-time' }, r.estimated ? h('small', { class: 'rr-est', text: 'EST ' }) : null, gap), // still on track: projected time
         cup ? h('span', { class: 'rr-pts', text: '+' + (r.points ?? 0) }) : null));
     });
 
@@ -80,7 +83,7 @@ export function register(ui, game) {
     moneyEl = h('b', { class: 'rr-money', text: fmtMoney(0) });
     const big = h('div', { class: 'rr-big' },
       h('div', { class: 'rr-place' }, ORD[res.pos] || res.pos + 'th', h('small', { text: 'of ' + res.of })),
-      kv('Route', res.routeName),
+      h('div', { class: 'rr-route', text: res.routeName }),
       kv('Time', fmtTime(res.time)),
       res.bestLap && res.laps > 1 ? kv('Best lap', fmtTime(res.bestLap)) : null,
       res.prevBest ? kv('Previous best', fmtTime(res.prevBest)) : null,

@@ -40,7 +40,10 @@ export function create(game) {
         ui.registerScreen('postcards', sys.postcards.screen);
         ui.registerScreen('career', sys.achievements.screen);
         ui.registerScreen('photo', sys.photo.screen);
-        offs.push(game.events.on('uiScreen', ({ current }) => addMenuEntries(current)));
+        if (ui.addMenuEntry) {
+          const [label, hint, target] = ENTRY;
+          for (const screen in ENTRIES) ui.addMenuEntry(screen, { label, hint, before: ENTRIES[screen], onSelect: () => ui.open(target) });
+        } else offs.push(game.events.on('uiScreen', ({ current }) => addMenuEntries(current))); // older ui without the extension point
         offs.push(game.events.on('uiScreen', ({ current }) => sys.layer.classList.toggle('is-under-screen', !!current)));
       }
       offs.push(game.events.on('booted', () => sys.achievements.check()));

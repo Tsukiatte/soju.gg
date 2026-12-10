@@ -345,13 +345,17 @@ export class PropWriter {
       this.fxKind(f0);
     }
   }
-  /** Camera-facing thick line between two local points (2 triangles). hw = half width in metres. */
-  line(ax, ay, az, bx, by, bz, hw) {
+  /**
+   * Camera-facing thick line between two local points (2 triangles). hw = half width in metres.
+   * thin = 1: a hair line (wire) that the shader dithers away with distance instead of keeping it at its
+   * minimum pixel width (five 1.2 px wires side by side read as a heavy black bar from far away).
+   */
+  line(ax, ay, az, bx, by, bz, hw, thin = 0) {
     let dx = bx - ax, dy = by - ay, dz = bz - az;
     const l = Math.hypot(dx, dy, dz) || 1;
     dx /= l; dy /= l; dz /= l;
     const f0 = this._f0, f1 = this._f1, f2 = this._f2, f3 = this._f3, ao = this._ao;
-    this.fxKind(FX.LINE);
+    this.fxKind(FX.LINE, thin);
     this._ao = false;
     const i0 = this.v(ax, ay, az, dx, dy, dz, -1, hw);
     this.v(ax, ay, az, dx, dy, dz, 1, hw);
@@ -709,7 +713,7 @@ function wireSpan(w, o) {
       const t = k / 3;
       const x = ux * lat + o.dx * t, z = uz * lat + o.dz * t;
       const yy = y + o.dy * t - sag * sg * 4 * t * (1 - t);
-      w.line(px, py, pz, x, yy, z, hw);
+      w.line(px, py, pz, x, yy, z, hw, 1);
       px = x; py = yy; pz = z;
     }
   }

@@ -42,10 +42,13 @@ const CAP_DROP = 0.02; // caps sit this far below the ribbon (never coplanar wit
 const CAP_OVERLAP = 0.26; // rad: the cap fan reaches a little under its own ribbon end
 const SW_WIDTH = 2.0;
 const SW_HEIGHT = 0.15;
-const SW_BACK_DROP = 0.6; // back face of a sidewalk reaches this far below the road surface
-const SKIRT_W = 0.6;
-const SKIRT_DROP = 0.4;
-const DECK_THICK = 1.0;
+// The terrain is a 16 m grid burned to the roads: where the ground falls away the ribbon edge stands up to
+// ~2 m above it (verify_terrain: gap p99 2.07 m). Sidewalk backs and shoulder banks reach that far down.
+const SW_BACK_DROP = 2.0; // back face of a sidewalk reaches this far below the road surface
+const SKIRT_W = 1.2; // shoulder bank: this far out ...
+const SKIRT_DROP = 2.0; // ... and this far down
+const DECK_THICK = 1.0; // slab + girder depth of the big bridges in bridges.bin
+const DECK_THICK_LOCAL = 2.0; // block-file decks (overpasses, raised ground roads): girder down to the burned terrain
 const BARRIER_H = 1.05;
 const BARRIER_W = 0.3;
 const SHELF_W = 0.25; // gutter strip between carriageway edge and barrier when there is no sidewalk
@@ -459,7 +462,7 @@ function emitDeck(ck, e, n, hw, tube, deepFascia) {
   if (swR) emitSidewalk(ck, e, n, hw, 1, 0, L, false, true);
   const oL = hw + (swL ? SW_WIDTH : SHELF_W), oR = hw + (swR ? SW_WIDTH : SHELF_W);
   const wallH = tube ? TUBE_H : BARRIER_H;
-  const bottom = tube ? 1.5 : deepFascia ? 3.0 : DECK_THICK;
+  const bottom = tube ? 1.5 : deepFascia ? 3.0 : e.flags & F_GLOBAL ? DECK_THICK : DECK_THICK_LOCAL;
   const prev = [-1, -1];
   let prevU = -1, prevRoof = -1;
   for (let i = 0; i < n; i++) {

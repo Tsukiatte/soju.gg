@@ -44,9 +44,15 @@ const DECK_SHELF = 0.25, PARAPET_H = 1.05, PARAPET_W = 0.3;
 const END_CLEAR = 2.5; // nothing closer than this to a junction mouth (beyond the trim)
 const POLE_SPACING = 44;
 const BUS_SPACING = 300;
+// addSide `facing` for models that are long in local X (fences, hedges, jersey barriers): model forward towards
+// the road centre, so the long axis runs ALONG the road. (With facing 0 they lay square across the kerb and a
+// 12 m chain fence reached 3.6 m into the carriageway.)
+const ALONG = 2;
 const CAR_GAP = 0.9; // bumper to bumper
 const CAR_KERB = 1.1; // car centre from the kerb line
 const CAR_JUNCTION_CLEAR = 6; // no parked cars this close to a junction mouth (beyond the trim)
+const CAR_LANE = 2.2; // kerb line to the street-side flank of a parked car (CAR_KERB + half a wide car + jitter)
+const CAR_MIN_FREE = 5.5; // carriageway that has to stay free beside / between the parked rows (two cars can pass)
 const SPEEDS = [30, 40, 50, 60, 70, 80, 90];
 
 // ------------------------------------------------------------------------------------------ helpers
@@ -744,7 +750,7 @@ function placeFurniture(st) {
       const pr = addSide(st, T.CRANE, BAND.SKY, s, side, 11, 0, { h: 58 + (h32(e.id, 142) % 40), jib: 38 + (h32(e.id, 143) % 14) }, [2.4, 2.4, 6, 0, 0], false);
       if (pr) {
         pr.yaw = rnd(e.id, 144) * Math.PI * 2;
-        for (let j = -1; j <= 1; j++) addSide(st, T.CHAIN, BAND.NEAR, s + j * 12, side, SW_W + 0.35, 0, { len: 12 }, [6, 0.1, 1.8, 0, 0], false);
+        for (let j = -1; j <= 1; j++) addSide(st, T.CHAIN, BAND.NEAR, s + j * 12, side, SW_W + 0.35, ALONG, { len: 12 }, [6, 0.1, 1.8, 0, 0], false);
         for (let j = 0; j < 4; j++) addSide(st, T.CONE, BAND.CLOSE, s - 16 + j * 10.5, side, 0.3, 0, {}, [0.19, 0.19, 0.7, 0, 0], true);
       }
     }
@@ -755,14 +761,14 @@ function placeFurniture(st) {
       const n = Math.min(5, Math.floor(usable / 12));
       const s0 = st.s0 + 6 + rnd(e.id, 152) * Math.max(0, usable - n * 12 - 6);
       for (let k = 0; k < n; k++) {
-        const pr = addSide(st, T.CHAIN, BAND.NEAR, s0 + k * 12, side, (hasSidewalk(st, side, s0) ? SW_W : 0.8) + 0.6, 0, { len: 12 }, [6, 0.1, 1.8, 0, 0], false);
+        const pr = addSide(st, T.CHAIN, BAND.NEAR, s0 + k * 12, side, (hasSidewalk(st, side, s0) ? SW_W : 0.8) + 0.6, ALONG, { len: 12 }, [6, 0.1, 1.8, 0, 0], false);
         if (pr) pr.needsFree = 1.0;
       }
     }
     if (h32(e.id, 153) % 4 === 0) {
       const s0 = st.s0 + 4 + rnd(e.id, 154) * Math.max(0, usable - 16);
       for (let k = 0; k < 3; k++) {
-        const pr = addSide(st, T.BARRIER, BAND.NEAR, s0 + k * 3.15, -side, (hasSidewalk(st, -side, s0) ? SW_W : 0.5) + 0.5, 0, { len: 3 }, [1.5, 0.3, 0.82, 0, 0], false);
+        const pr = addSide(st, T.BARRIER, BAND.NEAR, s0 + k * 3.15, -side, (hasSidewalk(st, -side, s0) ? SW_W : 0.5) + 0.5, ALONG, { len: 3 }, [1.5, 0.3, 0.82, 0, 0], false);
         if (pr) pr.needsFree = 0.8;
       }
     }
@@ -775,7 +781,7 @@ function placeFurniture(st) {
         if (r % 3 !== 0) continue;
         const len = 8 + ((r >>> 8) % 5);
         const s = st.s0 + len / 2 + 1 + ((k + ((r >>> 12) % 100) / 100) * Math.max(0, usable - len - 2)) / n;
-        const pr = addSide(st, T.LOT, BAND.NEAR, s, side, (hasFlagSidewalk(e, side) ? SW_W : 0.9) + 1.5, 0, { kind: (r >>> 20) & 1, len, h: 1.2 + ((r >>> 22) % 4) * 0.15 }, null, false);
+        const pr = addSide(st, T.LOT, BAND.NEAR, s, side, (hasFlagSidewalk(e, side) ? SW_W : 0.9) + 1.5, ALONG, { kind: (r >>> 20) & 1, len, h: 1.2 + ((r >>> 22) % 4) * 0.15 }, null, false);
         if (pr) pr.needsFree = 1.2;
       }
     }
@@ -794,11 +800,17 @@ function placeFurniture(st) {
 function placeCars(st) {
   const e = st.e;
   if (e.cls < 2 || e.cls > 5) return;
+  const sides = [];
   for (const side of [1, -1]) {
     const tagged = (st.extra & (side > 0 ? X.PARK_R : X.PARK_L)) !== 0;
     // without the tag: only streets wide enough to keep the travel lanes clear
     if (!tagged && !(e.width >= 12 && e.cls >= 3 && hasFlagSidewalk(e, side) && (st.lc === LC.URBAN || st.lc === LC.RES) && h32(e.id, 200 + si(side)) % 100 < 40)) continue;
     if (side < 0 && st.oneway && ((e.style || 0) & STYLE_DIVIDED_LEFT) !== 0) continue; // median side
+    sides.push(side);
+  }
+  // narrow streets (tagged parking on a 7 m lane): give up the left row, then both, rather than box the road in
+  while (sides.length && e.width - CAR_LANE * sides.length < CAR_MIN_FREE) sides.pop();
+  for (const side of sides) {
     const a = (e.trimA || 0) + CAR_JUNCTION_CLEAR, b = e.len - (e.trimB || 0) - CAR_JUNCTION_CLEAR;
     if (b - a < 6) continue;
     const occupancy = st.lc === LC.RES ? 0.72 : st.lc === LC.URBAN ? 0.6 : 0.4;

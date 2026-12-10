@@ -23,6 +23,7 @@ import { sharedUniforms, GLSL } from '../render/shaderlib.js';
 import { layoutTrack, buildPath, footprints, T, DEF, CHUNK_LEN } from './trackLayout.js';
 import { buildKit, paintAtlas, ATLAS_SIZE, AUX, RECT } from './trackModels.js';
 
+const WARM_FRAMES = 4; // frames after boot in which one hidden triangle per track material is drawn (shader warm-up)
 const BUILD_DIST = 520; // m from the camera / player: chunks closer than this get meshed
 const CULL_DIST = 760; // m: chunk meshes further away are hidden
 const MAX_VISIBLE = 9; // chunk meshes drawn at once (+ glow + decals <= 12 draw calls)
@@ -316,7 +317,7 @@ export function create(game, race) {
   let glow = null, decalMesh = null, decalsBuilt = false;
   let wallGrid = null, registered = false;
   let altUsed = {};
-  let greenTimer = 0, confetti = null, cullTimer = 0, visible = 0, trisBuilt = 0;
+  let greenTimer = 0, confetti = null, cullTimer = 0, visible = 0, trisBuilt = 0, warmed = false;
   let maxBuildMs = 0, layoutMs = 0; // measured: slowest chunk build, layout turnaround
   const cannons = [];
   const _g = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null };
@@ -331,6 +332,39 @@ export function create(game, race) {
     group,
     onState, update, dispose, queryObstacles, build, clear, stats,
   };
+
+  /**
+   * Shader warm-up. The first race start used to cost two frames of 105-115 ms (integration-1): the three track
+   * programs were compiled and the atlas uploaded when the first chunk came into view. One degenerate triangle
+   * per material is drawn for a few frames right after boot instead, behind the title screen. (All three are
+   * ShaderMaterials: their programs do not depend on the geometry.)
+   */
+  function warmShaders() {
+    if (warmed) return;
+    warmed = true;
+    try {
+      ensureMaterials();
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+      const meshes = [matTrack, matGlow, matDecal].map((m) => {
+        const mesh = new THREE.Mesh(g, m);
+        mesh.frustumCulled = false;
+        mesh.matrixAutoUpdate = false;
+        game.scene.add(mesh);
+        return mesh;
+      });
+      let frames = WARM_FRAMES;
+      const tick = () => {
+        if (--frames > 0) return requestAnimationFrame(tick);
+        for (const m of meshes) game.scene.remove(m);
+        g.dispose();
+      };
+      requestAnimationFrame(tick);
+    } catch (err) {
+      console.warn('[track] shader warm-up skipped', err);
+    }
+  }
+  game.events?.on?.('booted', warmShaders);
 
   function ensureMaterials() {
     if (atlas) return;

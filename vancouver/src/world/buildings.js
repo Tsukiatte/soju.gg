@@ -5,6 +5,8 @@
 //   minor  (houses, garages)    one mesh per 512 m tile     within MINOR_RANGE * drawDistance
 //   major  (everything < 35 m)  one mesh per 2048 m block   within MAJOR_RANGE * drawDistance
 //   towers (>= 35 m)            one mesh per 4x4 blocks     always loaded
+// Minor and major meshes dither out over the last stretch of their range (RANGE_FADE variants of the
+// material, horizontal distance from the camera), so whole tiles / blocks never pop at the range edge.
 // Files come through loader.netQueue, are decoded + meshed in 2 module workers
 // (workers/buildingWorker.js -> mesh/buildingMesh.js), base elevations are sampled from
 // game.world.heightAt in small time slices, GPU uploads are bounded per frame, and groups are
@@ -31,6 +33,10 @@ const MAJOR = 1;
 const TOWER = 2;
 const MINOR_RANGE = 550; // m, times the drawDistance setting
 const MAJOR_RANGE = 4500;
+const MINOR_FADE_START = 150; // m inside the minor range where houses start to dither out ...
+const MINOR_FADE_END = 40; // ... and are gone: whole 512 m tiles never pop in or out at the range edge
+const MAJOR_FADE_START = 800; // the same for the 2048 m blocks of larger buildings at the edge of their range
+const MAJOR_FADE_END = 120;
 const MINOR_KEEP = 170; // extra metres before a loaded tile is disposed (hysteresis)
 const MAJOR_KEEP = 700;
 const TOWER_GROUP = 4; // tower sections are merged per 4x4 blocks (8192 m)
@@ -95,6 +101,9 @@ precision highp sampler2DArray;
 ${GLSL.uniforms}
 ${GLSL.fog}
 uniform sampler2DArray uTex;
+#ifdef RANGE_FADE
+uniform vec2 uRangeFade;   // horizontal distance from the camera where this class starts / finishes dithering out
+#endif
 varying vec4 vGlassTint;
 varying vec3 vLight;
 varying vec3 vEnv;
@@ -109,6 +118,10 @@ float hash21(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 void main() {
+  #ifdef RANGE_FADE
+    float fadeIn = 1.0 - smoothstep(uRangeFade.x, uRangeFade.y, distance(vWorldPos.xz, cameraPosition.xz));
+    if (fadeIn < fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) + 0.125) discard;   // 2x2 ordered dither
+  #endif
   float G = vStyle.w;                 // ground-floor height in floors; 0 on roofs
   float v = vUv.y;
   vec2 uv = vec2(vUv.x, v - G);
@@ -142,15 +155,25 @@ void main() {
   } else {
     albedo = t.rgb * mix(vTint, mix(vec3(1.0), vTint, 0.6), glass);
   }
-  albedo *= mix(1.0, 0.84 + 0.3 * h2, glass);                     // blinds: every pane a little different
+  // Per-window hashes alias into sparkle once a window is smaller than a pixel (distant towers, worst at
+  // night): "far" blends every hashed quantity into its mean between 0.4 and 1.1 windows per pixel. Lit
+  // windows first hand over to blocks of 4 x 4 windows (a skyline of lit storeys, not a flat glow) and
+  // those fade into the mean ("far2") when a block is smaller than a pixel.
+  float perPx = max(length(dFdx(vUv)), length(dFdy(vUv)));
+  float far = smoothstep(0.4, 1.1, perPx);
+  float far2 = smoothstep(1.7, 4.4, perPx);
+  albedo *= mix(1.0, mix(0.84 + 0.3 * h2, 0.99, far), glass);     // blinds: every pane a little different
   vec3 c = albedo * vLight;
   c = mix(c, c * 0.42 + sky * 0.64, glass * vGlass.x);            // cheap sky reflection on glass
   // night: a hash of (floor, bay, seed) lights a believable share of the windows, warm or cool
-  float floorMood = hash21(vec2(cell.y, vStyle.z));
+  float floorMood = mix(hash21(vec2(cell.y, vStyle.z)), 0.5, far);
   float share = vGlass.y * mix(0.5, 1.5, floorMood) + ground * step(0.004, vGlass.y) * 0.3;
-  float on = step(h1, share) * glass * step(0.0, v);
+  float hBlock = hash21(floor(vec2(vUv.x, v) * 0.25) + vStyle.z * vec2(5.0, 11.0));
+  float onFar = min(share * mix(0.25 + 1.5 * hBlock, 1.0, far2), 1.0);   // mean over blocks = share
+  float on = mix(step(h1, share), onFar, far) * glass * step(0.0, v);
   vec3 lamp = mix(vec3(1.0, 0.78, 0.46), vec3(0.72, 0.86, 1.0), step(0.8, h2));
   lamp = mix(lamp, vec3(1.0, 0.92, 0.74), step(0.55, h2) * step(h2, 0.8)) * (0.45 + 0.55 * fract(h2 * 7.31));
+  lamp = mix(lamp, vec3(0.684, 0.602, 0.463), far);               // mean lamp colour x mean brightness
   c += on * lamp * uNight;
   gl_FragColor = vec4(vsApplyFog(c, vWorldPos), 1.0);
   #include <colorspace_fragment>
@@ -181,6 +204,8 @@ export function create(game) {
   };
   let baseUrl = '';
   let material = null;
+  let minorMaterial = null; // same shader + RANGE_FADE: houses dither in at the edge of their range
+  let majorMaterial = null; // the same for the blocks of larger buildings (towers use the plain material)
   let texture = null;
   let nextJobId = 1;
   let scanTimer = 0;
@@ -339,7 +364,7 @@ export function create(game) {
       new THREE.Vector3((mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2),
       Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2,
     );
-    const mesh = new THREE.Mesh(geo, material);
+    const mesh = new THREE.Mesh(geo, g.cls === MINOR ? minorMaterial : g.cls === MAJOR ? majorMaterial : material);
     mesh.name = 'bld ' + g.key;
     mesh.position.set(g.originX, 0, g.originZ);
     mesh.matrixAutoUpdate = false;
@@ -485,6 +510,8 @@ export function create(game) {
     const dd = drawDistance();
     const rMinor = MINOR_RANGE * dd;
     const rMajor = MAJOR_RANGE * dd;
+    minorMaterial?.uniforms.uRangeFade.value.set(rMinor - MINOR_FADE_START, rMinor - MINOR_FADE_END);
+    majorMaterial?.uniforms.uRangeFade.value.set(rMajor - MAJOR_FADE_START, rMajor - MAJOR_FADE_END);
     if (index.minor.size) {
       const tx0 = Math.floor((fx - rMinor + HALF) / TILE);
       const tx1 = Math.floor((fx + rMinor + HALF) / TILE);
@@ -515,8 +542,14 @@ export function create(game) {
     }
     for (const g of groups.values()) {
       if (g.cls === TOWER) continue;
-      const keep = g.cls === MINOR ? rMinor + MINOR_KEEP : rMajor + MAJOR_KEEP;
-      if (focusDist(g) > keep) unload(g); // deleting the current entry during Map iteration is safe
+      const range = g.cls === MINOR ? rMinor : rMajor;
+      const d = focusDist(g);
+      if (d > range + (g.cls === MINOR ? MINOR_KEEP : MAJOR_KEEP)) {
+        unload(g); // deleting the current entry during Map iteration is safe
+        continue;
+      }
+      // a kept (hysteresis) mesh outside its range is dithered away completely by RANGE_FADE: skip the draw
+      if (g.mesh) g.mesh.visible = d <= range;
     }
     for (const [key, f] of minorFiles) {
       const x = -HALF + f.bx * BLOCK;
@@ -703,6 +736,15 @@ export function create(game) {
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
       });
+      const fadeMaterial = (name, range, start, end) => new THREE.ShaderMaterial({
+        name,
+        defines: { RANGE_FADE: 1 },
+        uniforms: { ...sharedUniforms, uTex: material.uniforms.uTex, uRangeFade: { value: new THREE.Vector2(range - start, range - end) } },
+        vertexShader: VERTEX,
+        fragmentShader: FRAGMENT,
+      });
+      minorMaterial = fadeMaterial('buildings-minor', MINOR_RANGE, MINOR_FADE_START, MINOR_FADE_END);
+      majorMaterial = fadeMaterial('buildings-major', MAJOR_RANGE, MAJOR_FADE_START, MAJOR_FADE_END);
 
       // above-ground SkyTrain stations (only when the transit system will draw them)
       const only = game.params.get('only');
@@ -764,6 +806,8 @@ export function create(game) {
       jobs.clear();
       minorFiles.clear();
       material?.dispose();
+      minorMaterial?.dispose();
+      majorMaterial?.dispose();
       texture?.dispose();
       if (game.world.buildings === sys) game.world.buildings = null;
     },

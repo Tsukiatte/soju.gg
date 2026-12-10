@@ -83,6 +83,7 @@ export const SEASONS = {
   },
 };
 const BARK = 0x4a3b2e;
+export const NIGHT_FOLIAGE = 'vec3(0.46, 0.52, 0.74)'; // GLSL: light multiplier on foliage at full night
 const HULL_TINT = 0x2b5c36; // terrain forest colour (44, 88, 52) under its hull shading
 const SNOW_LINE = 700; // m: conifers above are dusted in winter
 
@@ -103,7 +104,10 @@ vec3 treeLight(vec3 n, float foliage) {
   float nl = dot(n, uSunDir);
   float lam = max(nl, 0.0);
   float sun = mix(lam, nl * 0.5 + 0.5, ${FOLIAGE_WRAP.toFixed(3)} * foliage);
-  return uSunColor * sun + mix(uGroundAmbient, uSkyAmbient, n.y * 0.5 + 0.5);
+  vec3 l = uSunColor * sun + mix(uGroundAmbient, uSkyAmbient, n.y * 0.5 + 0.5);
+  // night grade: wrap-lit foliage kept its day green beside the dark blue road; pull it down and cool it
+  // (the terrain's distant forest hull applies the same factor, see terrain.js)
+  return l * mix(vec3(1.0), ${NIGHT_FOLIAGE}, uNight);
 }
 vec2 treeSway(vec3 base, float seed, float height) {   // metres at the tree top
   float ph = seed * 6.2832 + base.x * 0.031 + base.z * 0.047;

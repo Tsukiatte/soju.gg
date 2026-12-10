@@ -79,7 +79,7 @@ const CSS = `
 .ms-players b{display:block;font:italic 800 14px/1 ${FONT_STACK};letter-spacing:.12em;color:var(--ms-acc);margin-bottom:4px}
 .ms-players div{cursor:pointer}
 .ms-players i{display:inline-block;width:9px;height:9px;margin-right:7px;border:1px solid #fff}
-.ms-legend{position:absolute;left:18px;bottom:58px;padding:9px 13px 9px 11px;background:rgba(9,14,32,.9);border-left:4px solid var(--ms-acc);
+.ms-legend{position:absolute;left:18px;bottom:58px;padding:9px 13px 9px 11px;background:rgba(9,14,32,.97);border-left:4px solid var(--ms-acc);
   font:600 14px/1.5 ${FONT_STACK};letter-spacing:.05em;text-transform:uppercase;transform:skewX(-6deg);pointer-events:none}
 .ms-legend div{display:flex;align-items:center;gap:9px}
 .ms-legend i{display:inline-block;width:11px;height:11px;flex:none}

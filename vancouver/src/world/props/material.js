@@ -34,7 +34,9 @@ varying vec3 vLight;
 varying vec2 vUv;
 varying vec2 vSel;     // x: 1 = text atlas, y: tile id + 1 (0 = plain atlas uv)
 varying vec3 vWorldPos;
+varying float vFade;   // 1 = solid; below 1 the fragment is dithered away (hair lines far from the camera)
 void main() {
+  vFade = 1.0;
   mat4 bm = mat4(1.0);
   #ifdef USE_BATCHING
     bm = getBatchingMatrix(getIndirectIndex(gl_DrawID));
@@ -87,8 +89,12 @@ void main() {
     vec3 side = cross(dv, mv.xyz);
     float sl = length(side);
     side = sl > 1e-5 ? side / sl : vec3(1.0, 0.0, 0.0);
-    float hw = max(uv.y, 0.6 * length(mv.xyz) * uPixelAngle);
+    float minHw = 0.6 * length(mv.xyz) * uPixelAngle;
+    float hw = max(uv.y, minHw);
     mv.xyz += side * (uv.x * hw);
+    // wires (p.x = 1): once the real wire is under a third of the drawn width it thins out to nothing
+    // (thin wires are gone by ~130 m, the thickest by ~350 m = the end of the near prop band: no pop there)
+    if (p.x > 0.5) vFade = smoothstep(0.12, 0.36, uv.y / max(minHw, 1e-5));
     light = vsLight(vec3(0.0, 1.0, 0.0)) * shade * 0.75;
     vUv = vec2(${(8 / ATLAS_SIZE).toFixed(5)});
   } else if (kind == 7.0) {
@@ -110,7 +116,10 @@ varying vec3 vLight;
 varying vec2 vUv;
 varying vec2 vSel;
 varying vec3 vWorldPos;
+varying float vFade;
 void main() {
+  // 2x2 ordered dither (thresholds 1/8 .. 7/8): the same stipple language as the final PS2 quantise pass
+  if (vFade < fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) + 0.125) discard;
   vec4 tx;
   if (vSel.y > 0.5) {
     vec4 r = uTiles[int(vSel.y - 0.5)];

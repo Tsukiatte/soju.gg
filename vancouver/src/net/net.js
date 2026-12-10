@@ -39,7 +39,7 @@ const ROOM_MODES = new Set(['roam', 'race']);
 const ERRORS = {
   'bad-code': 'That room code does not look right. Codes look like VAN-7K3Q.',
   relay: 'Cannot reach the matchmaking relays. Check your internet connection (some networks block them).',
-  'not-found': 'No answer from that room. Check the code: it may have closed, or a firewall is blocking peer-to-peer connections.',
+  'not-found': 'No answer from that room. Check the code; the room may have closed, or your network blocks the direct player-to-player link this game uses (no relay server).',
   full: 'That room is full.',
   load: 'The multiplayer module could not be loaded.',
   cancelled: 'Cancelled.',

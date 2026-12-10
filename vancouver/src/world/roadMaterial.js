@@ -201,9 +201,11 @@ void main() {
   if (uWet > 0.001) {
     vec3 V = normalize(cameraPosition - vWorldPos);
     float fres = pow(1.0 - clamp(V.y, 0.0, 1.0), 4.0);
-    float puddle = smoothstep(0.55, 0.8, blotch);
+    // dark wet asphalt that keeps its grain, with glossy streaks where the water stands: a uniform sheen
+    // turned the whole road into one flat pale-grey surface at driver height (everything is grazing there)
+    float puddle = smoothstep(0.38, 0.74, blotch);
     lit *= mix(1.0, 0.62, uWet);
-    lit = mix(lit, uSkyHorizon * (0.55 + 0.45 * vShade), uWet * gloss * clamp(0.06 + 0.55 * fres + 0.25 * puddle * fres, 0.0, 0.8));
+    lit = mix(lit, uSkyHorizon * (0.55 + 0.45 * vShade), uWet * gloss * clamp(0.05 + fres * (0.2 + 0.58 * puddle), 0.0, 0.8));
   }
   gl_FragColor = vec4(vsApplyFog(lit, vWorldPos), 1.0);
   #include <colorspace_fragment>

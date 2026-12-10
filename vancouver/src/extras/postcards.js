@@ -259,7 +259,7 @@ export function createPostcards(game, store, layer) {
     const ok = isFound(lm.id);
     const thumb = ok ? store.thumb(lm.id) : null;
     const date = fmtDate(store.data.found[lm.id]);
-    detail.append(
+    const parts = [ // native append() would print a skipped (false) part as the text "false"
       h('div', { class: 'ex-det-pic' + (thumb ? '' : ' is-empty') }, thumb ? h('img', { src: thumb, alt: '' }) : silhouette(lm.category)),
       h('span', { class: 'ex-det-city', text: ok ? cityName(lm.city) : 'Not found yet' }),
       h('b', { class: 'ex-det-name', text: ok ? lm.name : 'Undiscovered' }),
@@ -267,7 +267,9 @@ export function createPostcards(game, store, layer) {
       h('p', { class: 'ex-det-blurb', text: ok ? shortBlurb(lm.blurb, 220) : areaHint(lm) + '. Drive close to collect it.' }),
       ok && h('div', { class: 'ex-det-actions' },
         h('div', { class: 'ui-item ex-btn', data: { nav: true, act: 'gps' }, text: 'Set GPS', on: { click: () => tileAction(lm, 'gps') } }),
-        h('div', { class: 'ui-item ex-btn', data: { nav: true, act: 'tp' }, text: 'Teleport', on: { click: () => tileAction(lm, 'tp') } })));
+        h('div', { class: 'ui-item ex-btn', data: { nav: true, act: 'tp' }, text: 'Teleport', on: { click: () => tileAction(lm, 'tp') } })),
+    ];
+    detail.append(...parts.filter(Boolean));
   }
 
   function tileAction(lm, what) {

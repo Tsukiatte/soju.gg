@@ -79,11 +79,11 @@ function pieces(a) {
 }
 
 /** cross-section polygons (t, y offset from the deck surface) of the girders under one piece */
-function sections(cfg, tl, tr, d) {
+function sections(cfg, tl, tr, d, far) {
   const g = cfg.girder;
   if (g.type === 'plate') {
     const out = [];
-    const n = g.count ?? 4;
+    const n = far ? 2 : g.count ?? 4; // far: only the two fascia girders
     const a = tl + 1.4;
     const b = tr - 1.4;
     for (let i = 0; i < n; i++) {
@@ -107,8 +107,8 @@ function sweep(b, D, cfg, s0, s1, a0, a1, d0, d1, far, capStart, capEnd) {
   for (let k = 0; k < np; k++) {
     const k0 = p0.length === np ? k : (k === 0 ? 0 : p0.length - 1);
     const k1 = p1.length === np ? k : (k === 0 ? 0 : p1.length - 1);
-    const S0 = sections(cfg, p0[k0][0], p0[k0][1], d0);
-    const S1 = sections(cfg, p1[k1][0], p1[k1][1], d1);
+    const S0 = sections(cfg, p0[k0][0], p0[k0][1], d0, far);
+    const S1 = sections(cfg, p1[k1][0], p1[k1][1], d1, far);
     for (let j = 0; j < S0.length; j++) {
       const A = S0[j].map(([t, y]) => D.P(s0, t, a0.y + y));
       const B = S1[j].map(([t, y]) => D.P(s1, t, a1.y + y));

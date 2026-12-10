@@ -56,7 +56,6 @@ Source: https://github.com/Leonxlnx/earshot
 * `loops/skid.wav` — Made with earshot (github.com/Leonxlnx/earshot): tyres/screech
 * `sfx/teleport.mp3` — Made with earshot (github.com/Leonxlnx/earshot): magic/cast
 * `sfx/turbo_bov.mp3` — Made with earshot (github.com/Leonxlnx/earshot): dash/air
-* `loops/turbo_whine.wav` — Made with earshot (github.com/Leonxlnx/earshot): recipes in raw/audio/earshot/pass2
 * `loops/wet_hiss.wav` — Made with earshot (github.com/Leonxlnx/earshot): rain/street
 * `sfx/whoosh_1.mp3` — Made with earshot (github.com/Leonxlnx/earshot): pass/car
 * `loops/wind.wav` — Made with earshot (github.com/Leonxlnx/earshot): wind/gale

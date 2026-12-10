@@ -24,6 +24,7 @@
 import * as THREE from 'three';
 import { HALF, WORLD, HCELL, HN, HEIGHT_SCALE, HEIGHT_OFFSET } from '../core/config.js';
 import { fetchBin, fetchJSONOptional, fetchImageBitmap, dataUrl, netQueue } from '../core/loader.js';
+import { decodeHeightsAsync } from '../core/heightcodec.js';
 import { sharedUniforms, GLSL } from '../render/shaderlib.js';
 import {
   MAX_LEVEL, CANOPY_MAX_M, buildIndexVariants, buildTerrainChunk, pyramidSteps, synthLandclass,
@@ -114,7 +115,8 @@ varying vec3 vMisc;
 void main() {
   // albedo: basemap tile, or land-class colour where there is none / where alpine rock and snow take over
   vec3 base = mix(vCol.rgb, texture2D(uMap, vUv).rgb, uUseMap * (1.0 - vCol.a));
-  base = mix(base, base * vec3(0.6, 0.76, 0.62), vMisc.z);          // distant forest canopy hull
+  // distant forest canopy hull (with the night grade of the tree shaders: trees.js NIGHT_FOLIAGE)
+  base = mix(base, base * vec3(0.6, 0.76, 0.62) * mix(vec3(1.0), vec3(0.46, 0.52, 0.74), uNight), vMisc.z);
   // tiling detail (4 m and 32 m), greyscale around 0.5, weighted per land class
   float dist = length(vWorldPos - cameraPosition);
   float fNear = 1.0 - smoothstep(30.0, 110.0, dist);
@@ -139,8 +141,12 @@ void main() {
   base = mix(base, base * vec3(0.5, 0.52, 0.56), shore);
   vec3 c = base * vLight;
   float swash = 0.3 + 0.1 * sin(uTime * 0.9 + (vLocal.x + vLocal.y) * 0.05);
-  float foam = nearSea * (1.0 - smoothstep(0.03, swash, abs(h - 0.04)));
-  foam *= smoothstep(0.35, 0.6, texture2D(uRipple, vLocal * 0.125 + uTime * vec2(0.02, 0.013)).r);
+  // The band is never narrower than ~1.3 pixels (it gets dimmer instead), and the foam patches only
+  // modulate it up close: a far shore is a soft continuous line, not a dashed outline.
+  float band = max(swash, fwidth(h) * 1.3);
+  float foam = nearSea * (1.0 - smoothstep(0.03, band, abs(h - 0.04))) * min(1.0, 1.5 * swash / band);
+  float patchy = smoothstep(0.3, 0.62, texture2D(uRipple, vLocal * 0.125 + uTime * vec2(0.02, 0.013)).r);
+  foam *= mix(0.45 + 0.55 * patchy, 0.72, smoothstep(40.0, 160.0, dist));
   c = mix(c, vec3(0.9, 0.93, 0.95) * (vLight * 0.8 + 0.1), foam * (0.3 + 0.55 * vW0.w));   // strongest on sand
   // lakes: same animated look as the sea
   c = mix(c, vsWater(vLocal, vWorldPos, 0.7), smoothstep(0.45, 0.55, vMisc.x));
@@ -313,7 +319,13 @@ class TerrainSystem {
       if (hBuf) console.error(`[terrain] height.bin has ${hBuf.byteLength} bytes, expected ${HS * HS * 2}`);
       return;
     }
-    this.heights = new Uint16Array(hBuf, 0, HS * HS);
+    try {
+      // raw or 'VHG2' byte-plane layout (meta.json heightFormat 2), decoded in slices between tasks
+      this.heights = await decodeHeightsAsync(hBuf, HS, yieldTask);
+    } catch (err) {
+      console.error('[terrain] height.bin could not be decoded, the world stays flat:', err.message);
+      return;
+    }
     if (lcBuf && lcBuf.byteLength >= HN * HN) {
       this.landclass = new Uint8Array(lcBuf, 0, HN * HN);
     } else {

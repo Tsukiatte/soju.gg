@@ -21,6 +21,7 @@ const EXTERNAL = [
   // ['name', './file.js'],
   ['map', './map.js'], // full-screen map + teleport (agent ui-map); also starts the minimap and GPS systems
   ['export', './export.js'], // asset export info + link to export.html (agent export)
+  ['help', './help.js'], // controls and help (F1, pause, main menu)
 ];
 
 function adopt(name, mod, ui, game) {

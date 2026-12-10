@@ -49,7 +49,6 @@ const UMB_SET_REWARD = 5000;
 const UMB_SPIN = 1.6; // rad/s
 const RING_RADIUS = 7; // m courier ring
 const KEY_PREFIX = 'act.';
-const PAD_INTERACT = 11; // R3: read directly until src/core/input.js maps a pad button to 'interact'
 const POST_HALF = 0.35; // m: half size of the post footing (solid for cars)
 
 export function create(game) {
@@ -68,7 +67,6 @@ export function create(game) {
     tour: null,
     interact: false, // interact pressed this frame (Q / pad R3), shared by courier and tour
     keyText: 'Q',
-    _padPrev: false,
     _prompt: null,
     _promptKey: '',
     live: { traps: [], umbrellas: [], rings: [] },
@@ -167,9 +165,7 @@ export function create(game) {
         sys._hasPrev = false;
       }
       const input = game.input;
-      const padNow = !!input.pad?.buttons?.[PAD_INTERACT]?.pressed && !input.blocked;
-      sys.interact = input.pressed('interact') || (padNow && !sys._padPrev);
-      sys._padPrev = padNow;
+      sys.interact = input.pressed('interact'); // Q / pad R3 (src/core/input.js)
       sys.keyText = input.usingPad ? 'R3' : 'Q';
       sys._prompt = null;
       sys.courier.update(dt, ok);

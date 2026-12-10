@@ -3,6 +3,43 @@ import { DATA_URL } from './config.js';
 
 export const dataUrl = (rel) => DATA_URL + rel;
 
+/**
+ * Bytes of *.bin downloads while the loading screen is up (read by src/ui/widgets/loading.js through
+ * globalThis.__loadBytes). total grows as requests start (Content-Length), done as bytes arrive.
+ * The loading screen sets tracking = false when it goes away; later fetches skip the counting.
+ */
+export const bootBytes = (globalThis.__loadBytes = globalThis.__loadBytes || { done: 0, total: 0, tracking: true });
+
+async function readCounted(res) {
+  const len = Number(res.headers.get('content-length')) || 0;
+  if (!res.body || !res.body.getReader) {
+    const b = await res.arrayBuffer();
+    bootBytes.done += b.byteLength;
+    bootBytes.total += b.byteLength;
+    return b;
+  }
+  bootBytes.total += len;
+  const reader = res.body.getReader();
+  const chunks = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    got += value.byteLength;
+    bootBytes.done += value.byteLength;
+  }
+  if (got > len) bootBytes.total += got - len; // transport-compressed or no Content-Length
+  if (chunks.length === 1) return chunks[0].buffer.slice(chunks[0].byteOffset, chunks[0].byteOffset + got);
+  const out = new Uint8Array(got);
+  let off = 0;
+  for (const c of chunks) {
+    out.set(c, off);
+    off += c.byteLength;
+  }
+  return out.buffer;
+}
+
 async function gunzip(buf) {
   const ds = new DecompressionStream('gzip');
   const stream = new Blob([buf]).stream().pipeThrough(ds);
@@ -16,7 +53,7 @@ async function gunzip(buf) {
 export async function fetchBin(url, opts = {}) {
   const res = await fetch(url, { signal: opts.signal });
   if (!res.ok) throw new Error(`fetchBin ${url}: HTTP ${res.status}`);
-  const raw = await res.arrayBuffer();
+  const raw = bootBytes.tracking ? await readCounted(res) : await res.arrayBuffer();
   const u8 = new Uint8Array(raw, 0, Math.min(2, raw.byteLength));
   if (u8.length === 2 && u8[0] === 0x1f && u8[1] === 0x8b) return gunzip(raw);
   return raw;

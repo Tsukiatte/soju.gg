@@ -52,6 +52,10 @@ const RECT_FILL = 0.78; // footprint area / min bounding rectangle area above wh
 const POST = 0.16; // half width of canopy posts (m)
 const SILO_MAX_AREA = 200; // m2: round footprints below this (and taller than 9 m) are silos / tanks
 const PART_INSET = 0.025; // m per part index, see addBuilding
+// Records of DIFFERENT buildings (podium + tower, mall wings, duplicated footprints) often share a wall
+// plane or a roof height exactly, which z-fights. Every building gets a hash step 0..31 of ...
+const JIT_INSET = 0.0006; // ... this much wall inset (m, up to 1.9 cm; not for houses) and
+const JIT_LIFT = 0.003; // ... this much roof lift (m, up to 9.3 cm): one surface wins everywhere
 const AO_BASE = 0.58; // baked occlusion at the bottom of walls
 const AO_EAVE = 0.84; // wall top under an overhanging roof
 const KIND = { HOUSE: 0, GARAGE: 1, APARTMENTS: 2, COMMERCIAL: 3, OFFICE: 4, INDUSTRIAL: 5, CIVIC: 6, PARKING: 7, CANOPY: 8, GREENHOUSE: 9, OTHER: 10 };
@@ -739,19 +743,48 @@ function addRoofPlant(w, b, cls, area, yRoof, dirX, dirZ, height) {
 const RINGS = [];
 const ROOF_RINGS = [];
 
+// Footprints that are open underneath in reality but came without a usable min_height, so they would stand
+// as walls (and colliders) across a street. Every record taller than hMin whose outer ring contains the
+// world point is left out: [x, z, hMin]. The right fix is in the data (pipeline/buildings.py: min_height);
+// remove the entry then.
+//   Smithe Street between Hornby and Howe (reported by race-pass3): of the three stacked Law Courts /
+//   Robson Square parts the upper two (3.2-6.4 m and "0"-9.6 m) reach across the carriageway, 1.6 m above
+//   the road and from the ground; the 3.2 m podium beside the street stays.
+const DROP_AT = [[-18408.5, -7944.5, 4.0]];
+
+function droppedAt(ring, h, ox, oz) {
+  const n = ring.length >> 1;
+  for (let k = 0; k < DROP_AT.length; k++) {
+    if (!(h > DROP_AT[k][2])) continue;
+    const x = DROP_AT[k][0] - ox, z = DROP_AT[k][1] - oz;
+    let inside = false;
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const xi = ring[i * 2], zi = ring[i * 2 + 1], xj = ring[j * 2], zj = ring[j * 2 + 1];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+
 function addBuilding(w, b, base, cls, ox, oz, segs) {
   const H = b.height;
   if (!(H > 0.4)) return;
+  if (cls !== CLS.MINOR && droppedAt(b.rings[0], H, ox, oz)) return;
   const minH = b.minHeight > 0.05 && b.minHeight < H - 0.3 ? b.minHeight : 0;
   const tol = cls === CLS.MINOR ? 0.3 : cls === CLS.MAJOR ? 0.25 : 0.2;
   let outer = cleanRing(b.rings[0], tol, true);
   const n = outer.length >> 1;
   if (n < 3) return;
-  if (b.part > 0) {
+  const jit = ((Math.imul((b.seed | 0) + 1, 0x9e3779b1) ^ Math.imul(Math.round(outer[0] * 8) | 0, 40503) ^ Math.imul(Math.round(outer[1] * 8) | 0, 69069)) >>> 7) & 31;
+  if (b.part > 0 || (jit > 0 && cls !== CLS.MINOR)) {
     // nested parts of one building often share a wall plane with the part around them: pull every
     // later part in by a few centimetres so the outer one wins cleanly instead of z-fighting
+    // (plus the per-building hash step, see JIT_INSET)
     const ins = new Float32Array(n * 2);
-    if (insetRing(outer, n, PART_INSET * Math.min(b.part, 12), ins)) outer = ins;
+    // (b.part is undefined on plain buildings: a NaN distance would silently drop the whole building)
+    const d = PART_INSET * Math.min(b.part > 0 ? b.part : 0, 12) + (cls !== CLS.MINOR ? JIT_INSET * jit : 0);
+    if (d > 0 && insetRing(outer, n, d, ins)) outer = ins;
   }
   const area = -signedArea(outer, n);
   if (!(area > 1.5)) return;
@@ -777,7 +810,7 @@ function addBuilding(w, b, base, cls, ox, oz, segs) {
   }
   const seed = b.seed;
   const yB = base + minH;
-  const yT = base + H;
+  const yT = base + H + JIT_LIFT * jit;
   const span = H - minH;
   const floating = minH > 0;
 

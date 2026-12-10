@@ -660,18 +660,6 @@
   "licence": "free to use (generated with earshot, MIT tool)"
  },
  {
-  "id": "turbo_whine",
-  "file": "loops/turbo_whine.wav",
-  "kind": "loop",
-  "loop": true,
-  "volume": 0.6,
-  "group": "drive",
-  "duration": 1.63,
-  "source": "https://github.com/Leonxlnx/earshot",
-  "author": "generated locally with earshot",
-  "licence": "free to use (generated with earshot, MIT tool)"
- },
- {
   "id": "wet_hiss",
   "file": "loops/wet_hiss.wav",
   "kind": "loop",

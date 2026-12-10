@@ -22,6 +22,7 @@ const ROAD_SNAP = 400; // m search radius when snapping a spawn / reset to a roa
 const REWIND_SECONDS = 8;
 const REWIND_HZ = 30;
 const WATER_RESPAWN = 2; // s submerged
+const DRY_TOAST_GAP = 10; // s: at most one "Back on dry land" toast per this many seconds
 const ROOF_RESPAWN = 3; // s on the roof / side
 const UNDER_TERRAIN = 3; // m below the ground = fell through
 const COLLISION_MIN_SPEED = 1.0; // m/s closing speed for a 'collision' event
@@ -267,6 +268,7 @@ export function create(game) {
   let distAcc = 0;
   let statTimer = 0;
   let safeTimer = 0;
+  let lastDryToast = -1e9; // game.time.now of the last "Back on dry land" toast
   const lastSafe = { x: game.spawn.x, z: game.spawn.z, yaw: game.spawn.yaw, valid: false };
   const ai = new AutoDriver(game);
   const offs = [];
@@ -594,7 +596,11 @@ export function create(game) {
       if (this.ready && !v.frozen && !this.rewinding) {
         const gy = world.ground(v.pos.x, v.pos.z, v.pos.y + 2, _gnd).y;
         if (v.broken || v.pos.y < gy - UNDER_TERRAIN || v.waterTime > WATER_RESPAWN) {
-          if (v.waterTime > WATER_RESPAWN) events.emit('toast', { text: 'Back on dry land', kind: 'info' });
+          // one toast per splash: a respawn that lands in water again within DRY_TOAST_GAP stays quiet
+          if (v.waterTime > WATER_RESPAWN && game.time.now - lastDryToast > DRY_TOAST_GAP) {
+            lastDryToast = game.time.now;
+            events.emit('toast', { text: 'Back on dry land', kind: 'info' });
+          }
           this.respawn();
         } else if (v.upsideTime > ROOF_RESPAWN || (this.control === 'ai' && ai.stuck > 5)) {
           this.resetToRoad();

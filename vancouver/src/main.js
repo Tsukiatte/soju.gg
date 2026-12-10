@@ -34,18 +34,29 @@ const SYSTEMS = [
   ['flycam', './core/flycam.js'],
 ];
 
+const LABELS = { profile: 'save data', sky: 'sky', terrain: 'terrain', water: 'water', roads: 'roads',
+  buildings: 'buildings', trees: 'trees', props: 'street furniture', landmarks: 'landmarks', life: 'city life',
+  transit: 'SkyTrain', player: 'your car', traffic: 'traffic', score: 'scoring', race: 'races', fx: 'effects',
+  net: 'multiplayer', cameras: 'cameras', audio: 'audio', ui: 'menus', garage: 'garage', extras: 'postcards',
+  activities: 'activities', flycam: 'camera' };
+
 const loadingEl = document.getElementById('loading');
 const loadingText = document.getElementById('loading-text');
 const loadingBar = document.getElementById('loading-bar');
+// The loading widget (src/ui/widgets/loading.js) blends this phase fraction with the downloaded bytes
+// and keeps the bar moving; without it the bar shows the phase fraction directly.
+let phaseFrac = 0;
 function progress(label, frac) {
+  if (frac != null) phaseFrac = Math.max(phaseFrac, frac); // systems report labels; only boot moves the phase
+  if (window.__loadingProgress) return window.__loadingProgress(label, phaseFrac);
   if (loadingText) loadingText.textContent = label;
-  if (loadingBar) loadingBar.style.width = Math.round(frac * 100) + '%';
+  if (loadingBar) loadingBar.style.width = Math.round(phaseFrac * 100) + '%';
 }
 
 async function boot() {
   const canvas = document.getElementById('game');
   const game = new Game(canvas);
-  game.events.on('loadProgress', ({ label, frac }) => progress(label, frac ?? 0));
+  game.events.on('loadProgress', ({ label }) => progress(label, null));
 
   const only = game.params.get('only')?.split(',').filter(Boolean);
   const skip = new Set(game.params.get('skip')?.split(',').filter(Boolean) ?? []);
@@ -55,7 +66,7 @@ async function boot() {
 
   for (let i = 0; i < list.length; i++) {
     const [name, path] = list[i];
-    progress(`Loading ${name}…`, i / list.length);
+    progress(`Loading ${LABELS[name] || name}…`, i / list.length);
     let mod;
     try {
       mod = await import(new URL(path, import.meta.url).href);
@@ -73,7 +84,7 @@ async function boot() {
   }
 
   game.initialized = true;
-  progress('Ready', 1);
+  progress('Streaming the city…', 1);
   game.events.emit('booted');
   if (loadingEl && !game.systems.ui) loadingEl.style.display = 'none';
 }

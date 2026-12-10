@@ -47,6 +47,7 @@ export const MODELS = {
   nat_bailey_stadium: () => import('./models/nat_bailey_stadium.js'),
   new_westminster_quay: () => import('./models/new_westminster_quay.js'),
   oak_street_bridge: () => import('./models/oak_street_bridge.js'),
+  pacific_central_station: () => import('./models/pacific_central_station.js'),
   peace_arch: () => import('./models/peace_arch.js'),
   pitt_river_bridge: () => import('./models/pitt_river_bridge.js'),
   playland_coaster: () => import('./models/playland_coaster.js'),

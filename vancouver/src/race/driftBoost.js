@@ -1,5 +1,5 @@
 // Drift boost: a drift held at an angle charges through three levels (sparks yellow -> orange ->
-// red); letting the drift go pays out a boost of 0.7 / 1.3 / 2.0 s. Hitting a wall or spinning
+// red); letting the drift go pays out a boost of 0.6 / 1.0 / 1.45 s (DRIFT.BOOST_SECONDS). Hitting a wall or spinning
 // loses the charge. Pure module (no three, no DOM).
 //
 // Public surface:
@@ -35,10 +35,11 @@ export const DRIFT = {
   RATE_MIN: 0.65, // charge per second at MIN_ANGLE
   RATE_MAX: 1.3, // charge per second at REF_ANGLE and above
   LEVEL_AT: [0.5, 1.15, 1.9], // charge needed for level 1 / 2 / 3
-  BOOST_SECONDS: [0, 0.7, 1.3, 2.0],
-  // m/s^2 handed to vehicle.boost(accel, seconds). Measured on the real Vehicle (sport class, flat, from a
-  // 50 km/h corner exit, over the next 150 m): 0.36 / 0.68 / 1.07 s gained on a car that did not boost.
-  BOOST_ACCEL: [0, 4.5, 5, 5.5],
+  BOOST_SECONDS: [0, 0.6, 1.0, 1.45],
+  // m/s^2 handed to vehicle.boost(accel, seconds). Tuned with tools/sim_drift.mjs (real Vehicle, sport class,
+  // 90 degree corner, drift + boost against the grip line): level 3 gains 0.79 s on a 30 m radius and 0.34 s
+  // on a 40 m radius, level 2 0.63 s on 22 m. (Before: 2.0 s at 5.5 m/s^2 for level 3 = 1.03 / 0.64 s.)
+  BOOST_ACCEL: [0, 4.5, 4.8, 5.2],
   GRACE: 0.18, // s the drift may drop out (bump, steering flick) before it counts as released
   WALL_SPEED_DROP: 7, // m/s lost within one update = hit something (used for AI cars)
   COLORS: [0xffffff, 0xffd23a, 0xff7a1a, 0xff2d2d], // spark colour per level (contract C.4)

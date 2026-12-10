@@ -17,6 +17,12 @@ import { signalClock } from '../world/signals.js';
 import { sharedUniforms } from '../render/shaderlib.js';
 
 const MAX_SUBSTEP = 1 / 30;
+const OCC_MIN = 60; // m: no occlusion test for closer points (the spawner never goes that close)
+const OCC_SIDE = 3; // m: side sight lines to the car's flanks
+const OCC_TOP = 1.6; // m above the road point: roof height of a car
+const OCC_STEP = 48; // m of sight line per collision-grid query
+const OCC_MAX_SEGS = 400; // walls looked at per query at most
+const OCC_MARGIN = 1; // m: the sight line must pass at least this far below the wall top
 const FOREIGN_RANGE2 = 320 * 320;
 const FOREIGN_MAX = 24;
 const NIGHT_THINNING = 0.45; // share of the traffic that stays home at night
@@ -60,6 +66,7 @@ class Traffic {
     this._authority = null;
     this._warmT = WARM_TIME;
     this._frustum = new THREE.Frustum();
+    this._occOut = []; // wall segments reused by _occluded()
     this._pm = new THREE.Matrix4();
     this._racing = false;
     this._netOff = null; // unsubscribe of the net handler while in a room
@@ -69,6 +76,7 @@ class Traffic {
     this._ctx = {
       x: 0, z: 0, vx: 0, vz: 0, density: 0.5, warm: true,
       visible: (x, y, z, r) => this._visible(x, y, z, r),
+      occluded: (x, y, z) => this._occluded(x, y, z),
       authority: (x, z) => (this._authority ? !!this._authority(x, z) : true) && (!this._netAuth || this._netAuth(x, z)) && !this._inRace(x, z),
     };
     this._horn = { x: 0, y: 0, z: 0, id: 0, kind: 'blocked' };
@@ -390,6 +398,49 @@ class Traffic {
   }
 
   // ------------------------------------------------------------------ frame
+
+  /**
+   * True when buildings hide a car at (x, y, z) from the camera: the sight lines to its centre and to
+   * points OCC_SIDE m to each side all cross a building wall below its top (2D wall segments of the
+   * buildings collision grid, about 380 m around the focus). Used by the spawner only.
+   */
+  _occluded(x, y, z) {
+    const b = this.game.world.buildings;
+    const cam = this.game.camera;
+    if (!b || !b.queryObstacles || !cam) return false;
+    const ox = cam.position.x, oy = cam.position.y, oz = cam.position.z;
+    const dx = x - ox, dz = z - oz;
+    const len = Math.hypot(dx, dz);
+    if (len < OCC_MIN) return false;
+    const sx = (-dz / len) * OCC_SIDE, sz = (dx / len) * OCC_SIDE;
+    for (let k = -1; k <= 1; k++) {
+      if (!this._rayBlocked(ox, oy, oz, x + sx * k, y + OCC_TOP, z + sz * k, b)) return false;
+    }
+    return true;
+  }
+
+  _rayBlocked(ox, oy, oz, tx, ty, tz, b) {
+    const dx = tx - ox, dz = tz - oz;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / OCC_STEP));
+    const out = this._occOut;
+    for (let s = 0; s < steps; s++) {
+      const ax = ox + (dx * s) / steps, az = oz + (dz * s) / steps;
+      const bx = ox + (dx * (s + 1)) / steps, bz = oz + (dz * (s + 1)) / steps;
+      const n = Math.min(OCC_MAX_SEGS, b.queryObstacles(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), out, 0));
+      for (let i = 0; i < n; i++) {
+        const w = out[i];
+        const ex = w.x2 - w.x1, ez = w.z2 - w.z1;
+        const den = dx * ez - dz * ex;
+        if (Math.abs(den) < 1e-6) continue;
+        const t = ((w.x1 - ox) * ez - (w.z1 - oz) * ex) / den; // along the sight line
+        const u = ((w.x1 - ox) * dz - (w.z1 - oz) * dx) / den; // along the wall
+        if (t <= 0 || t >= 1 || u < 0 || u > 1) continue;
+        const yAt = oy + (ty - oy) * t;
+        if (yAt > w.y0 - 0.5 && yAt < w.y1 - OCC_MARGIN) return true;
+      }
+    }
+    return false;
+  }
 
   _visible(x, y, z, r) {
     const pl = this._frustum.planes;
