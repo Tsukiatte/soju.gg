@@ -1,0 +1,124 @@
+// Rosewood Hotel Georgia, 801 W Georgia St at Howe: the 1927 twelve-storey brick hotel (restored 2011)
+// and, behind it on Howe St, the 48-storey Hotel Georgia Private Residences tower (2011, about 157 m)
+// with its faceted glass crown. About 1,600 triangles near, ~220 far.
+// Massing from the generic parts it replaces: the hotel is an L (35 m on W Georgia, a wing 40 m deep
+// along the Howe side) to 48 m with a small rooftop penthouse; the tower footprint (31 x 27 m) is the
+// generic part to 154 m, here glass to 141 m and a tapering two-stage crystalline crown to 157 m.
+// Frame: yaw 45 deg (the downtown grid): +z south-west to W Georgia St, +x south-east to Howe St,
+// -z north-east (the tower).
+import { Builder, polyCollider } from '../kit.js';
+
+export const id = 'hotel_georgia';
+export const yaw = Math.PI / 4;
+
+const BRICK = 0x7b4d3a;
+const BRICK_DARK = 0x683f30;
+const STONE = 0xcbbba0;
+const STONE_DARK = 0xa99a80;
+const ROOF = 0x5b5652;
+const GLASS = 0x6f8c9c;
+const GLASS_LIGHT = 0xa9c2cf;
+const MULLION = 0xc4ced3;
+const GLASS_FRAME = 0x5f7a88;
+const CROWN_GLOW = [0.65, 0.85, 1.0];
+const WARM = [1.0, 0.78, 0.48];
+
+// 1927 hotel
+const HOTEL = [[-7.8, -11.6], [-7.8, 5.9], [27.7, 5.5], [26.8, -39.4], [10.4, -39.7], [10.4, -11.1]];
+const HOTEL_BASE = 11; // stone base (three storeys)
+const HOTEL_TOP = 46; // brick shaft
+const CORNICE_TOP = 48;
+const PENTHOUSE = [[12.1, -37.7], [11.9, -15], [7.6, -11.2], [7.5, -3.4], [19.5, -3.8], [19, -15.3], [21.5, -23.2], [21.4, -37.8]];
+const PENT_TOP = 52;
+
+// residences tower
+const TOWER = [[-6.4, -68.2], [-8.0, -62.4], [-7.8, -43.2], [22.6, -42.9], [22.4, -57.8], [24.6, -57.8], [24.3, -67], [17.5, -68.9]];
+const TC = [11.15, -58.5]; // tower centroid
+const PODIUM_TOP = 9;
+const TOWER_TOP = 141;
+const CROWN1_TOP = 151;
+const CROWN2_TOP = 157;
+
+function footY(ctx) {
+  let m = 0;
+  for (const p of [...HOTEL, ...TOWER]) m = Math.min(m, ctx.heightAt(p[0], p[1]));
+  return m - 2;
+}
+
+const grow = (poly, d) => {
+  let cx = 0;
+  let cz = 0;
+  for (const [x, z] of poly) { cx += x; cz += z; }
+  cx /= poly.length;
+  cz /= poly.length;
+  return poly.map(([x, z]) => {
+    const l = Math.hypot(x - cx, z - cz) || 1;
+    return [x + (x - cx) / l * d, z + (z - cz) / l * d];
+  });
+};
+
+function construct(ctx, detailed) {
+  const b = new Builder();
+  const foot = footY(ctx);
+
+  // ---- the 1927 hotel: stone base, brown brick shaft, stone cornice and attic
+  b.prism(HOTEL, foot, HOTEL_BASE, STONE, { top: false });
+  b.prism(grow(HOTEL, 0.3), HOTEL_BASE, HOTEL_BASE + 0.8, STONE_DARK, { top: false });
+  b.prism(HOTEL, HOTEL_BASE + 0.8, HOTEL_TOP - 4, BRICK, { top: false });
+  b.prism(HOTEL, HOTEL_TOP - 4, HOTEL_TOP, STONE, { top: false }); // stone-trimmed top storey
+  b.prism(grow(HOTEL, 0.6), HOTEL_TOP, CORNICE_TOP, STONE_DARK, { top: ROOF });
+  b.prism(PENTHOUSE, CORNICE_TOP - 0.5, PENT_TOP, BRICK_DARK, { top: ROOF });
+  // brick corner piers on the Georgia front
+  for (const x of [-7.8, 27.7]) b.box(x, HOTEL_BASE + 0.8, 5.7, 1.6, HOTEL_TOP - HOTEL_BASE - 4.8, 1.0, BRICK_DARK, { top: false });
+
+  if (detailed) {
+    b.windowRing(HOTEL, Math.max(foot + 0.4, 0.3), HOTEL_BASE - 1, STONE, { style: 'punched', bay: 3.6, rows: 2, lit: 0.7, minLen: 4, seed: 1, night: WARM });
+    b.windowRing(HOTEL, HOTEL_BASE + 1.6, HOTEL_TOP - 4.4, BRICK, { style: 'punched', bay: 2.4, rows: 9, lit: 0.45, minLen: 4, seed: 4, night: WARM });
+    b.windowRing(HOTEL, HOTEL_TOP - 3.4, HOTEL_TOP - 0.6, STONE, { style: 'punched', bay: 2.4, rows: 1, lit: 0.5, minLen: 4, seed: 7, night: WARM });
+    // entrance canopy on Georgia (5 m up, over the sidewalk, no collider)
+    b.box(10, 5.2, 8.0, 9, 0.5, 4.0, 0x2f2a26, { emissive: [0.3, 0.22, 0.12] });
+  }
+
+  // ---- residences tower: low glass podium, glass shaft with mullion bands
+  b.prism(TOWER, foot, PODIUM_TOP, GLASS, { top: false });
+  b.prism(grow(TOWER, 0.5), PODIUM_TOP, PODIUM_TOP + 1, MULLION, { top: false });
+  b.prism(TOWER, PODIUM_TOP + 1, TOWER_TOP, GLASS, { top: false });
+  if (detailed) {
+    b.windowRing(TOWER, Math.max(foot + 0.4, 0.3), PODIUM_TOP - 0.5, GLASS, { style: 'curtain', bay: 3, rows: 2, lit: 0.6, minLen: 4, seed: 11 });
+    b.windowRing(TOWER, PODIUM_TOP + 1.5, TOWER_TOP - 0.5, GLASS_FRAME, { style: 'curtain', bay: 2.8, rows: 40, lit: 0.4, minLen: 4, seed: 13 });
+  }
+  b.bakeAO({ ground: 0, height: 12, base: 0.75 });
+
+  // crystalline crown: two tapering glass stages, lit from inside at night
+  b.ao = false;
+  b.prism(TOWER, TOWER_TOP, CROWN1_TOP, GLASS_LIGHT, { taper: 0.72, top: false, emissive: CROWN_GLOW.map((c) => c * 0.35) });
+  // second stage: offset towards the Howe corner for the faceted, off-centre point
+  const inner = TOWER.map(([x, z]) => [x * 0.6 + 0.4 * TC[0] + 1.2, z * 0.6 + 0.4 * TC[1] + 0.8]);
+  b.prism(inner, CROWN1_TOP - 0.4, CROWN2_TOP, GLASS_LIGHT, { taper: 0.25, top: MULLION, emissive: CROWN_GLOW.map((c) => c * 0.45) });
+  if (detailed) {
+    for (const [x, z] of TOWER.filter((_, i) => i % 2 === 0)) b.light(x, TOWER_TOP + 0.5, z, CROWN_GLOW, 3);
+    b.light(10, 4.3, 8.5, WARM, 5);
+  }
+  b.light(TC[0] + 1.2, CROWN2_TOP + 0.6, TC[1] + 0.8, [1.0, 0.15, 0.1], detailed ? 2.3 : 4.5, { kind: 'blink', period: 2.5 });
+  return b.toObject(detailed ? id : id + ':far');
+}
+
+export function build(ctx) {
+  return construct(ctx, true);
+}
+
+export const lod = {
+  distance: 650,
+  far: (ctx) => construct(ctx, false),
+};
+
+export function signature(ctx) {
+  return String(Math.round(footY(ctx)));
+}
+
+export function colliders(ctx) {
+  const y = footY(ctx);
+  return [...polyCollider(HOTEL, y, HOTEL_BASE), ...polyCollider(TOWER, y, PODIUM_TOP)];
+}
+
+export const beacon = { x: TC[0], y: 164, z: TC[1] };

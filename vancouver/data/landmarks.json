@@ -7633,5 +7633,1535 @@
   "reward": 2500,
   "blurb": "Canada's biggest aquarium, in the woods of Stanley Park since 1956. A bronze killer whale leaps from the pool at the entrance.",
   "parts": []
+ },
+ {
+  "id": "paradox_hotel",
+  "name": "Paradox Hotel Vancouver",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28676,
+  "lon": -123.12403,
+  "x": -18509.9,
+  "z": -8537.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 188,
+  "footprint": [
+   40,
+   61
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 70,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "A 63-storey hotel and condo tower on West Georgia, finished in 2016 from an Arthur Erickson concept. Its rounded triangular floors turn by about 45 degrees from the street to the roof, which gives the tower its twist.",
+  "parts": [],
+  "clear": [
+   [
+    -18515,
+    -8542,
+    24
+   ]
+  ]
+ },
+ {
+  "id": "vancouver_block",
+  "name": "Vancouver Block",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28184,
+  "lon": -123.11855,
+  "x": -18110.3,
+  "z": -7989.6,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 78,
+  "footprint": [
+   38,
+   24
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 59,
+  "viewRange": 6000,
+  "reward": 1200,
+  "blurb": "A 15-storey white terracotta office block on Granville Street, finished in 1912. Its four-faced clock tower has been a downtown time check for more than a century.",
+  "parts": [],
+  "clear": [
+   [
+    -18110.3,
+    -7989.6,
+    20
+   ]
+  ]
+ },
+ {
+  "id": "sun_tower",
+  "name": "Sun Tower",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28104,
+  "lon": -123.10844,
+  "x": -17373.7,
+  "z": -7900.6,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 82,
+  "footprint": [
+   40,
+   36
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 60,
+  "viewRange": 6000,
+  "reward": 1200,
+  "blurb": "Built in 1912 as the World Building for the newspaper owner and mayor L.D. Taylor, it was briefly the tallest building in the British Empire. The green dome and the nine terracotta maidens under the cornice still mark the corner of Pender and Beatty.",
+  "parts": [],
+  "clear": [
+   [
+    -17374.8,
+    -7897.5,
+    5
+   ]
+  ]
+ },
+ {
+  "id": "christ_church_cathedral",
+  "name": "Christ Church Cathedral",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28449,
+  "lon": -123.12036,
+  "x": -18242.4,
+  "z": -8284.2,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 32,
+  "footprint": [
+   26,
+   51
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 65,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "The Anglican cathedral at Burrard and Georgia, a small Gothic Revival sandstone church built in 1889-95 when this was still the edge of town. It is one of the oldest buildings downtown and still a working parish church.",
+  "parts": [],
+  "clear": [
+   [
+    -18242.4,
+    -8284.2,
+    14
+   ]
+  ]
+ },
+ {
+  "id": "dominion_building",
+  "name": "Dominion Building",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28297,
+  "lon": -123.10969,
+  "x": -17465.0,
+  "z": -8115.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 51,
+  "footprint": [
+   31,
+   40
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 60,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Finished in 1910 at Hastings and Cambie, this red brick and terracotta office block with its curved mansard roof was briefly the tallest commercial building in the British Empire.",
+  "parts": [],
+  "clear": [
+   [
+    -17465.6,
+    -8107.8,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "telus_garden",
+  "name": "TELUS Garden",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28117,
+  "lon": -123.11687,
+  "x": -17988.0,
+  "z": -7915.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 93,
+  "footprint": [
+   80,
+   60
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 80,
+  "viewRange": 6000,
+  "reward": 1200,
+  "blurb": "A 22-storey glass office tower on West Georgia, opened in 2015. Known for its cantilevered glass sky gardens and the big sloped timber-and-glass canopy over its plaza.",
+  "parts": [],
+  "clear": [
+   [
+    -17988.1,
+    -7908.4,
+    25
+   ],
+   [
+    -17983.4,
+    -7936.6,
+    5
+   ],
+   [
+    -18016.3,
+    -7943.3,
+    8
+   ]
+  ]
+ },
+ {
+  "id": "cathedral_place",
+  "name": "Cathedral Place",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28418,
+  "lon": -123.11999,
+  "x": -18215.5,
+  "z": -8250.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 118,
+  "footprint": [
+   34,
+   53
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 66,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "A 1991 postmodern office tower on West Georgia beside Christ Church Cathedral. Its pale stone walls and steep green copper roof were designed to match the Hotel Vancouver across the street.",
+  "parts": [],
+  "clear": [
+   [
+    -18215.5,
+    -8250.0,
+    8
+   ]
+  ]
+ },
+ {
+  "id": "deloitte_summit",
+  "name": "Deloitte Summit",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28052,
+  "lon": -123.1159,
+  "x": -17916.9,
+  "z": -7842.3,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 96,
+  "footprint": [
+   37,
+   52
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 66,
+  "viewRange": 6000,
+  "reward": 1200,
+  "blurb": "A 24-storey office tower on West Georgia, finished in 2022. It is built as a stack of four-storey glass blocks, each one turned slightly against the next.",
+  "parts": [],
+  "clear": [
+   [
+    -17916.9,
+    -7842.3,
+    12
+   ]
+  ]
+ },
+ {
+  "id": "woodwards",
+  "name": "Woodward's",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28261,
+  "lon": -123.1077,
+  "x": -17320.0,
+  "z": -8075.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 122,
+  "footprint": [
+   95,
+   112
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 96,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "Woodward's department store anchored Hastings Street from 1903 until it closed in 1993; the red W on its rooftop lattice tower is a copy of the 1927 sign. The 2010 redevelopment kept the corner building and added the 43-storey triangular W43 tower.",
+  "parts": [],
+  "clear": [
+   [
+    -17346.5,
+    -8115.0,
+    5.5
+   ],
+   [
+    -17296.5,
+    -8043.5,
+    4.5
+   ]
+  ]
+ },
+ {
+  "id": "park_place",
+  "name": "Park Place",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.285,
+  "lon": -123.11913,
+  "x": -18152.5,
+  "z": -8341.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 142,
+  "footprint": [
+   51,
+   41
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 65,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "A 35-storey office tower at Burrard and Dunsmuir, finished in 1984. Its copper-tinted mirror glass, pink granite and stepped, cut-away corners made it one of the best-known towers of the 1980s skyline.",
+  "parts": [],
+  "clear": [
+   [
+    -18152.5,
+    -8344.0,
+    20
+   ]
+  ]
+ },
+ {
+  "id": "hotel_europe",
+  "name": "Hotel Europe",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28342,
+  "lon": -123.10345,
+  "x": -17010.0,
+  "z": -8165.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 25,
+  "footprint": [
+   45,
+   18
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 62,
+  "viewRange": 3500,
+  "reward": 500,
+  "blurb": "A six-storey flatiron hotel from 1909 whose sharp point faces Maple Tree Square in Gastown. It was one of the first reinforced concrete buildings in Canada and has been social housing since the 1980s.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -17031,
+     -8164
+    ],
+    [
+     -16987,
+     -8175
+    ],
+    [
+     -16987,
+     -8155
+    ],
+    [
+     -17031,
+     -8159
+    ]
+   ],
+   [
+    -17032.6,
+    -8160.4,
+    1.5
+   ]
+  ]
+ },
+ {
+  "id": "one_wall_centre",
+  "name": "One Wall Centre",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28052,
+  "lon": -123.12555,
+  "x": -18620.0,
+  "z": -7843.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 151,
+  "footprint": [
+   44,
+   23
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 62,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "The 48-storey elliptical tower of the Sheraton Wall Centre, finished in 2001 at 150 m. Its glass is almost black on the lower floors and much lighter on the top ones, the result of a long dispute with the city over the glass colour.",
+  "parts": [],
+  "clear": [
+   [
+    -18622.0,
+    -7840.0,
+    10.0
+   ]
+  ]
+ },
+ {
+  "id": "the_butterfly",
+  "name": "The Butterfly and First Baptist Church",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28162,
+  "lon": -123.1263,
+  "x": -18675.0,
+  "z": -7965.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 178.6,
+  "footprint": [
+   70,
+   60
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 75,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "First Baptist Church, a granite Gothic Revival church from 1911, with The Butterfly rising behind it: a white, sculpted 57-storey residential tower finished in 2023, whose rounded lobes and wavy balconies give it a cloud-like look.",
+  "parts": [],
+  "clear": [
+   [
+    -18694.0,
+    -7991.0,
+    15.0
+   ],
+   [
+    -18660.0,
+    -7958.0,
+    12.0
+   ]
+  ]
+ },
+ {
+  "id": "the_post",
+  "name": "The Post",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.2809,
+  "lon": -123.11379,
+  "x": -17763.3,
+  "z": -7884.8,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 74,
+  "footprint": [
+   80,
+   137
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 108,
+  "viewRange": 6000,
+  "reward": 1200,
+  "blurb": "Vancouver's 1958 Main Post Office fills a whole block of West Georgia. It was converted into offices with two glass towers and a roof park built on top of the old building.",
+  "parts": [],
+  "clear": [
+   [
+    -17763.3,
+    -7884.8,
+    8
+   ],
+   [
+    -17732.1,
+    -7916.9,
+    8
+   ],
+   [
+    -17798.3,
+    -7849.5,
+    8
+   ]
+  ]
+ },
+ {
+  "id": "holy_rosary_cathedral",
+  "name": "Holy Rosary Cathedral",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28193,
+  "lon": -123.11454,
+  "x": -17818.0,
+  "z": -8000.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 69,
+  "footprint": [
+   44,
+   42
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 62,
+  "viewRange": 6000,
+  "reward": 1200,
+  "blurb": "Vancouver's Roman Catholic cathedral, a Gothic Revival church of sandstone finished in 1900 at Dunsmuir and Richards. Its tall bell tower holds a ring of eight bells.",
+  "parts": [],
+  "clear": [
+   [
+    -17813.0,
+    -8008.0,
+    15
+   ]
+  ]
+ },
+ {
+  "id": "sylvia_hotel",
+  "name": "Sylvia Hotel",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.2877,
+  "lon": -123.1429,
+  "x": -19884.5,
+  "z": -8641.3,
+  "yaw": 0.8,
+  "hasYaw": true,
+  "heightM": 31.2,
+  "footprint": [
+   30,
+   34
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 57,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Built in 1912 as an apartment block and a hotel since 1936, the ivy-covered Sylvia was the tallest building in the West End for decades. Its lounge looks straight out over English Bay.",
+  "parts": []
+ },
+ {
+  "id": "sinclair_centre",
+  "name": "Sinclair Centre",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28598,
+  "lon": -123.11381,
+  "x": -17765.0,
+  "z": -8450.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 43,
+  "footprint": [
+   78,
+   78
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 79,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Four federal heritage buildings joined by a glass-roofed atrium. The granite 1910 Post Office holds the Hastings and Granville corner with its copper-capped clock tower.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -17822,
+     -8451
+    ],
+    [
+     -17770.8,
+     -8400
+    ],
+    [
+     -17719,
+     -8450
+    ],
+    [
+     -17773,
+     -8500
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "the_electra",
+  "name": "The Electra (BC Electric Building)",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28113,
+  "lon": -123.1252,
+  "x": -18595.0,
+  "z": -7911.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 92,
+  "footprint": [
+   63,
+   25
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 71,
+  "viewRange": 6000,
+  "reward": 1200,
+  "blurb": "Built in 1957 as the head office of BC Electric, this lozenge-shaped slab with its blue-green curtain wall and mosaic-clad ground floor was a symbol of modern Vancouver. The utility kept its lights on all night; it became condominiums in 1995.",
+  "parts": [],
+  "clear": [
+   [
+    -18595.0,
+    -7911.0,
+    4.0
+   ]
+  ]
+ },
+ {
+  "id": "hotel_georgia",
+  "name": "Rosewood Hotel Georgia",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.2835,
+  "lon": -123.1193,
+  "x": -18164.9,
+  "z": -8174.2,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 157,
+  "footprint": [
+   36,
+   75
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 77,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "The brick Hotel Georgia opened on West Georgia at Howe in 1927 and was restored as the Rosewood Hotel Georgia in 2011. The glass residences tower with the faceted crown behind it went up at the same time.",
+  "parts": [],
+  "clear": [
+   [
+    -18143.0,
+    -8175.5,
+    8
+   ],
+   [
+    -18120.0,
+    -8208.1,
+    6
+   ]
+  ]
+ },
+ {
+  "id": "orpheum_theatre",
+  "name": "Orpheum",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28015,
+  "lon": -123.12044,
+  "x": -18248.0,
+  "z": -7801.6,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 26,
+  "footprint": [
+   80,
+   69
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 80,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "A vaudeville palace opened in 1927 and now home of the Vancouver Symphony Orchestra. Its tall vertical neon sign marks the Granville Street entrance to the brick hall behind.",
+  "parts": [],
+  "clear": [
+   [
+    -18237.3,
+    -7800.2,
+    6
+   ],
+   [
+    -18263.5,
+    -7803.6,
+    4
+   ],
+   [
+    -18278.8,
+    -7818.45,
+    3
+   ]
+  ]
+ },
+ {
+  "id": "eugenia_place",
+  "name": "Eugenia Place",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28902,
+  "lon": -123.14293,
+  "x": -19887.0,
+  "z": -8788.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 66,
+  "footprint": [
+   40,
+   42
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 61,
+  "viewRange": 6000,
+  "reward": 1200,
+  "blurb": "A 1987 West End condo tower by Richard Henriquez with a pin oak growing in a planter on its roof, a nod to the forest that stood here before the city.",
+  "parts": [],
+  "clear": [
+   [
+    -19887.0,
+    -8788.0,
+    19.5
+   ]
+  ]
+ },
+ {
+  "id": "carnegie_centre",
+  "name": "Carnegie Centre",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28111,
+  "lon": -123.10013,
+  "x": -16768.0,
+  "z": -7908.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 20,
+  "footprint": [
+   32,
+   20
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 56,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "Opened in 1903 with money from Andrew Carnegie, this sandstone building at Main and Hastings was Vancouver's main library until 1957. Since 1980 it has been the Downtown Eastside's community centre.",
+  "parts": [],
+  "clear": [
+   [
+    -16763.0,
+    -7911.0,
+    8
+   ]
+  ]
+ },
+ {
+  "id": "granville_square",
+  "name": "Granville Square",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28673,
+  "lon": -123.11237,
+  "x": -17660.0,
+  "z": -8533.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 148,
+  "footprint": [
+   44,
+   30
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 62,
+  "viewRange": 8000,
+  "reward": 500,
+  "blurb": "A 1973 concrete office tower with a deep grid of recessed windows, built on a plaza deck over the rail tracks at the foot of Granville Street. It was meant to be the first of a waterfront megaproject that was never built.",
+  "parts": [],
+  "clear": [
+   [
+    -17659,
+    -8535,
+    6
+   ]
+  ]
+ },
+ {
+  "id": "victory_square_cenotaph",
+  "name": "Victory Square Cenotaph",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.2822,
+  "lon": -123.1101,
+  "x": -17494.6,
+  "z": -8029.6,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 11,
+  "footprint": [
+   15,
+   15
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 50,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "The granite cenotaph in Victory Square was unveiled in 1924 on the site of the old courthouse. It is the city's main Remembrance Day memorial.",
+  "parts": []
+ },
+ {
+  "id": "vogue_theatre",
+  "name": "Vogue Theatre",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.27979,
+  "lon": -123.12165,
+  "x": -18336.2,
+  "z": -7761.2,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 34,
+  "footprint": [
+   37,
+   25
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 58,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "A streamline moderne cinema on Granville Street, opened in 1941 and now a live music venue. Its neon pylon sign is topped by a small statue of the goddess Diana.",
+  "parts": [],
+  "clear": [
+   [
+    -18336.2,
+    -7761.2,
+    6
+   ]
+  ]
+ },
+ {
+  "id": "the_bay_building",
+  "name": "Hudson's Bay Building",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.28251,
+  "lon": -123.11696,
+  "x": -17994.4,
+  "z": -8064.1,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 42,
+  "footprint": [
+   79,
+   108
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 94,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "The Hudson's Bay department store at Georgia and Granville, built in stages from 1913 to 1927. The giant columns along its cream terracotta fronts made it the grandest shop in the city for most of a century.",
+  "parts": [],
+  "clear": [
+   [
+    -17995.4,
+    -8054.1,
+    16
+   ]
+  ]
+ },
+ {
+  "id": "alberni_kuma",
+  "name": "Alberni by Kengo Kuma",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28976,
+  "lon": -123.13126,
+  "x": -19036.2,
+  "z": -8870.6,
+  "yaw": 0.785,
+  "hasYaw": true,
+  "heightM": 134,
+  "footprint": [
+   36,
+   36
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 58,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "Kengo Kuma's first Canadian tower, finished in 2024: 43 storeys of aluminium and glass with two great curved scoops carved out of its sides, lined in warm wood.",
+  "parts": [],
+  "clear": [
+   [
+    -19036.2,
+    -8870.6,
+    12
+   ]
+  ]
+ },
+ {
+  "id": "macmillan_bloedel_building",
+  "name": "MacMillan Bloedel Building",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.2858,
+  "lon": -123.12226,
+  "x": -18380.4,
+  "z": -8430.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 107,
+  "footprint": [
+   62,
+   34
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 71,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "Arthur Erickson's 1968 headquarters for the forestry company MacMillan Bloedel on West Georgia. Two offset slabs of bare concrete with deep-set square windows earned it the nickname the waffle.",
+  "parts": [],
+  "clear": [
+   [
+    -18380.4,
+    -8430.0,
+    10
+   ]
+  ]
+ },
+ {
+  "id": "st_andrews_wesley",
+  "name": "St. Andrew's-Wesley United Church",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28126,
+  "lon": -123.12664,
+  "x": -18700.0,
+  "z": -7925.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 36,
+  "footprint": [
+   34,
+   49
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 64,
+  "viewRange": 3500,
+  "reward": 500,
+  "blurb": "A Gothic Revival church of grey granite at Burrard and Nelson, built in 1933 for the merged St. Andrew's and Wesley congregations, with a tall square bell tower and a great pointed window.",
+  "parts": [],
+  "clear": [
+   [
+    -18700.0,
+    -7926.0,
+    14.0
+   ]
+  ]
+ },
+ {
+  "id": "queen_elizabeth_theatre",
+  "name": "Queen Elizabeth Theatre",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.2802,
+  "lon": -123.1128,
+  "x": -17691.3,
+  "z": -7807.2,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 31,
+  "footprint": [
+   52,
+   96
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 88,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "The city's main performing arts hall, opened in 1959 on Hamilton Street. A modernist box with a fully glazed lobby facing its plaza and a tall fly tower over the stage.",
+  "parts": [],
+  "clear": [
+   [
+    -17690.7,
+    -7809.8,
+    4
+   ],
+   [
+    -17675.1,
+    -7825.5,
+    4
+   ],
+   [
+    -17668.0,
+    -7832.75,
+    3
+   ],
+   [
+    -17651.5,
+    -7849.2,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "the_qube",
+  "name": "The Qube",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28901,
+  "lon": -123.12751,
+  "x": -18763.1,
+  "z": -8786.5,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 56,
+  "footprint": [
+   34,
+   34
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 57,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Built in 1969 as the Westcoast Transmission Building, this dark glass box of offices hangs on steel cables from the top of a single concrete core, leaving the ground floor open. It was converted to condos as The Qube in the 2000s.",
+  "parts": [],
+  "clear": [
+   [
+    -18763.1,
+    -8786.5,
+    8
+   ]
+  ]
+ },
+ {
+  "id": "mnp_tower",
+  "name": "MNP Tower",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28762,
+  "lon": -123.11764,
+  "x": -18044.0,
+  "z": -8632.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 149,
+  "footprint": [
+   46,
+   36
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 63,
+  "viewRange": 8000,
+  "reward": 500,
+  "blurb": "A 35-storey blue glass office tower finished in 2014, its long face bowing outward in a smooth curve beside the art deco Marine Building.",
+  "parts": [],
+  "clear": [
+   [
+    -18041,
+    -8626,
+    10
+   ]
+  ]
+ },
+ {
+  "id": "fairmont_pacific_rim",
+  "name": "Fairmont Pacific Rim",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28807,
+  "lon": -123.11646,
+  "x": -17958.0,
+  "z": -8682.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 145,
+  "footprint": [
+   90,
+   62
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 85,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "A 48-storey hotel and condominium tower on the Coal Harbour waterfront, opened in 2010. White bands of lettering from an artwork wrap the hotel floors.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -17932,
+     -8716
+    ],
+    [
+     -17905,
+     -8690
+    ],
+    [
+     -17940,
+     -8648
+    ],
+    [
+     -17985,
+     -8658
+    ],
+    [
+     -17992,
+     -8690
+    ],
+    [
+     -17990,
+     -8712
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "law_courts",
+  "name": "Law Courts",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28074,
+  "lon": -123.12372,
+  "x": -18487.0,
+  "z": -7867.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 35,
+  "footprint": [
+   141,
+   69
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Arthur Erickson's Law Courts, opened in 1979 as the south end of the Robson Square complex. Courtrooms step down in concrete terraces under one great sloping glass roof over the public Great Hall.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -18560.5,
+     -7837.3
+    ],
+    [
+     -18458,
+     -7939.8
+    ],
+    [
+     -18406.4,
+     -7888.2
+    ],
+    [
+     -18508.9,
+     -7785.7
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "parq_vancouver",
+  "name": "Parq Vancouver",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.2752,
+  "lon": -123.1128,
+  "x": -17691.3,
+  "z": -7251.1,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 85,
+  "footprint": [
+   160,
+   100
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 6000,
+  "reward": 500,
+  "blurb": "A casino resort beside BC Place that opened in 2017. Two hotel towers and the podium are wrapped in angled copper-coloured glass, with a planted park on the podium roof.",
+  "parts": [],
+  "clear": [
+   [
+    -17654.1,
+    -7276.9,
+    5
+   ],
+   [
+    -17694.3,
+    -7261.0,
+    5
+   ],
+   [
+    -17680.0,
+    -7255.2,
+    4
+   ],
+   [
+    -17738.2,
+    -7303.8,
+    5
+   ],
+   [
+    -17775.2,
+    -7311.1,
+    5
+   ]
+  ]
+ },
+ {
+  "id": "rogers_tower",
+  "name": "Rogers Tower (Shaw Tower)",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28841,
+  "lon": -123.11786,
+  "x": -18060.0,
+  "z": -8720.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 152,
+  "footprint": [
+   57,
+   57
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 68,
+  "viewRange": 8000,
+  "reward": 500,
+  "blurb": "Built in 2004 as Shaw Tower, a sea-green glass tower on Coal Harbour with offices below and homes above. A light strip runs up its north face.",
+  "parts": [],
+  "clear": [
+   [
+    -18058,
+    -8720,
+    3
+   ],
+   [
+    -18041.6,
+    -8708.4,
+    3
+   ],
+   [
+    -18070.5,
+    -8732.8,
+    3
+   ]
+  ]
+ },
+ {
+  "id": "sun_yat_sen_garden",
+  "name": "Dr. Sun Yat-Sen Classical Chinese Garden",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.27964,
+  "lon": -123.10379,
+  "x": -17035.0,
+  "z": -7745.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 8,
+  "footprint": [
+   48,
+   50
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 65,
+  "viewRange": 900,
+  "reward": 1200,
+  "blurb": "Opened in 1986 in Chinatown, this was the first full-scale classical Chinese garden built outside China, made by craftsmen from Suzhou in the style of a Ming dynasty scholar's garden.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -17072,
+     -7770
+    ],
+    [
+     -17023,
+     -7770
+    ],
+    [
+     -17023,
+     -7718
+    ],
+    [
+     -17072,
+     -7718
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "st_pauls_hospital",
+  "name": "St. Paul's Hospital (Burrard Building)",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.28052,
+  "lon": -123.12822,
+  "x": -18815.0,
+  "z": -7843.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 29,
+  "footprint": [
+   89,
+   77
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 84,
+  "viewRange": 3500,
+  "reward": 500,
+  "blurb": "The red-brick Burrard Street front of St. Paul's Hospital, founded by the Sisters of Providence in 1894. The Renaissance Revival centre block dates from 1913, with the north and south wings added later.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -18871.6,
+     -7835.9
+    ],
+    [
+     -18805.8,
+     -7901.7
+    ],
+    [
+     -18751.4,
+     -7847.2
+    ],
+    [
+     -18817.1,
+     -7781.5
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "jameson_house",
+  "name": "Jameson House",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28611,
+  "lon": -123.11571,
+  "x": -17903.0,
+  "z": -8465.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 121,
+  "footprint": [
+   45,
+   45
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 62,
+  "viewRange": 8000,
+  "reward": 500,
+  "blurb": "A 2011 tower of flat glass offices topped by homes with bulging curved glass bays, built over two small heritage fronts kept on Hastings Street.",
+  "parts": [],
+  "clear": [
+   [
+    -17903,
+    -8464,
+    3
+   ],
+   [
+    -17909.8,
+    -8476.4,
+    2
+   ]
+  ]
+ },
+ {
+  "id": "roundhouse",
+  "name": "Roundhouse Community Centre",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.27336,
+  "lon": -123.12105,
+  "x": -18292.5,
+  "z": -7046.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 10.5,
+  "footprint": [
+   90,
+   100
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 90,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "The Canadian Pacific Railway's 1888 roundhouse, where locomotives were turned and serviced at the end of the line. Now a community centre; Engine 374, which brought the first transcontinental passenger train to Vancouver in 1887, sits in the glass pavilion.",
+  "parts": [],
+  "clear": [
+   [
+    -18326.8,
+    -7051.6,
+    3
+   ],
+   [
+    -18351.6,
+    -7036.0,
+    3
+   ],
+   [
+    -18307.3,
+    -7084.4,
+    3
+   ],
+   [
+    -18296.7,
+    -7045.9,
+    3
+   ]
+  ]
+ },
+ {
+  "id": "lost_lagoon_fountain",
+  "name": "Jubilee Fountain, Lost Lagoon",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.2954,
+  "lon": -123.1395,
+  "x": -19636.8,
+  "z": -9497.7,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 13,
+  "footprint": [
+   16,
+   16
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 50,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "The Jubilee Fountain has sprayed in the middle of Lost Lagoon since 1936, a gift for the city's 50th birthday. At night it glows in changing colours by the Georgia Street entrance to Stanley Park.",
+  "parts": []
+ },
+ {
+  "id": "harbour_air_terminal",
+  "name": "Vancouver Harbour Flight Centre",
+  "city": "Vancouver",
+  "category": "transport",
+  "lat": 49.2905,
+  "lon": -123.1182,
+  "x": -18084.8,
+  "z": -8952.2,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 10,
+  "footprint": [
+   76,
+   42
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 78,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "The floating seaplane terminal on Coal Harbour. Floatplanes leave from its docks for Victoria, Nanaimo and the coast.",
+  "parts": [],
+  "clear": [
+   [
+    -18084.8,
+    -8952.2,
+    3
+   ]
+  ]
+ },
+ {
+  "id": "digital_orca",
+  "name": "Digital Orca",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.28959,
+  "lon": -123.11782,
+  "x": -18057.1,
+  "z": -8852.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 8,
+  "footprint": [
+   5,
+   6
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 50,
+  "viewRange": 900,
+  "reward": 500,
+  "blurb": "Douglas Coupland's 2009 sculpture of a breaching killer whale, built out of black and white cubes like a pixelated video game sprite.",
+  "parts": []
+ },
+ {
+  "id": "the_drop",
+  "name": "The Drop",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.29,
+  "lon": -123.11646,
+  "x": -17958.0,
+  "z": -8897.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 21,
+  "footprint": [
+   5,
+   9
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 50,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "A 20 metre bright blue raindrop by the Berlin collective Inges Idee, installed in 2009 on the Convention Centre's waterfront walk and leaning out over Coal Harbour.",
+  "parts": []
  }
 ]
