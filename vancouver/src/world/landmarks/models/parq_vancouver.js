@@ -45,8 +45,8 @@ function footY(ctx) {
 }
 
 /**
- * Street storey on a slope: the walls of `poly` run from 1.2 m under the terrain at each corner (sampled
- * every <= 10 m) up to y1, and the shopfront glazing of each piece starts at its own pavement, so the
+ * Street storey on a slope: the walls of `poly` run from 1.2 m under the terrain (and at least down to local
+ * y 1.8) at each corner (sampled every <= 10 m) up to y1, and the shopfront glazing of each piece starts at its own pavement, so the
  * doors step down the hill instead of sinking into it. g: windowWall options + { h, bay, minLen, skip: [edge] }
  * (null: no glazing, one wall piece per edge, for the far LOD).
  */
@@ -71,7 +71,8 @@ function streetStorey(b, ctx, poly, y1, color, g) {
       const q = [a[0] + ((c[0] - a[0]) * (k + 1)) / n, a[1] + ((c[1] - a[1]) * (k + 1)) / n];
       const hp = ctx.heightAt(p[0], p[1]);
       const hq = ctx.heightAt(q[0], q[1]);
-      b.quad([p[0], hp - 1.2, p[1]], [q[0], hq - 1.2, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], color, { out: [nx, 0, nz] });
+      // footing at least down to local y 1.8 (the ground climbs ~4 m along the north-east face of the podium)
+      b.quad([p[0], Math.min(hp - 1.2, 1.8), p[1]], [q[0], Math.min(hq - 1.2, 1.8), q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], color, { out: [nx, 0, nz] });
       if (!g || len / n < (g.minLen ?? 3) || (g.skip && g.skip.includes(i))) continue;
       const gy0 = Math.max(hp, hq) + 0.3;
       const gy1 = Math.min(y1 - 0.3, gy0 + g.h);

@@ -73,7 +73,27 @@ function ringRadii(n) {
   return raw.map((r, i) => 0.5 * r + 0.25 * (raw[(i + n - 1) % n] + raw[(i + 1) % n]));
 }
 
-function construct(far) {
+// lower (concourse) glazing: sill at least GLASS_CLEAR above the highest ground along each wall piece
+const GLASS_Y0 = 2.5;
+const GLASS_Y1 = 9.5;
+const GLASS_CLEAR = 0.4;
+
+/** highest terrain (relative to the origin) along the wall piece p -> q and 1 m outside it */
+function highGround(ctx, p, q) {
+  if (!ctx || !ctx.heightAt) return -Infinity;
+  const ox = p[0] + q[0];
+  const oz = p[1] + q[1];
+  const ol = Math.hypot(ox, oz) || 1;
+  let h = -Infinity;
+  for (let j = 0; j <= 4; j++) {
+    const x = p[0] + ((q[0] - p[0]) * j) / 4;
+    const z = p[1] + ((q[1] - p[1]) * j) / 4;
+    for (const o of [0, 1]) h = Math.max(h, ctx.heightAt(x + (ox / ol) * o, z + (oz / ol) * o));
+  }
+  return h;
+}
+
+function construct(far, ctx) {
   const b = new Builder();
   const n = far ? 36 : SEG;
   const R = ringRadii(n);
@@ -95,7 +115,25 @@ function construct(far) {
   // bowl wall: concrete with a glazed concourse band, then the glowing fascia that leans in
   b.prism(ring(1), FOOT, WALL_TOP, WALL, { top: false });
   if (!far) {
-    b.windowRing(ring(1), 2.5, 9.5, WALL_DARK, { style: 'curtain', bay: 4, rows: 2, lit: 0.75, minLen: 4 });
+    // the concourse glass, one panel per wall piece (as windowRing), its sill lifted where the plaza rises
+    const r1 = ring(1);
+    let area = 0;
+    for (let i = 0; i < r1.length; i++) {
+      const p = r1[i];
+      const q = r1[(i + 1) % r1.length];
+      area += p[0] * q[1] - q[0] * p[1];
+    }
+    const ccw = area < 0;
+    for (let i = 0; i < r1.length; i++) {
+      const p = r1[i];
+      const q = r1[(i + 1) % r1.length];
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (len < 4) continue;
+      const y0 = Math.max(GLASS_Y0, highGround(ctx, p, q) + GLASS_CLEAR);
+      if (GLASS_Y1 - y0 < 1.5) continue;
+      const rows = Math.max(1, Math.round((GLASS_Y1 - y0) / 3.5));
+      b.windowWall(ccw ? p : q, ccw ? q : p, y0, GLASS_Y1, WALL_DARK, { style: 'curtain', cols: Math.max(1, Math.round(len / 4)), rows, lit: 0.75, seed: i });
+    }
     b.windowRing(ring(1), 13, 20.5, WALL, { style: 'ribbon', bay: 5, rows: 2, lit: 0.4, minLen: 4, seed: 9 });
   }
   b.bakeAO({ ground: 0, height: 10, base: 0.72 });
@@ -157,8 +195,19 @@ function construct(far) {
   return b.toObject(far ? id + ':far' : id);
 }
 
-export function build() {
-  return construct(false);
+export function build(ctx) {
+  return construct(false, ctx);
+}
+
+/** rebuilt when the terrain arrives (the concourse sills follow the plaza) */
+export function signature(ctx) {
+  let h = 0;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const r = radiusAt(OUTLINE, a);
+    h += ctx.heightAt(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  return String(Math.round(h * 2));
 }
 
 export const lod = {

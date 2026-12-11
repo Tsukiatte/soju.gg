@@ -84,7 +84,7 @@ function lodge(b, ctx, T, far) {
   b.save().yaw(HALL_BRG);
   // stone base (proud of the timber walls by 15 cm) and timber walls
   b.box(hx, foot, hz, 2 * hw + 0.3, 3.2 - foot, 2 * hd + 0.3, STONE, { top: false });
-  b.box(wx + 0.15, foot, wz, ww + 0.3, 3.2 - foot, wd + 0.3, STONE, { top: false });
+  b.box(wx + 0.05, foot, wz, ww + 0.5, 3.2 - foot, wd + 0.3, STONE, { top: false }); // starts 0.2 m inside the hall
   b.box(hx, 3.0, hz, 2 * hw, eave - 3.0, 2 * hd, TIMBER, { top: false });
   b.box(wx, 3.0, wz, ww, eave - 3.0, wd, TIMBER, { top: false });
   // roofs: main gable along the hall, a lower cross gable over the wing

@@ -38,9 +38,10 @@ const Y_S = 20.5;
 /** buttress stations along the axis (the 14 north "roof" parts of the sheet) */
 const BUTTRESS_U = Array.from({ length: 14 }, (_, k) => -93.7 + 14.31 * k);
 
-// Overture footprint of the Oval (simplified to ~1 m)
+// Overture footprint of the Oval (simplified to ~1 m); the access road that ends at the west wall (local z ~7)
+// ends in a 4.3 m deep loading bay instead of in the wall
 const FOOTPRINT = [[89.3, -68.5], [87, -71], [-8.6, -53.6], [-95.7, -37.8], [-108.1, -33.2], [-103.3, -5.9], [-108.4, -4.1],
-  [-107.6, 9.7], [-106.2, 17.5], [-98, 45.2], [-94.2, 57.9], [-92.4, 57.6], [-90.2, 68.9], [22.5, 48.4], [25.1, 58.4],
+  [-108, 3.4], [-103.4, 3.4], [-103.4, 11], [-107.4, 11], [-106.2, 17.5], [-98, 45.2], [-94.2, 57.9], [-92.4, 57.6], [-90.2, 68.9], [22.5, 48.4], [25.1, 58.4],
   [65.7, 50.8], [64, 40.4], [105.5, 32.4], [106.7, 21.7], [104.1, -24.8], [100.1, -40.7], [94.7, -39.5], [92.1, -50.9]];
 
 /** roof top height across the hall (v in the axis frame) */
@@ -107,17 +108,66 @@ function buttresses(b, far) {
   if (!far) for (const u of [20.7, 35.3, 49.6]) wedge(u, 61.5, 68, 12.2, 2.0);
 }
 
-function body(b, detailed) {
-  b.prism(FOOTPRINT, FOOT, WALL_TOP, CONCRETE, { top: PODIUM_ROOF });
-  if (detailed) {
-    b.windowRing(FOOTPRINT, 0.6, 5.2, GLASS_FRAME, { style: 'curtain', bay: 3.4, rows: 1, lit: 0.8, minLen: 6 });
-    b.windowRing(FOOTPRINT, 6.4, 11.6, GLASS_FRAME, { style: 'curtain', bay: 4.2, rows: 2, lit: 0.55, minLen: 6, seed: 30 });
+/**
+ * Terrain-following ground storey: every wall of poly is cut into pieces over which the ground varies by at most
+ * ~1.5 m; each piece is a wall quad from 0.5 m under the lowest ground along it up to yTop, and gets its window
+ * bands from bands[k].fn(highest ground along it) -> [y0, y1, rows] | null (walls at least bands[k].minLen long).
+ * The caller draws the rest of the wall from yTop up. skip(i): leave out edge i -> i + 1 entirely.
+ */
+function groundStorey(b, ctx, poly, yTop, color, bands, skip) {
+  const n = poly.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
+  const ccw = area < 0; // same rule as kit windowRing: a -> c seen from outside, a on the left
+  for (let i = 0; i < n; i++) {
+    if (skip && skip(i)) continue;
+    const p = ccw ? poly[i] : poly[(i + 1) % n];
+    const q = ccw ? poly[(i + 1) % n] : poly[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    const nx = -(q[1] - p[1]) / len;
+    const nz = (q[0] - p[0]) / len;
+    const ns = Math.max(2, Math.ceil(len / 2));
+    const g = [];
+    for (let j = 0; j <= ns; j++) g.push(ctx.heightAt(p[0] + ((q[0] - p[0]) * j) / ns, p[1] + ((q[1] - p[1]) * j) / ns));
+    const k = Math.min(8, Math.max(1, Math.ceil((Math.max(...g) - Math.min(...g)) / 1.5)));
+    for (let m = 0; m < k; m++) {
+      const gs = g.slice(Math.floor((ns * m) / k), Math.ceil((ns * (m + 1)) / k) + 1);
+      const a = [p[0] + ((q[0] - p[0]) * m) / k, p[1] + ((q[1] - p[1]) * m) / k];
+      const c = [p[0] + ((q[0] - p[0]) * (m + 1)) / k, p[1] + ((q[1] - p[1]) * (m + 1)) / k];
+      const yb = Math.min(...gs) - 0.5;
+      if (yTop > yb) b.quad([a[0], yb, a[1]], [c[0], yb, c[1]], [c[0], yTop, c[1]], [a[0], yTop, a[1]], color, { out: [nx, 0, nz] });
+      bands.forEach((bd, bi) => {
+        if (len < (bd.minLen ?? 3)) return;
+        const r = bd.fn(Math.max(...gs));
+        if (!r) return;
+        const cols = Math.max(1, Math.round(len / k / (bd.bay ?? 3.2)));
+        b.windowWall(a, c, r[0], r[1], bd.color, { ...bd, cols, rows: r[2], seed: (bd.seed ?? 0) + i * 7 + m + bi });
+      });
+    }
   }
 }
 
-export function build() {
+function body(b, detailed, ctx) {
+  if (!detailed) {
+    b.prism(FOOTPRINT, FOOT, WALL_TOP, CONCRETE, { top: PODIUM_ROOF });
+    return;
+  }
+  // the dike side (north-west) is up to 3.5 m above the origin: walls per piece from under the ground there,
+  // both glazing bands from just above it; then the flat roof (zero-height prism = its cap only)
+  groundStorey(b, ctx, FOOTPRINT, WALL_TOP, CONCRETE, [
+    { color: GLASS_FRAME, style: 'curtain', bay: 3.4, lit: 0.8, minLen: 6, fn: (gm) => [Math.max(0.6, gm + 0.4), Math.max(0.6, gm + 0.4) + 4.6, 1] },
+    { color: GLASS_FRAME, style: 'curtain', bay: 4.2, lit: 0.55, minLen: 6, seed: 30, fn: (gm) => {
+      const y0 = Math.max(6.4, gm + 5.8);
+      return 11.6 - y0 >= 3 ? [y0, 11.6, 11.6 - y0 > 4 ? 2 : 1] : null;
+    } },
+  ]);
+  b.prism(FOOTPRINT, WALL_TOP, WALL_TOP, CONCRETE, { top: PODIUM_ROOF });
+}
+
+export function build(ctx) {
   const b = new Builder();
-  body(b, true);
+  body(b, true, ctx);
   b.save().yaw(AXIS);
   buttresses(b, false);
   b.restore();
@@ -158,6 +208,13 @@ export const lod = {
     return b.toObject(id + ':far');
   },
 };
+
+/** rebuilt when the terrain under the walls arrives (the window bands follow it) */
+export function signature(ctx) {
+  let m = -Infinity;
+  for (const p of FOOTPRINT) m = Math.max(m, ctx.heightAt(p[0], p[1]));
+  return String(Math.round(m * 2));
+}
 
 export function colliders() {
   const out = polyCollider(FOOTPRINT, FOOT, WALL_TOP);

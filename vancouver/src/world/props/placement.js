@@ -378,6 +378,28 @@ function attachLight(pr, o, hw, off, e, s) {
     ax, az, // along the road (A->B)
     hl: 9.5, hw: Math.min(7.5, hw + 1.0), sl: slopeAt(e, s, 9.5),
   };
+  fitPool(pr.light, e, s, hw);
+}
+
+/**
+ * Fit a light pool to its carriageway: the long axis follows the road profile (the height of the centreline at
+ * both ends and in the middle: two flat halves instead of one 19 m plank that dives into a crest or hangs over a
+ * dip), and across the road it stops at the kerb lines (v0..v1 in units of the half width): under a sidewalk the
+ * pool is 15 cm below the paving and beside a bridge deck it would hang in the air.
+ */
+function fitPool(l, e, s, hwRoad) {
+  const p = at(e, s);
+  const c = (l.px - p.x) * -p.dz + (l.pz - p.z) * p.dx; // pool centre, metres left (-) / right (+) of the centreline
+  l.py = p.y;
+  l.v0 = Math.max(-1, (-hwRoad - c) / l.hw);
+  l.v1 = Math.min(1, (hwRoad - c) / l.hw);
+  if (!(l.v1 > l.v0)) l.v0 = l.v1 = 0;
+  l.ya = at(e, s - l.hl).y;
+  l.yb = at(e, s + l.hl).y;
+  // beyond the end of the edge (a junction) the profile is unknown: carry the last slope on, capped
+  const over = (d) => Math.max(-0.4, Math.min(0.4, l.sl * d));
+  if (s - l.hl < 0) l.ya += over(s - l.hl);
+  if (s + l.hl > e.len) l.yb += over(s + l.hl - e.len);
 }
 
 // -------------------------------------------------------------------------------- signals + stop signs
@@ -762,6 +784,13 @@ function placeUtilityPoles(st) {
         px: pr.x - rx * side * Math.min(st.hw + off, 4.5), pz: pr.z - rz * side * Math.min(st.hw + off, 4.5), py: pr.ry,
         ax: Math.sin(pr.yaw), az: -Math.cos(pr.yaw), hl: 9, hw: Math.min(7, st.hw + 1), sl: slopeAt(e, s, 9),
       };
+      {
+        // the pool's long axis must be the road's A->B direction for fitPool (pole yaw is along the road)
+        const q = at(e, s);
+        pr.light.ax = q.dx;
+        pr.light.az = q.dz;
+        fitPool(pr.light, e, s, st.hw);
+      }
     }
     if (prev) wire(ctx, prev, pr, H);
     prev = pr;

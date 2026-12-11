@@ -53,7 +53,7 @@ function portal(b, ctx, s, dir, far) {
   const z = -s - dir * 3; // portal stands 3 m back from the deck end, on the rim
   const g = ctx.world ? ctx.heightAt(0, z) : RIM_FALLBACK;
   b.save().translate(0, g, z);
-  for (const sx of [-1, 1]) b.box(sx * 1.6, -1.5, 0, 0.45, 5.6, 0.45, TIMBER);
+  for (const sx of [-1, 1]) b.box(sx * 1.6, -1.5, 0, 0.45, 5.5, 0.45, TIMBER); // tops 0.1 m inside the lintel
   b.box(0, 3.6, 0, 4.2, 0.5, 0.6, TIMBER_DARK);
   b.gable(0, 4.1, 0, 4.6, 1.3, 1.6, ROOF, { axis: 'x', end: TIMBER_DARK, overhang: 0.2 });
   // concrete anchor blocks the cables run into, behind the portal
@@ -106,7 +106,8 @@ function construct(ctx, far) {
       const c = pts[i + 1];
       b.tube([a[0] + sx * (hw + 0.06), a[1] + RAIL_H, a[2]], [c[0] + sx * (hw + 0.06), c[1] + RAIL_H, c[2]], far ? 0.22 : 0.1, CABLE, { n: 3 });
       if (!far) b.tube([a[0] + sx * (hw - 0.1), a[1] - 0.5, a[2]], [c[0] + sx * (hw - 0.1), c[1] - 0.5, c[2]], 0.09, CABLE, { n: 3 });
-      if (!far && i % 2 === 0 && i > 0) b.box(a[0] + sx * (hw + 0.06), a[1] - 0.5, a[2], 0.09, RAIL_H + 0.5, 0.09, CABLE, { top: false });
+      // hangers as square rods turned 45 deg: no face shares the mesh panels' planes
+      if (!far && i % 2 === 0 && i > 0) b.tube([a[0] + sx * (hw + 0.06), a[1] - 0.5, a[2]], [a[0] + sx * (hw + 0.06), a[1] + RAIL_H, a[2]], 0.064, CABLE, { n: 4 });
       if (i % (far ? 4 : 2) === 1) b.light(a[0] + sx * (hw + 0.06), a[1] + RAIL_H + 0.15, a[2], LIGHTS, far ? 4 : 1.6);
     }
   }

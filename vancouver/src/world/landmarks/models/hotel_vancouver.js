@@ -93,7 +93,8 @@ function construct(ctx, detailed) {
 
   // Georgia St entrance: bronze canopy and lit doors on the podium front
   if (detailed) {
-    b.box(0.05, 4.6, -30.1, 16, 0.6, 2.6, BRONZE);
+    // 1.9 m deep: it stops at the inner edge of the W Georgia sidewalk (a deeper one hung 4.5 m over it)
+    b.box(0.05, 4.6, -29.75, 16, 0.6, 1.9, BRONZE);
     b.box(0.05, -1, -29.0, 9, 5.4, 0.2, BRONZE, { emissive: DOOR_GLOW });
   }
   b.bakeAO({ ground: 0, height: 10, base: 0.75 });

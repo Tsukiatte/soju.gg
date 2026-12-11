@@ -88,6 +88,30 @@ function grow(poly, k) {
 }
 const BAND = grow(SLAB, 1.05); // balcony edges, 0.3-0.45 m proud of the glass
 
+/** mitred outward offset of a polygon by d metres (any winding) */
+function offset(poly, d) {
+  let a2 = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const q = poly[(i + 1) % poly.length];
+    a2 += poly[i][0] * q[1] - q[0] * poly[i][1];
+  }
+  const s = a2 > 0 ? 1 : -1;
+  const n = poly.length;
+  const nrm = (a, b) => {
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const l = Math.hypot(dx, dz) || 1;
+    return [(s * dz) / l, (-s * dx) / l];
+  };
+  return poly.map((p, i) => {
+    const n1 = nrm(poly[(i + n - 1) % n], p);
+    const n2 = nrm(p, poly[(i + 1) % n]);
+    const k = d / (1 + n1[0] * n2[0] + n1[1] * n2[1]);
+    return [p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k];
+  });
+}
+const COPING = 0.3; // sloped stone coping on top of the garden wall
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
@@ -95,9 +119,10 @@ function construct(ctx, detailed) {
   // podium: stone garden walls with a planted top, on a plinth that follows the slope of Beach Ave
   let pieces = [];
   if (detailed) {
-    const yP = Math.min(PODIUM_TOP - 0.4, Math.max(...PODIUM.map(([x, z]) => ctx.heightAt(x, z))) + 0.6);
-    pieces = plinth(b, PODIUM, (x, z) => ctx.heightAt(x, z), yP, STONE);
-    b.prism(PODIUM, yP, PODIUM_TOP, STONE, { top: 0x5d7a3e, bottom: false });
+    // one wall piece from under the ground to the coping, so the wall face has no seam on the slope; the
+    // coping leans 0.15 m out over it (a weathered top, not a separate band) and carries the planted top
+    pieces = plinth(b, PODIUM, (x, z) => ctx.heightAt(x, z), PODIUM_TOP - COPING, STONE);
+    b.prism(PODIUM, PODIUM_TOP - COPING, PODIUM_TOP, STONE, { top: 0x5d7a3e, topPoly: offset(PODIUM, 0.15) });
   } else {
     b.prism(PODIUM, foot, PODIUM_TOP, STONE, { top: 0x5d7a3e });
   }

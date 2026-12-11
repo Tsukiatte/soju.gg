@@ -33,8 +33,10 @@ const BAR = { s0: -44, s1: 50, t0: -17, t1: 3 };
 const WALK = { s0: -75, s1: 85, t0: 38, t1: 46 };
 const SOLDIER = { s: 64, t: 22 };
 
+// north wall (39.0, -31.8)..(-45.9, -4.2) set 1.95 m back from the Overture line so it stands 6.5 m off the
+// centreline of Quayside Drive (11.5 m carriageway) instead of 0.9 m inside its kerb
 const HALL = [[-1.5, 36.1], [2.4, 27.9], [-0.3, 19.9], [16.3, 14.5], [15.3, 11.3], [33.1, 5.3], [31.3, -0.1], [48.5, -5.8], [53, -14.1],
-  [47.8, -29.8], [38.4, -33.7], [-46.5, -6.1], [-50.5, 2.3], [-45.6, 17.2], [-37.3, 21.5], [-28.9, 18.7], [-23.1, 36.2], [-14.7, 39.7]];
+  [47.8, -29.8], [39.0, -31.8], [-45.9, -4.2], [-50.5, 2.3], [-45.6, 17.2], [-37.3, 21.5], [-28.9, 18.7], [-23.1, 36.2], [-14.7, 39.7]];
 
 const AX = [Math.sin(BEARING), -Math.cos(BEARING)];
 const RT = [-AX[1], AX[0]];
@@ -73,7 +75,7 @@ function soldier(b, ctx) {
   for (const sx of [-1, 1]) {
     b.box(sx * 1.2, y0 + 3.8, 0, 0.5, 2.4, 0.55, RED); // arms
     b.box(sx * 1.2, y0 + 3.5, 0, 0.42, 0.35, 0.45, WHITE); // gloves
-    b.box(sx * 0.75, y0 + 6.1, 0, 0.55, 0.12, 0.8, GOLD); // epaulettes
+    b.box(sx * 0.75, y0 + 6.1, 0, 0.55, 0.2, 0.8, GOLD); // epaulettes (top 0.1 m over the tunic and arm tops)
   }
   b.box(0, y0 + 6.2, 0, 0.5, 0.35, 0.5, SKIN); // neck
   b.box(0, y0 + 6.5, 0, 0.85, 0.85, 0.85, SKIN); // head

@@ -88,7 +88,11 @@ function kayakDock(b, ctx, far) {
   }
   // rental hut on the shore end
   const g = ctx.world ? ctx.heightAt(x - 4, k.z) : 0;
-  b.box(x - 4, g - 1, k.z, 6, 3.8, 5, TIMBER);
+  // the shore falls away under the hut's water side: its walls reach 0.5 m below the lowest corner
+  // (never deeper than 0.5 m under the sea surface)
+  let foot = g - 1;
+  if (ctx.world) for (const [dx, dz] of [[-3, -2.5], [3, -2.5], [3, 2.5], [-3, 2.5]]) foot = Math.min(foot, Math.max(sea - 0.5, ctx.heightAt(x - 4 + dx, k.z + dz) - 0.5));
+  b.box(x - 4, foot, k.z, 6, g + 2.8 - foot, 5, TIMBER);
   b.gable(x - 4, g + 2.8, k.z, 6.6, 1.6, 5.6, ROOF, { axis: 'x', end: TIMBER });
   b.light(x - 0.8, g + 2.2, k.z, WARM, 2.4);
 }
@@ -128,14 +132,27 @@ function marina(b, ctx, far) {
 
 function park(b, ctx) {
   // timber picnic shelter at the round spot in Panorama Park, and a flagpole with a lamp
-  const x = -35;
-  const z = 23;
-  const g = ctx.world ? ctx.heightAt(x, z) : 0;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(x + sx * 2.6, g - 0.5, z + sz * 2.6, 0.3, 3.3, 0.3, TIMBER);
+  // 3.5 m east / 2 m south of the first placement: the roof overhung the end of the park lane at (-38.5, 18)
+  const x = -31.5;
+  const z = 25;
+  const g0 = ctx.world ? ctx.heightAt(x, z) : 0;
+  // on the sloping park the floor slab sits on the highest ground under the roof and runs down to
+  // 0.5 m below the lowest (a low stone terrace on the downhill side), so the eaves clear the slope
+  let g = g0;
+  let lo = g0;
+  if (ctx.world) {
+    for (const [dx, dz] of [[-3.6, -3.6], [3.6, -3.6], [3.6, 3.6], [-3.6, 3.6], [0, -3.6], [3.6, 0], [0, 3.6], [-3.6, 0]]) {
+      const h = ctx.heightAt(x + dx, z + dz);
+      g = Math.max(g, h);
+      lo = Math.min(lo, h);
+    }
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(x + sx * 2.6, g + 0.1, z + sz * 2.6, 0.3, 2.7, 0.3, TIMBER);
   b.hip(x, g + 2.8, z, 7.2, 2.0, 7.2, ROOF, { ridge: 0 });
-  b.box(x, g - 0.5, z, 5.6, 0.6, 5.6, 0xa29d92);
-  b.cylinder(x + 10, g - 0.5, z + 8, 0.1, 0.07, 10.5, RAIL, { n: 5 });
-  b.box(x + 10.9, g + 8.6, z + 8, 1.8, 0.9, 0.05, 0xd12b2b);
+  const foot = Math.min(lo - 0.5, g - 1.42); // at least 0.5 m under the lowest ground, about 1.4 m under the highest
+  b.box(x, foot, z, 5.6, g + 0.1 - foot, 5.6, 0xa29d92);
+  b.cylinder(x + 10, g0 - 0.5, z + 8, 0.1, 0.07, 10.5, RAIL, { n: 5 });
+  b.box(x + 10.9, g0 + 8.6, z + 8, 1.8, 0.9, 0.05, 0xd12b2b);
   b.light(x, g + 2.4, z, WARM, 3);
 }
 

@@ -218,9 +218,11 @@ function construct(ctx, detailed) {
       const off = [-Math.sin(ta) * s, Math.cos(ta) * s];
       const p0 = P(TT_R - 0.4, ta);
       const p1 = P(TT_R - 0.4, ta + Math.PI);
-      b.beam([p0[0] + off[0], ground + 0.75, p0[1] + off[1]], [p1[0] + off[0], ground + 0.75, p1[1] + off[1]], 0.14, 0.18, RAIL);
+      // rails sit on the bridge deck (top at ground + 0.75; rail foot 1 cm into it, never in its plane)
+      b.beam([p0[0] + off[0], ground + 0.83, p0[1] + off[1]], [p1[0] + off[0], ground + 0.83, p1[1] + off[1]], 0.14, 0.18, RAIL);
     }
-    b.box(P(TT_R - 1.2, ta)[0], ground - 0.4, P(TT_R - 1.2, ta)[1], 1.6, 3.55, 1.6, STEEL, { rotY: -ta }); // operator's cabin on the bridge end
+    // operator's cabin on the bridge end; 1.8 m wide so its sides stay 8 cm clear of the rails' outer faces
+    b.box(P(TT_R - 1.2, ta)[0], ground - 0.4, P(TT_R - 1.2, ta)[1], 1.6, 3.55, 1.8, STEEL, { rotY: -ta });
   }
 
   // Engine 374 pavilion: a floor that follows the ground (it falls ~0.5 m towards the turntable) on plinth

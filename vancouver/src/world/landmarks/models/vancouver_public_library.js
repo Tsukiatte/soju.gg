@@ -68,7 +68,21 @@ function footY(ctx) {
   return m - 3;
 }
 
-function colosseum(b, foot, detailed) {
+/** highest terrain (relative to the origin) along a wall face pa -> pc and 1 m in front of it (outward n) */
+function faceGround(ctx, pa, pc, n) {
+  let h = -Infinity;
+  for (let t = 0; t <= 4; t++) {
+    const x = pa[0] + ((pc[0] - pa[0]) * t) / 4;
+    const z = pa[1] + ((pc[1] - pa[1]) * t) / 4;
+    for (const o of [0, 1]) h = Math.max(h, ctx.heightAt(x + n[0] * o, z + n[1] * o));
+  }
+  return h;
+}
+
+const ARC_Y0 = 0.6; // arcade openings: bottom and top of the four-tier grid
+const ARC_Y1 = WALL.h - 0.9;
+
+function colosseum(b, ctx, foot, detailed) {
   const w = WALL;
   const line = wallLine(detailed ? w.segs : 16);
   const ht = w.t / 2;
@@ -96,7 +110,17 @@ function colosseum(b, foot, detailed) {
       const pc = [c[0] + rx * o, c[2] + rz * o];
       // seen from outside the face: left end first
       const [l, r] = side > 0 ? [pa, pc] : [pc, pa];
-      b.windowWall(l, r, 0.6, w.h - 0.9, TAN, { style: 'punched', cols, rows: w.tiers, lit: side > 0 ? 0.25 : 0.6, seed: i * 2 + (side > 0 ? 0 : 1) });
+      const wo = { style: 'punched', cols, rows: w.tiers, lit: side > 0 ? 0.25 : 0.6, seed: i * 2 + (side > 0 ? 0 : 1) };
+      const hg = faceGround(ctx, pa, pc, [rx * side, rz * side]);
+      if (hg + 0.4 <= ARC_Y0) {
+        b.windowWall(l, r, ARC_Y0, ARC_Y1, TAN, wo);
+      } else {
+        // the ground rises along this face: the ground-tier openings start 0.4 m above it, the upper three
+        // tiers keep the grid of their neighbours
+        const yT = ARC_Y0 + (ARC_Y1 - ARC_Y0) / w.tiers;
+        if (yT - (hg + 0.4) >= 1.5) b.windowWall(l, r, hg + 0.4, yT, TAN, { ...wo, rows: 1 });
+        b.windowWall(l, r, yT, ARC_Y1, TAN, { ...wo, rows: w.tiers - 1 });
+      }
     }
   }
 }
@@ -115,7 +139,7 @@ function construct(ctx, detailed) {
     b.prism(t.poly, 0.35, t.top, TAN, { top: ROOF });
     if (detailed) b.windowRing(t.poly, 2, t.top - 2.5, TAN, { style: 'punched', bay: 2.6, rows: Math.round((t.top - 4.5) / 3.8), lit: 0.35, minLen: 4, seed: 20 + i });
   }
-  colosseum(b, foot, detailed);
+  colosseum(b, ctx, foot, detailed);
   b.bakeAO({ ground: 0, height: 10, base: 0.72 });
   b.ao = false;
   // plaza lamps along the open end and the tower's aircraft light
@@ -138,7 +162,10 @@ export const lod = {
 };
 
 export function signature(ctx) {
-  return String(Math.round(footY(ctx)));
+  // the arcade openings follow the ground along the wall: rebuild when the terrain there changes
+  let h = 0;
+  for (const p of wallLine(16)) h += ctx.heightAt(p[0], p[2]);
+  return String(Math.round(footY(ctx))) + ':' + Math.round(h * 2);
 }
 
 export function colliders(ctx) {

@@ -37,19 +37,39 @@ function bubble(n, i) {
   return hash(i) < 0.12 ? mixColor(c, LATTICE, 0.45) : shade(c, 0.9 + 0.14 * hash(i + 7));
 }
 
-function dome(b, freq) {
-  // drop facets whose centre is below the top of the ring wall's footing
-  b.icosphere(0, CY, 0, R, freq, bubble, { minY: -CY - 1.2, emissive: GLOW });
-  b.cylinder(0, -2.5, 0, BASE_R + 0.6, BASE_R, 4.1, CONCRETE, { n: 24, top: shade(CONCRETE, 0.8) });
+/** lowest terrain (relative to the origin) on a circle of radius r around the origin */
+function lowOnCircle(ctx, r) {
+  let lo = Infinity;
+  for (let k = 0; k < 48; k++) lo = Math.min(lo, ctx.heightAt(Math.cos((k / 48) * Math.PI * 2) * r, Math.sin((k / 48) * Math.PI * 2) * r));
+  return lo;
+}
+
+function dome(b, ctx, freq) {
+  // drop facets whose centre is below the top of the ring wall's footing. A facet glows at night only
+  // where its lower edge clears the summit (on the uphill north side the lowest row sits in the slope)
+  const glow = (n) => {
+    if (freq < 6) return GLOW; // far LOD: unchanged
+    const x = n[0] * R;
+    const y = CY + n[1] * R;
+    const z = n[2] * R;
+    return y - (R * 0.62) / freq > ctx.heightAt(x, z) - 0.25 ? GLOW : [0, 0, 0]; // R * 0.62 / freq: centroid to lowest corner
+  };
+  b.icosphere(0, CY, 0, R, freq, bubble, { minY: -CY - 1.2, emissive: glow });
+  // ring wall reaches 0.5 m below the lowest ground around it
+  const foot = Math.min(-2.5, lowOnCircle(ctx, BASE_R + 0.6) - 0.5);
+  b.cylinder(0, foot, 0, BASE_R + 0.6 + (0.6 * (-2.5 - foot)) / 4.1, BASE_R, 1.6 - foot, CONCRETE, { n: 24, top: shade(CONCRETE, 0.8) });
 }
 
 export function build(ctx) {
   const b = new Builder();
   // plaza: a paved disc that steps down where the summit falls away
-  b.cylinder(0, -3, 0, PLAZA_R, PLAZA_R, 3.12, PAVING, { n: 28, smooth: false });
-  dome(b, 8);
-  // entrance pavilion on the south side
-  b.box(0, 0, BASE_R + 1.2, 8, 3.4, 4, CONCRETE, { top: shade(CONCRETE, 0.85) });
+  const plazaFoot = Math.min(-3, lowOnCircle(ctx, PLAZA_R) - 0.5);
+  b.cylinder(0, plazaFoot, 0, PLAZA_R, PLAZA_R, 0.12 - plazaFoot, PAVING, { n: 28, smooth: false });
+  dome(b, ctx, 8);
+  // entrance pavilion on the south side (its footing runs down into the plaza disc)
+  let pav = 0;
+  for (const [x, z] of [[-4, BASE_R - 0.8], [4, BASE_R - 0.8], [4, BASE_R + 3.2], [-4, BASE_R + 3.2], [0, BASE_R + 3.2]]) pav = Math.min(pav, ctx.heightAt(x, z) - 0.5);
+  b.box(0, pav, BASE_R + 1.2, 8, 3.4 - pav, 4, CONCRETE, { top: shade(CONCRETE, 0.85) });
   b.windowWall([-3.6, BASE_R + 3.2], [3.6, BASE_R + 3.2], 0.2, 2.8, LATTICE, { style: 'curtain', cols: 4, rows: 1, lit: 1 });
   // fountain pool with jets
   const f = FOUNTAIN;
@@ -85,9 +105,9 @@ export function build(ctx) {
 
 export const lod = {
   distance: 700,
-  far() {
+  far(ctx) {
     const b = new Builder();
-    dome(b, 3);
+    dome(b, ctx, 3);
     b.light(0, CROWN + 0.6, 0, [0.7, 1.0, 0.75], 8);
     return b.toObject(id + ':far');
   },

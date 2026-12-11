@@ -58,6 +58,31 @@ const grow = (poly, d) => {
   });
 };
 
+/**
+ * Outline moved d m out along every wall's normal (mitred corners, mitre capped at 2.5 d). grow() above moves the
+ * corners radially, which on the hotel's inner L edges and the tower's short notch edge leaves a band only
+ * 0-1.4 cm off (or behind) the wall: coplanar faces. Used for the belt course and the tower slab bands.
+ */
+const offset = (poly, d) => {
+  const n = poly.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
+  const sg = Math.sign(area) || 1;
+  const nrm = (a, c) => {
+    const l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+    return [((c[1] - a[1]) * sg) / l, (-(c[0] - a[0]) * sg) / l];
+  };
+  return poly.map((p, i) => {
+    const n1 = nrm(poly[(i + n - 1) % n], p);
+    const n2 = nrm(p, poly[(i + 1) % n]);
+    const mx = n1[0] + n2[0];
+    const mz = n1[1] + n2[1];
+    const ml = Math.hypot(mx, mz) || 1;
+    const k = Math.min(2.5 * d, d / Math.max(0.2, (mx / ml) * n1[0] + (mz / ml) * n1[1]));
+    return [p[0] + (mx / ml) * k, p[1] + (mz / ml) * k];
+  });
+};
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
@@ -81,10 +106,11 @@ function construct(ctx, detailed) {
     b.box(10, cy, 7.05, 9, 0.5, 2.2, 0x2f2a26, { emissive: [0.3, 0.22, 0.12] });
     // stone portal under it: two pilasters and a lintel framing the lit doors
     for (const x of [6, 14]) b.box(x, foot, 6.05, 1.0, cy - foot, 0.6, STONE_DARK, { top: false });
-    b.box(10, cy - 1.2, 6.1, 9, 1.2, 0.7, STONE_DARK, { top: false, bottom: true });
+    // lintel between the pilasters' outer faces (5 cm in) and 5 cm behind their backs: no shared face planes
+    b.box(10, cy - 1.2, 6.075, 8.9, 1.2, 0.75, STONE_DARK, { top: false, bottom: true });
     // brick pilasters dividing the Georgia front into bays, and a belt course under the stone top storey
     for (const x of [-0.6, 6.6, 13.8, 21]) b.box(x, HOTEL_BASE + 0.8, 5.75 - (x + 7.8) * 0.0113 + 0.3, 1.1, HOTEL_TOP - HOTEL_BASE - 4.8, 0.6, BRICK_DARK, { top: false });
-    b.prism(grow(HOTEL, 0.25), HOTEL_TOP - 4.3, HOTEL_TOP - 3.8, STONE_DARK, { top: false, bottom: true });
+    b.prism(offset(HOTEL, 0.25), HOTEL_TOP - 4.3, HOTEL_TOP - 3.8, STONE_DARK, { top: false, bottom: true });
   }
 
   // ---- residences tower: low glass podium, glass shaft with mullion bands
@@ -95,7 +121,7 @@ function construct(ctx, detailed) {
     b.windowRing(TOWER, Math.max(foot + 0.4, 0.3), PODIUM_TOP - 0.5, GLASS, { style: 'curtain', bay: 3, rows: 2, lit: 0.6, minLen: 4, seed: 11 });
     b.windowRing(TOWER, PODIUM_TOP + 1.5, TOWER_TOP - 0.5, GLASS_FRAME, { style: 'curtain', bay: 2.8, rows: 40, lit: 0.4, minLen: 4, seed: 13 });
     // pale slab-edge bands every four floors and mullion fins up the corners
-    for (let y = PODIUM_TOP + 1 + BAND_STEP; y < TOWER_TOP - 4; y += BAND_STEP) b.prism(grow(TOWER, 0.22), y, y + 0.45, MULLION, { top: false, bottom: true });
+    for (let y = PODIUM_TOP + 1 + BAND_STEP; y < TOWER_TOP - 4; y += BAND_STEP) b.prism(offset(TOWER, 0.22), y, y + 0.45, MULLION, { top: false, bottom: true });
     for (const [x, z] of TOWER) b.box(x, PODIUM_TOP + 1, z, 0.7, TOWER_TOP - PODIUM_TOP - 1, 0.7, MULLION, { top: false });
   }
   b.bakeAO({ ground: 0, height: 12, base: 0.75 });

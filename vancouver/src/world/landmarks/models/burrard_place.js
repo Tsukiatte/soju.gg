@@ -53,17 +53,57 @@ function footY(ctx) {
   return m - 2;
 }
 
+/**
+ * Podium street storey on the slope (the plaza rises ~2 m to the south-east corner): every podium edge in
+ * pieces of at most `seg` m, a wall from 1.2 m under the ground at each end up to yTop, and (detailed) the
+ * lobby / shopfront glazing of each piece with its sill just above the highest ground along that piece.
+ */
+function streetStorey(b, ctx, detailed, yTop, seg = 7) {
+  let area = 0;
+  for (let i = 0; i < PODIUM_POLY.length; i++) {
+    const p = PODIUM_POLY[i];
+    const q = PODIUM_POLY[(i + 1) % PODIUM_POLY.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  for (let i = 0; i < PODIUM_POLY.length; i++) {
+    let a = PODIUM_POLY[i];
+    let c = PODIUM_POLY[(i + 1) % PODIUM_POLY.length];
+    if (area > 0) [a, c] = [c, a]; // a -> c runs left to right seen from outside
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const nx = -(c[1] - a[1]) / len;
+    const nz = (c[0] - a[0]) / len;
+    const n = Math.max(1, Math.ceil(len / seg));
+    for (let k = 0; k < n; k++) {
+      const p = [a[0] + ((c[0] - a[0]) * k) / n, a[1] + ((c[1] - a[1]) * k) / n];
+      const q = [a[0] + ((c[0] - a[0]) * (k + 1)) / n, a[1] + ((c[1] - a[1]) * (k + 1)) / n];
+      const hp = ctx.heightAt(p[0], p[1]);
+      const hq = ctx.heightAt(q[0], q[1]);
+      b.quad([p[0], hp - 1.2, p[1]], [q[0], hq - 1.2, q[1]], [q[0], yTop, q[1]], [p[0], yTop, p[1]], PODIUM, { out: [nx, 0, nz] });
+      if (!detailed || len / n < 3) continue;
+      let hg = -Infinity;
+      for (let j = 0; j <= 6; j++) {
+        const t = j / 6;
+        hg = Math.max(hg, ctx.heightAt(p[0] + (q[0] - p[0]) * t + nx * 0.4, p[1] + (q[1] - p[1]) * t + nz * 0.4));
+      }
+      const y0 = Math.max(0.4, hg + 0.25);
+      if (5.2 - y0 > 1.5) b.windowWall(p, q, y0, 5.2, PODIUM_GLASS, { style: 'curtain', cols: Math.max(1, Math.round(len / n / 3)), rows: 1, lit: 0.75, seed: 4 + i * 5 + k });
+    }
+  }
+}
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
   const body = plan(0, detailed ? 3 : 2);
   const crown = plan(-0.6, detailed ? 3 : 2);
 
-  b.prism(PODIUM_POLY, foot, PODIUM_TOP, PODIUM, { top: ROOF });
+  // street storey stepping with the plaza, then the podium body above it
+  const ST = 6.0;
+  streetStorey(b, ctx, detailed, ST, detailed ? 7 : 1e9);
+  b.prism(PODIUM_POLY, ST, PODIUM_TOP, PODIUM, { top: ROOF, bottom: false });
   b.prism(body, PODIUM_TOP, BODY_TOP, detailed ? GLASS : GLASS_FAR, { top: false });
   b.prism(crown, BODY_TOP, TOP, CROWN, { top: ROOF });
   if (detailed) {
-    b.windowRing(PODIUM_POLY, 0.4, 5.2, PODIUM_GLASS, { style: 'curtain', bay: 3, rows: 1, lit: 0.75, minLen: 4, seed: 4 });
     b.windowRing(PODIUM_POLY, 6.2, PODIUM_TOP - 0.8, PODIUM, { style: 'punched', bay: 3.4, rows: 2, lit: 0.4, minLen: 4, seed: 9 });
     b.windowRing(body, PODIUM_TOP + 0.3, BODY_TOP - 0.3, FRAME, { style: 'curtain', bay: 2.2, rows: Math.round((BODY_TOP - PODIUM_TOP) / FLOOR), lit: 0.38, minLen: 1.5, seed: 11 });
     b.windowRing(crown, BODY_TOP + 1.2, TOP - 1.5, 0x3d4b53, { style: 'curtain', bay: 2.6, rows: 4, lit: 0.12, minLen: 1.5, seed: 23 });

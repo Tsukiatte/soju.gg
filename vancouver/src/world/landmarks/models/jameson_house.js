@@ -53,8 +53,9 @@ function heritageFront(b, foot, a, c, top, color, detailed, seed) {
   const mx = (a[0] + c[0]) / 2 + nx * 0.1;
   const mz = (a[1] + c[1]) / 2 + nz * 0.1;
   b.save().translate(mx, 0, mz).rotateY(ang);
-  b.box(0, foot, 0, len - 0.4, top - foot, 0.5, color, { top: STONE_L });
-  b.box(0, top, 0, len - 0.1, 0.9, 0.9, STONE_L, { top: STONE_L }); // cornice
+  // the cornice sits on the front and covers its top (which would lie in the low building's roof)
+  b.box(0, foot, 0, len - 0.4, top - foot, 0.5, color, { top: false });
+  b.box(0, top, 0, len - 0.1, 0.9, 0.9, STONE_L, { top: STONE_L, bottom: STONE_L }); // cornice
   b.restore();
   if (detailed) {
     const off = 0.36;

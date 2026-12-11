@@ -92,6 +92,7 @@ export const MODELS = {
   richmond_olympic_oval: () => import('./models/richmond_olympic_oval.js'),
   river_rock_casino: () => import('./models/river_rock_casino.js'),
   riverview_bridge: () => import('./models/riverview_bridge.js'),
+  robson_square: () => import('./models/robson_square.js'),
   rocky_point_park: () => import('./models/rocky_point_park.js'),
   rogers_arena: () => import('./models/rogers_arena.js'),
   rogers_tower: () => import('./models/rogers_tower.js'),

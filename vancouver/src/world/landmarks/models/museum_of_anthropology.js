@@ -35,8 +35,10 @@ const FOOTPRINT = [[-36, 60.8], [-36.1, 63.4], [-16.5, 63.5], [-16.5, 67.3], [12
 const HALL = { x0: 25.4, x1: 45.9, z0: -30, z1: -74.8, frames: 7, h0: 7, h1: 15 };
 /** portal frames over the entrance ramp (lower, same rhythm) */
 const RAMP = { x0: 4.3, x1: 21.6, z0: 12, z1: -44, frames: 6, h0: 6.4, h1: 8.6 };
-/** totem poles on the lawn between the Great Hall and the Haida houses (the pond is on the basemap) */
-const POLES = [[-4, -60, 11], [-11, -66, 9], [-18, -59, 12.5], [-25, -66, 8.5], [-9, -76, 10], [-20, -78, 9.5]];
+/** totem poles on the lawn between the Great Hall and the Haida houses (the pond is on the basemap).
+ *  Cecil Green Park Road ends on this lawn (carriageway about x -12..+4 from z -50 north): every pole
+ *  stands 2 m or more off its sidewalk (the first one stood in the lane at (-4, -60) before). */
+const POLES = [[-14, -87, 11], [-11, -66, 9], [-18, -59, 12.5], [-25, -66, 8.5], [-9, -76, 10], [-20, -78, 9.5]];
 const HOUSES = [[-38, -84, 0.25], [-50, -64, 0.5]];
 
 function frames(b, F, detailed) {
@@ -67,16 +69,44 @@ function frames(b, F, detailed) {
   return { zEnd: prevZ, hEnd: prevH };
 }
 
-function massing(b, detailed) {
-  b.prism(FOOTPRINT, FOOT, ROOF_Y, CONCRETE, { top: ROOF });
+/** lowest / highest terrain (relative to the origin) along a-b, sampled about every metre */
+function groundAlong(ctx, a, b) {
+  const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i <= n; i++) {
+    const h = ctx.heightAt(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n);
+    lo = Math.min(lo, h);
+    hi = Math.max(hi, h);
+  }
+  return { lo, hi };
+}
+
+function massing(b, ctx, detailed) {
+  // the walls reach 0.5 m below the lowest ground along the footprint (the site falls towards the cliff)
+  let foot = FOOT;
+  for (let i = 0; i < FOOTPRINT.length; i++) foot = Math.min(foot, groundAlong(ctx, FOOTPRINT[i], FOOTPRINT[(i + 1) % FOOTPRINT.length]).lo - 0.5);
+  b.prism(FOOTPRINT, foot, ROOF_Y, CONCRETE, { top: ROOF });
   if (!detailed) return;
-  // a deep fascia band all round and ground-floor glazing between concrete piers
-  b.windowRing(FOOTPRINT, 0.6, 3.4, CONCRETE, { style: 'curtain', bay: 5, rows: 1, lit: 0.5, minLen: 9 });
+  // a deep fascia band all round and ground-floor glazing between concrete piers: per wall, the glazing
+  // starts 0.3 m above the highest ground along it (lower where the lawn falls away, shorter where it rises)
+  const ccw = FOOTPRINT.reduce((a, p, i) => { const q = FOOTPRINT[(i + 1) % FOOTPRINT.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) < 0;
+  FOOTPRINT.forEach((p, i) => {
+    const q = FOOTPRINT[(i + 1) % FOOTPRINT.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 9) return;
+    const y0 = groundAlong(ctx, p, q).hi + 0.3;
+    const y1 = Math.min(ROOF_Y - 0.6, Math.max(3.4, y0 + 1.5));
+    if (y1 - y0 < 1.2) return;
+    const rows = Math.max(1, Math.round((y1 - y0) / 2.8));
+    const cols = Math.max(1, Math.round(len / 5));
+    b.windowWall(ccw ? p : q, ccw ? q : p, y0, y1, CONCRETE, { style: 'curtain', cols, rows, lit: 0.5, seed: i });
+  });
 }
 
 export function build(ctx) {
   const b = new Builder();
-  massing(b, true);
+  massing(b, ctx, true);
   const hall = frames(b, HALL, true);
   frames(b, RAMP, true);
   // the north glass wall of the Great Hall
@@ -100,8 +130,13 @@ export function build(ctx) {
   // two Haida plank houses on the lawn
   for (const [x, z, a] of HOUSES) {
     const g = ctx.heightAt(x, z);
+    // walls reach 0.5 m below the lowest corner on the slope
+    let base = -1.5;
+    for (const [cx, cz] of [[-5.5, -6.5], [5.5, -6.5], [5.5, 6.5], [-5.5, 6.5], [0, -6.5], [0, 6.5], [-5.5, 0], [5.5, 0]]) {
+      base = Math.min(base, ctx.heightAt(x + cx * Math.cos(a) + cz * Math.sin(a), z - cx * Math.sin(a) + cz * Math.cos(a)) - g - 0.5);
+    }
     b.save().translate(x, g, z).rotateY(a);
-    b.box(0, -1.5, 0, 11, 5.2, 13, CEDAR, { top: false });
+    b.box(0, base, 0, 11, 3.7 - base, 13, CEDAR, { top: false });
     b.gable(0, 3.7, 0, 11.6, 1.6, 13.6, CEDAR_DARK, { axis: 'z', overhang: 0.3, end: CEDAR });
     b.cylinder(0, -0.5, -6.9, 0.45, 0.4, 9.5, CEDAR, { n: 6 }); // frontal pole
     b.box(0, 0, -6.55, 1.4, 2.2, 0.15, CEDAR_DARK); // doorway
@@ -114,9 +149,9 @@ export function build(ctx) {
 
 export const lod = {
   distance: 800,
-  far() {
+  far(ctx) {
     const b = new Builder();
-    massing(b, false);
+    massing(b, ctx, false);
     frames(b, { ...HALL, frames: 4 }, false);
     b.bakeAO({ ground: 0, height: 5, base: 0.72 });
     return b.toObject(id + ':far');

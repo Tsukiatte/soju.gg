@@ -24,7 +24,9 @@ const RED_LIGHT = [1.0, 0.12, 0.08];
 const FLOOD = [1.0, 0.92, 0.75];
 
 const SEAWARD = (116.5 * Math.PI) / 180; // boom direction
-const CRANES = [[491, 54], [437, 136], [317, 332], [279, 402], [230, 484], [611, -185], [654, -261], [682, -304], [698, -337]];
+// [319, 328]: LiDAR peak at (317, 332), slid 4 m along the wharf so its landside leg clears the terminal road there;
+// [607, -187]: LiDAR (611, -185), set 4 m landward so the yard road along the wharf runs between its leg rows
+const CRANES = [[491, 54], [437, 136], [319, 328], [279, 402], [230, 484], [607, -187], [654, -261], [682, -304], [698, -337]];
 const GAUGE = 30; // m between the waterside and landside leg rows
 const SPAN = 18; // m between legs along the wharf
 const BOOM_Y = 45;

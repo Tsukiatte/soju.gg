@@ -10,7 +10,7 @@
 //
 // Main span: centred on the highest deck station (the crest), SPAN long; the arch rise is an
 // estimate from photos.
-import { Builder } from '../kit.js';
+import { Builder, polyCollider } from '../kit.js';
 import { deckModel } from './_cable_stayed.js';
 
 export const id = 'queensborough_bridge';
@@ -34,6 +34,31 @@ const CFG = {
   corridor: 45,
   fallback: { width: 17, gap: 0, y: (s) => 38 - Math.abs(s) * 0.07 },
 };
+const BRIDGE_FLAG = 1 << 1;
+const HEADROOM = 4.8; // m kept free over every other road / sidewalk under or beside the deck (4.6 + margin)
+const COL_T = 2.6; // springing column across / along the deck where a road passes under the main pier
+const COL_S = 5;
+
+/**
+ * Road probe: highest road / sidewalk surface (local y) at local (x, z) that is at or below local yTop and
+ * does not belong to this bridge's own deck (named bridge edges), or -Infinity. null without road data.
+ */
+function roadProbe(ctx) {
+  const roads = ctx.roads;
+  if (!roads || !roads.surfaceAt || !ctx.toWorld) return null;
+  const out = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null, t: 0, lateral: 0, sidewalk: false };
+  const isDeck = (e) => !!(e && e.flags & BRIDGE_FLAG && e.name && CFG.names.some((n) => e.name.toLowerCase().includes(n)));
+  return (lx, lz, yTop) => {
+    const w = ctx.toWorld(lx, lz);
+    let top = yTop + ctx.groundY;
+    for (let k = 0; k < 4; k++) {
+      if (!roads.surfaceAt(w[0], w[1], top - 1.2, out)) return -Infinity;
+      if (!isDeck(out.edge)) return out.y - ctx.groundY;
+      top = out.y - 0.3;
+    }
+    return -Infinity;
+  };
+}
 
 function deck(ctx) {
   const D = deckModel(ctx, CFG);
@@ -46,6 +71,62 @@ function deck(ctx) {
     crest = (top[0].s + top[top.length - 1].s) / 2;
   }
   return { D, crest };
+}
+
+/**
+ * Arch springing blocks on the two main piers (under the deck, outside the slab): [{x, z (local centre),
+ * g (ground), top, w (across the deck), d (along it)}]. Where a road runs under a block (the rail-side
+ * service road at the New Westminster pier) the block becomes two columns under the tie girders, moved
+ * inward along the span until their footprints (+0.6 m) are clear of it; a ramp passing over a block or a
+ * column (beside the deck, near deck level) lowers its top under the ramp slab.
+ */
+function springs(ctx, D, crest, probe) {
+  const s0 = crest - SPAN / 2;
+  const s1 = crest + SPAN / 2;
+  const yd = (s) => D.at(s).y;
+  const ground = (p) => Math.max(D.sea, ctx.heightAt(p[0], p[2]));
+  // { ok, top }: top lowered under ramps passing over the footprint, ok false when a road runs through it
+  const footprint = (sc, tc, halfT, halfS, top, g) => {
+    if (!probe) return { ok: true, top };
+    for (let ds = -halfS - 0.6; ds <= halfS + 0.61; ds += 1) {
+      for (let dt = -halfT - 0.6; dt <= halfT + 0.61; dt += 1) {
+        const p = D.P(sc + ds, tc + dt, 0);
+        const y = probe(p[0], p[2], yd(sc + ds) - 0.4);
+        if (y === -Infinity) continue;
+        if (y > g + 8) top = Math.min(top, y - 1.15);
+        else return { ok: false, top };
+      }
+    }
+    return { ok: true, top };
+  };
+  const out = [];
+  for (const s of [s0, s1]) {
+    const a = D.at(s);
+    const tm = (a.l + a.r) / 2;
+    const p = D.P(s, tm, 0);
+    const g = ground(p);
+    const w = a.r - a.l + 2 * RIB_OUT + 3;
+    const fb = footprint(s, tm, w / 2, 3, a.y - 1.1, g);
+    if (fb.ok) {
+      out.push({ x: p[0], z: p[2], g, top: fb.top, w, d: 6 });
+      continue;
+    }
+    const inward = s === s0 ? 1 : -1;
+    for (const side of [-1, 1]) {
+      for (let k = 0; k <= 8; k++) {
+        const sc = s + inward * k * 1.5;
+        const ac = D.at(sc);
+        const tc = side < 0 ? ac.l - RIB_OUT : ac.r + RIB_OUT;
+        const q = D.P(sc, tc, 0);
+        const gc = ground(q);
+        const fc = footprint(sc, tc, COL_T / 2, COL_S / 2, ac.y - 1.5, gc);
+        if (!fc.ok || fc.top - gc < 4) continue;
+        out.push({ x: q[0], z: q[2], g: gc, top: fc.top, w: COL_T, d: COL_S });
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 function construct(ctx, far) {
@@ -97,15 +178,13 @@ function construct(ctx, far) {
       if (ribY(s2) - yd(s2) >= CLEAR_TOP) b.beam(rib(-1, s), rib(1, s2), 0.45, 0.5, GREEN_DARK, { up: [0, 1, 0] });
     }
   }
-  // arch springing blocks on the main piers (under the deck, outside the slab)
-  for (const s of [s0, s1]) {
-    const a = D.at(s);
-    const p = D.P(s, (a.l + a.r) / 2, 0);
-    const g = Math.max(D.sea, ctx.heightAt(p[0], p[2]));
-    b.save().translate(p[0], 0, p[2]).rotateY(D.angle);
-    b.box(0, g - 4, 0, a.r - a.l + 2 * RIB_OUT + 3, a.y - 1.1 - g + 4, 6, CONCRETE, { taper: [0.9, 1] });
+  // arch springing blocks / columns on the main piers (see springs())
+  const probe = roadProbe(ctx);
+  for (const q of springs(ctx, D, crest, probe)) {
+    b.save().translate(q.x, 0, q.z).rotateY(D.angle);
+    b.box(0, q.g - 4, 0, q.w, q.top - q.g + 4, q.d, CONCRETE, { taper: [0.9, 1] });
     b.restore();
-    b.light(...D.P(s, (a.l + a.r) / 2, g + 3), [1, 0.12, 0.08], far ? 5 : 3);
+    b.light(q.x, q.g + 3, q.z, [1, 0.12, 0.08], far ? 5 : 3);
   }
   // crown beacons
   for (const side of [-1, 1]) {
@@ -133,6 +212,25 @@ function construct(ctx, far) {
     for (let j = 0; j < pieces; j++) {
       const sa = a + ((e - a) * j) / pieces;
       const se = a + ((e - a) * (j + 1)) / pieces;
+      // no truss piece over a road that would lose its headroom (Stewardson Way and the ramps under the
+      // New Westminster approach) or through a ramp running beside / under the deck edge
+      let roadFree = true;
+      if (probe) {
+        const n = Math.ceil((se - sa) / 3);
+        for (let k = 0; k <= n && roadFree; k++) {
+          const sk = sa + ((se - sa) * k) / n;
+          const ak = D.at(sk);
+          const bottom = ak.y - 1.05 - TRUSS_D - 0.4;
+          for (const tk of [ak.l + 0.6, ak.l + 1.6, ak.l + 2.6, ak.r - 2.6, ak.r - 1.6, ak.r - 0.6]) {
+            const p = D.P(sk, tk, 0);
+            if (probe(p[0], p[2], ak.y - 0.4) > bottom - HEADROOM) {
+              roadFree = false;
+              break;
+            }
+          }
+        }
+      }
+      if (!roadFree) continue;
       for (const side of [-1, 1]) {
         const ta = side < 0 ? D.at(sa).l + 1.6 : D.at(sa).r - 1.6;
         const te = side < 0 ? D.at(se).l + 1.6 : D.at(se).r - 1.6;
@@ -187,8 +285,27 @@ export const lod = { distance: 1300, far: (ctx) => construct(ctx, true) };
 
 export function signature(ctx) {
   const { D, crest } = deck(ctx);
-  return D.source + ':' + Math.round(D.coverage * 25) + ':' + Math.round(crest);
+  // the road checks above need the street blocks under the bridge, not only the deck (bridges.bin)
+  const ready = ctx.roads && ctx.roads.readyAround ? ctx.roads.readyAround(ctx.landmark.x, ctx.landmark.z, CFG.length / 2) : false;
+  return D.source + ':' + Math.round(D.coverage * 25) + ':' + Math.round(crest) + ':' + (ready ? 1 : 0);
 }
 
 export const beacon = { x: 0, y: 50, z: 0 };
-// no colliders: the ribs and ties stand outside the slab barriers, the trusses under the deck
+
+// colliders: the springing blocks / columns where they stand on land (the ribs and ties stand outside the
+// slab barriers, the trusses under the deck: nothing a car on the deck can reach)
+export function colliders(ctx) {
+  const { D, crest } = deck(ctx);
+  if (D.source === 'fallback') return [];
+  const out = [];
+  const fw = D.fwd;
+  const rt = D.right;
+  for (const q of springs(ctx, D, crest, roadProbe(ctx))) {
+    if (q.g <= D.sea + 0.3) continue; // in the river
+    const hw = q.w / 2;
+    const hd = q.d / 2;
+    const c = (u, v) => [q.x + rt[0] * u + fw[0] * v, q.z + rt[1] * u + fw[1] * v];
+    out.push(...polyCollider([c(-hw, -hd), c(hw, -hd), c(hw, hd), c(-hw, hd)], q.g - 1, Math.min(q.top, q.g + 6)));
+  }
+  return out;
+}

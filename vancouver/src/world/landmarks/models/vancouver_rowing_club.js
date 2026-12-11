@@ -105,7 +105,26 @@ function construct(ctx, detailed) {
       b.cylinder(u, Y(PILE_FOOT), v, 0.24, 0.24, FLOOR - 0.45 - PILE_FOOT, PILE, { n: 4, top: false });
     }
   }
-  b.box(uc, foot, -5.6, U1 - U0, Y(FLOOR - 0.45) - foot, 7.2, PLINTH, { top: false });
+  // plinth under the park-side half, following the ground: each piece runs from 1.2 m under the terrain up
+  // to the deck; pieces the rising park ground would bury completely (north-west corner) are left out
+  const hAt = (u, v) => ctx.heightAt(...toLocal(u, v));
+  const pTop = Y(FLOOR - 0.45);
+  const PL = [[U0, -9.2], [U1, -9.2], [U1, -2.0], [U0, -2.0]];
+  for (let i = 0; i < 4; i++) {
+    const a = PL[i];
+    const c = PL[(i + 1) % 4];
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const n = Math.max(1, Math.ceil(len / 6));
+    const out = [(c[1] - a[1]) / len, 0, -(c[0] - a[0]) / len];
+    for (let k = 0; k < n; k++) {
+      const p = [a[0] + ((c[0] - a[0]) * k) / n, a[1] + ((c[1] - a[1]) * k) / n];
+      const q = [a[0] + ((c[0] - a[0]) * (k + 1)) / n, a[1] + ((c[1] - a[1]) * (k + 1)) / n];
+      const yp = Math.max(foot, hAt(p[0], p[1]) - 1.2);
+      const yq = Math.max(foot, hAt(q[0], q[1]) - 1.2);
+      if (Math.max(yp, yq) > pTop - 0.3) continue;
+      b.quad([p[0], yp, p[1]], [q[0], yq, q[1]], [q[0], pTop, q[1]], [p[0], pTop, p[1]], PLINTH, { out });
+    }
+  }
   b.box(uc, Y(FLOOR - 0.45), (V0 - 0.2 + VER) / 2, U1 - U0 + 0.6, 0.45, VER - V0 + 0.2, DECK, { bottom: DECK_UNDER });
 
   // ---- walls (one white box for both storeys, the centre bay forward of it) ------------------
@@ -124,7 +143,15 @@ function construct(ctx, detailed) {
   ww([BAY[0], VB], [BAY[1], VB], up0, up1, 3, 'punched', 3);
   ww([BAY[0], VB], [BAY[1], VB], gr0 - 0.6, gr1, 2, 'punched', 4); // club-room doors on the bay
   ww([U1, V0], [U0, V0], up0, up1, 8, 'punched', 5);
-  ww([U1, V0], [U0, V0], gr0, gr1, 7, 'punched', 6);
+  // park-side ground floor: one window bay per piece, sills 0.4 m above the highest ground in front of it
+  for (let k = 0; k < 7; k++) {
+    const ua = U1 - ((U1 - U0) * k) / 7;
+    const ub = U1 - ((U1 - U0) * (k + 1)) / 7;
+    let hg = -Infinity;
+    for (let j = 0; j <= 4; j++) hg = Math.max(hg, hAt(ua + ((ub - ua) * j) / 4, V0 - 0.4));
+    const y0 = Math.max(gr0, hg + 0.4);
+    if (gr1 - y0 > 1.0) ww([ua, V0], [ub, V0], y0, gr1, 1, 'punched', 6 + k);
+  }
   ww([U1, V1], [U1, V0], up0, up1, 4, 'punched', 7);
   ww([U0, V0], [U0, V1], up0, up1, 4, 'punched', 8);
   // boat-bay doors on the water side of the ground floor
@@ -187,9 +214,14 @@ function construct(ctx, detailed) {
   const spans = [[U0, BAY[0]], [BAY[1], U1]];
   for (const [ua, ub] of spans) {
     const um = (ua + ub) / 2;
-    b.box(um, Y(MID - 0.25), (V1 + VER) / 2, ub - ua, 0.25, VER - V1, DECK, { bottom: DECK_UNDER });
-    b.box(um, Y(FLOOR), VER - 0.15, ub - ua, 0.95, 0.12, WHITE);
-    b.box(um, Y(MID), VER - 0.15, ub - ua, 1.0, 0.12, WHITE);
+    // balcony deck: back edge 0.1 m inside the wall (clear of the timber rails' back faces), front edge 5 cm
+    // behind the veranda posts' front faces
+    b.box(um, Y(MID - 0.25), (V1 - 0.1 + VER - 0.05) / 2, ub - ua, 0.25, VER - V1 + 0.05, DECK, { bottom: DECK_UNDER });
+    // balustrades end inside the last veranda post before the centre bay (they would run into its corner post)
+    const ba = ua === BAY[1] ? ua + 0.2 : ua;
+    const bb = ub === BAY[0] ? ub - 0.2 : ub;
+    b.box((ba + bb) / 2, Y(FLOOR), VER - 0.15, bb - ba, 0.95, 0.12, WHITE);
+    b.box((ba + bb) / 2, Y(MID), VER - 0.15, bb - ba, 1.0, 0.12, WHITE);
     for (const u of [ua + 0.25, um, ub - 0.25]) b.box(u, Y(FLOOR), VER - 0.15, 0.3, EAVE - FLOOR - 0.35, 0.3, TIMBER, { top: false });
   }
 

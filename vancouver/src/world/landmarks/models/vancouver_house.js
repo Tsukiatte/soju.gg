@@ -68,11 +68,77 @@ function tower(b, foot, detailed) {
   }
 }
 
+/**
+ * Podium outline split where the ground slopes along a wall: every outline wall of 5 m or more is cut into
+ * pieces so the ground varies by at most ~1.2 m along each piece (the extra vertices are collinear, so the
+ * podium keeps its shape; its walls then reach the footing at every piece end). Returns the split ring and
+ * the glazing pieces {a, c, y0} (a -> c as kit.windowWall expects, i.e. seen from outside left to right):
+ * each piece's glass starts 0.4 m above the highest ground along it and 1 m in front of it, so it is
+ * never cut by the rising street and never hangs high over the falling one.
+ */
+function podiumPieces(ctx) {
+  const poly = OUTLINE;
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  const ccw = area < 0;
+  const ring = [];
+  const glass = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p0 = poly[i];
+    const q0 = poly[(i + 1) % poly.length];
+    ring.push(p0);
+    const len = Math.hypot(q0[0] - p0[0], q0[1] - p0[1]);
+    if (len < 5) continue;
+    const p = ccw ? p0 : q0; // windowWall order
+    const q = ccw ? q0 : p0;
+    const nx = -(q[1] - p[1]) / len; // outward normal of a windowWall from p to q (as in kit.windowWall)
+    const nz = (q[0] - p[0]) / len;
+    const hAt = (m) => Math.max(ctx.heightAt(m[0], m[1]), ctx.heightAt(m[0] + nx, m[1] + nz));
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let t = 0; t <= 8; t++) {
+      const h = hAt(lerp2(p0, q0, t / 8));
+      lo = Math.min(lo, h);
+      hi = Math.max(hi, h);
+    }
+    const k = Math.max(1, Math.ceil((hi - lo) / 1.2));
+    const y0s = [];
+    for (let j = 0; j < k; j++) {
+      const a = lerp2(p, q, j / k);
+      const c = lerp2(p, q, (j + 1) / k);
+      let h = -Infinity;
+      for (let t = 0; t <= 4; t++) h = Math.max(h, hAt(lerp2(a, c, t / 4)));
+      y0s.push(h + 0.4);
+      glass.push({ a, c, y0: h + 0.4, cols: Math.max(1, Math.round(len / k / 3.4)), seed: 3 + i * 5 + j });
+    }
+    // a wall vertex (down to the footing) under each split where the glass comes down near the street;
+    // higher up the slope the wall stays one face (y0s run p -> q; the ring runs p0 -> q0)
+    for (let j = 1; j < k; j++) {
+      const jj = ccw ? j : k - j;
+      if (Math.min(y0s[jj - 1], y0s[jj]) < 1.6) ring.push(lerp2(p0, q0, j / k));
+    }
+  }
+  return { ring, glass };
+}
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
-  b.prism(OUTLINE, foot, PODIUM_TOP, PODIUM, { top: ROOF });
-  if (detailed) b.windowRing(OUTLINE, 0.5, PODIUM_TOP - 1.2, PODIUM, { style: 'curtain', bay: 3.4, rows: 2, lit: 0.7, minLen: 5, seed: 3 });
+  if (detailed) {
+    const { ring, glass } = podiumPieces(ctx);
+    b.prism(ring, foot, PODIUM_TOP, PODIUM, { top: ROOF });
+    const y1 = PODIUM_TOP - 1.2;
+    for (const g of glass) {
+      if (y1 - g.y0 < 1.5) continue;
+      b.windowWall(g.a, g.c, g.y0, y1, PODIUM, { style: 'curtain', cols: g.cols, rows: Math.max(1, Math.round((y1 - g.y0) / 3.65)), lit: 0.7, seed: g.seed });
+    }
+  } else {
+    b.prism(OUTLINE, foot, PODIUM_TOP, PODIUM, { top: ROOF });
+  }
   tower(b, foot, detailed);
   // roof: parapet frame and the plant room over the south corner (LiDAR up to 167 m there)
   const top = [A, B, C, D];
@@ -97,7 +163,10 @@ export const lod = {
 };
 
 export function signature(ctx) {
-  return String(Math.round(footY(ctx)));
+  // the podium glass follows the ground along every wall: rebuild when the terrain under the outline changes
+  let h = 0;
+  for (const p of OUTLINE) h += ctx.heightAt(p[0], p[1]);
+  return String(Math.round(footY(ctx))) + ':' + Math.round(h * 2);
 }
 
 export function colliders(ctx) {

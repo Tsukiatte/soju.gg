@@ -84,8 +84,8 @@ function layout(ctx) {
   };
   return {
     line,
-    stands: [pick(0.35, 34), pick(0.72, 34)].filter(Boolean),
-    towers: [pick(0.45, 14), pick(0.6, 14), pick(0.85, 14)].filter(Boolean),
+    stands: [pick(0.35, 34), pick(0.72, 34)].filter(Boolean).map((p) => seat(ctx, p, 5.2, 3.3)),
+    towers: [pick(0.45, 14), pick(0.6, 14), pick(0.85, 14)].filter(Boolean).map((p) => seat(ctx, p, 0.95, 0.95)),
     sign: pick(0.5, 40),
   };
 }
@@ -93,9 +93,55 @@ function layout(ctx) {
 /** compass bearing that makes local -Z face the sea (bearing 25 deg) and +X run along the beach */
 const yawAlong = Math.atan2(AX[0], -AX[1]) - Math.PI / 2;
 
+/** seat a structure of half size hx, hz (local, yawAlong frame) on the sloping beach: the floor goes on
+ *  the highest ground under it (canopies and windows clear the bank) and `low` is the lowest ground */
+function seat(ctx, p, hx, hz) {
+  if (!ctx.world) return { ...p, low: p.y };
+  const c = Math.cos(yawAlong);
+  const sn = Math.sin(yawAlong);
+  let hi = p.y;
+  let low = p.y;
+  for (const [lx, lz] of [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz], [0, -hz], [0, hz], [-hx, 0], [hx, 0]]) {
+    const h = ctx.heightAt(p.x + lx * c - lz * sn, p.z + lx * sn + lz * c);
+    hi = Math.max(hi, h);
+    low = Math.min(low, h);
+  }
+  return { x: p.x, z: p.z, y: hi, low };
+}
+
+const ROAD_CLEAR = 1.5; // m: a path lamp needs this much clear of any carriageway or sidewalk
+
+/** true when a road or sidewalk surface is drawn within ROAD_CLEAR of local (x, z) (false without roads) */
+function nearRoad(ctx, x, z, y) {
+  const roads = ctx.roads && ctx.roads.surfaceAt ? ctx.roads : null;
+  if (!roads || !ctx.toWorld) return false;
+  const tmp = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null, t: 0, lateral: 0, sidewalk: false };
+  for (const [dx, dz] of [[0, 0], [ROAD_CLEAR, 0], [-ROAD_CLEAR, 0], [0, ROAD_CLEAR], [0, -ROAD_CLEAR]]) {
+    const [wx, wz] = ctx.toWorld(x + dx, z + dz);
+    try {
+      if (roads.surfaceAt(wx, wz, ctx.groundY + y + 1, tmp)) return true;
+    } catch {
+      return false; // roads not ready here
+    }
+  }
+  return false;
+}
+
+/** path-lamp spots 46 m inland on every 4th station; `ok` false where Point Grey Road / NW Marine Drive
+ *  (or their sidewalks) run there: the back of the beach meets the road at the east end */
+function lampSpots(ctx, line) {
+  const out = [];
+  line.forEach((e, i) => {
+    if (i % 4 !== 2) return;
+    const p = beachSpot(ctx, line, i, 46);
+    if (p) out.push({ ...p, ok: !nearRoad(ctx, p.x, p.z, p.y) });
+  });
+  return out;
+}
+
 function concession(b, p) {
   b.save().translate(p.x, p.y, p.z).yaw(yawAlong);
-  b.box(0, -1, 0, 9, 4.2, 5, STAND, { top: false });
+  b.box(0, Math.min(-1, p.low - p.y - 0.5), 0, 9, 3.2 - Math.min(-1, p.low - p.y - 0.5), 5, STAND, { top: false });
   b.box(0, 3.2, 0, 10.4, 0.35, 6.6, TRIM, { bottom: shade(STAND, 0.8), top: STAND });
   b.box(-4.1, 3.55, 0, 1.6, 0.9, 1.6, STAND); // stepped moderne corner tower
   b.windowWall([3.6, -2.56], [-3.6, -2.56], 0.9, 2.4, TRIM, { style: 'ribbon', cols: 4, rows: 1, lit: 0.9 });
@@ -105,7 +151,8 @@ function concession(b, p) {
 
 function tower(b, p) {
   b.save().translate(p.x, p.y, p.z).yaw(yawAlong);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.beam([sx * 0.9, -0.3, sz * 0.9], [sx * 0.6, 2.4, sz * 0.6], 0.12, 0.12, STAND);
+  const legFoot = Math.min(-0.3, p.low - p.y - 0.3);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.beam([sx * 0.9, legFoot, sz * 0.9], [sx * 0.6, 2.4, sz * 0.6], 0.12, 0.12, STAND);
   b.box(0, 2.4, 0, 1.6, 0.15, 1.6, STAND);
   b.box(0, 2.55, 0, 1.2, 1.1, 1.2, 0xd8402e, { top: false });
   b.box(0, 3.65, 0, 1.8, 0.1, 1.8, STAND, { bottom: true });
@@ -142,13 +189,11 @@ export function build(ctx) {
   for (const p of L.towers) tower(b, p);
   if (L.sign) sign(b, L.sign);
   // path lamps along the back of the beach
-  L.line.forEach((e, i) => {
-    if (i % 4 !== 2) return;
-    const p = beachSpot(ctx, L.line, i, 46);
-    if (!p) return;
+  for (const p of lampSpots(ctx, L.line)) {
+    if (!p.ok) continue;
     b.cylinder(p.x, p.y - 0.3, p.z, 0.09, 0.07, 4.3, POST, { n: 4 });
     b.light(p.x, p.y + 4.2, p.z, LAMP, 2.4);
-  });
+  }
   b.bakeAO({ ground: 0, height: 2, base: 0.8 });
   return b.toObject(id);
 }
@@ -161,6 +206,8 @@ export function signature(ctx) {
     const [x, z] = P(s, 60);
     sig += Math.round(ctx.groundY + ctx.heightAt(x, z)) + ',';
   }
+  // and when the roads arrive (or leave): lamps standing on them are left out
+  if (ctx.roads) sig += lampSpots(ctx, shoreline(ctx)).map((p) => (p.ok ? 1 : 0)).join('');
   return sig;
 }
 

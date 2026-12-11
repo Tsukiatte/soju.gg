@@ -89,9 +89,10 @@ function throughTruss(b, s0, s1, h, panels, far) {
   const yT = RAIL_Y - 1.0 + h;
   for (let i = 0; i <= panels; i++) {
     const s = s0 + ((s1 - s0) * i) / panels;
-    b.beam(P(s, -TRUSS_HW, yT), P(s, TRUSS_HW, yT), 0.45, 0.45, STEEL_DARK);
+    b.beam(P(s, -TRUSS_HW, yT), P(s, TRUSS_HW, yT), 0.4, 0.45, STEEL_DARK); // 5 cm inside the 0.5 m posts
   }
-  for (const s of [s0, s1]) b.beam(P(s, -TRUSS_HW, yT - 2.2), P(s, TRUSS_HW, yT - 2.2), 0.5, 1.4, STEEL_DARK);
+  // portal strut 0.6 deep: its faces stand 5 cm proud of the 0.5 m end posts (no shared plane)
+  for (const s of [s0, s1]) b.beam(P(s, -TRUSS_HW, yT - 2.2), P(s, TRUSS_HW, yT - 2.2), 0.6, 1.4, STEEL_DARK);
 }
 
 function tower(b, sc, far) {
@@ -133,7 +134,8 @@ function tower(b, sc, far) {
     }
   }
   // machinery house with a low gable on top
-  b.box(0, TOWER_TOP - 7, -sc, TOWER_HW * 2 + 2.2, 5.2, TOWER_HD * 2 + 1.2, HOUSE);
+  // house ends 5 cm proud of the top bracing struts' outer faces (TOWER_HD + 0.6)
+  b.box(0, TOWER_TOP - 7, -sc, TOWER_HW * 2 + 2.2, 5.2, TOWER_HD * 2 + 1.3, HOUSE);
   b.gable(0, TOWER_TOP - 1.8, -sc, TOWER_HW * 2 + 2.6, 1.8, TOWER_HD * 2 + 1.6, shade(HOUSE, 0.8));
   if (!far) {
     // aircraft warning light on each house
@@ -184,7 +186,9 @@ function construct(ctx, far) {
     const a = s0 - i * sLen - (i ? 0.2 : 0.6);
     const c = s0 - (i + 1) * sLen + 0.2;
     deck(b, c, a, far);
-    for (const t of [-2.2, 2.2]) b.box(t, RAIL_Y - 4.4, -(a + c) / 2, 1.0, 2.8, a - c, STEEL); // plate girders
+    // plate girders, tops 10 cm up inside the floor box (clear of the pier caps' tops at RAIL_Y - 1.62),
+    // ends 5 cm short of the floor box ends
+    for (const t of [-2.2, 2.2]) b.box(t, RAIL_Y - 4.4, -(a + c) / 2, 1.0, 2.9, a - c - 0.1, STEEL);
     if (!far) for (const t of [-TRUSS_HW, TRUSS_HW]) b.railing([P(c, t * 0.82, RAIL_Y - 1), P(a, t * 0.82, RAIL_Y - 1)], 1.1, STEEL_DARK);
     if (i < L.sSpans - 1) pier(b, s0 - (i + 1) * sLen, 8, far);
   }

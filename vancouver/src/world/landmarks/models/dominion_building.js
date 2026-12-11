@@ -21,6 +21,7 @@ const WARM = [1.0, 0.8, 0.5];
 const PLAN = [[3.3, -13.2], [-2.4, -7.4], [0.1, -4.9], [-6.9, 2.3], [-9.4, -0.2], [-16.7, 7.4], [2.4, 26.8], [6.0, 26.3], [14.1, -3.2]];
 const ROOFTOP = [[-0.4, 1.4], [-8.1, 9.2], [-3.9, 13.4], [3.6, 5.5]]; // stair / lift house on the roof
 const BASE_TOP = 9.0; // two storeys of terracotta
+const WALL_FOOT = 2.6; // below this the walls follow the ground piece by piece (the lot rises 3.3 m)
 const BRICK_TOP = 36.0;
 const WALL_TOP = 39.0; // cream top storey
 const CORNICE_TOP = 40.2;
@@ -92,13 +93,43 @@ function dormers(b) {
 }
 
 /**
+ * Street-level ground at local (x, z): the terrain at the wall and 0.5 / 1 m out along (nx, nz), or a road /
+ * sidewalk surface drawn there when the roads are loaded (the highest of these), relative to the origin.
+ */
+function groundFn(ctx) {
+  const roads = ctx.roads && ctx.roads.surfaceAt ? ctx.roads : null;
+  const gy = ctx.groundY || 0;
+  const tmp = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null, t: 0, lateral: 0, sidewalk: false };
+  return (x, z, nx = 0, nz = 0) => {
+    let g = -Infinity;
+    for (const d of [0, 0.5, 1]) {
+      const px = x + nx * d;
+      const pz = z + nz * d;
+      const h = ctx.heightAt(px, pz);
+      if (h > g) g = h;
+      if (!roads) continue;
+      const [wx, wz] = ctx.toWorld(px, pz);
+      try {
+        if (roads.surfaceAt(wx, wz, h + gy + 0.5, tmp) && tmp.y - gy > g) g = tmp.y - gy;
+      } catch {
+        /* roads not ready */
+      }
+    }
+    return g;
+  };
+}
+
+/**
  * Ground-floor glazing that steps with the street: every wall of `poly` is cut into runs of about
- * `run` metres; each run's sill sits `sill` above the highest ground under it and its head stays at
- * `head` (at least `minH` of glass), so no shopfront sinks into an uphill pavement. With `o.base`
- * (a colour) and `o.foot`, a stone base course 0.12 m proud of the wall runs from the footing up to
- * just under each run's sill and steps with it.
+ * `run` metres; each run's sill sits `sill` above the highest pavement along it (sampled every metre at and
+ * just outside the wall, sidewalks included) and its head stays at `head` (at least `minH` of glass, never
+ * above `o.cap`), so no shopfront sinks into an uphill pavement. With `o.base` (a colour) and `o.foot`, a
+ * stone base course 0.12 m proud of the wall runs from 0.5 m under the lowest ground of each run (not above
+ * `o.foot`) up to just under its sill and steps with it (end caps only where a run stands higher than its
+ * neighbour).
  */
 function streetWindows(b, ctx, poly, head, color, o = {}) {
+  const g = groundFn(ctx);
   let a2 = 0;
   for (let i = 0; i < poly.length; i++) {
     const p = poly[i];
@@ -111,33 +142,87 @@ function streetWindows(b, ctx, poly, head, color, o = {}) {
     const q = a2 < 0 ? poly[(i + 1) % n] : poly[i];
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (len < (o.minLen ?? 3)) continue;
+    const ux = (q[0] - p[0]) / len;
+    const uz = (q[1] - p[1]) / len;
+    const nx = -uz; // outward normal of windowWall(A, C)
+    const nz = ux;
     const runs = Math.max(1, Math.round(len / (o.run ?? 8)));
     const at = (t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    const tops = [];
+    const bots = [];
     for (let r = 0; r < runs; r++) {
-      let g = -Infinity;
-      for (const t of [0, 0.5, 1]) {
-        const m = at((r + t) / runs);
-        g = Math.max(g, ctx.heightAt(m[0], m[1]));
+      const steps = Math.max(2, Math.ceil(len / runs));
+      let gm = -Infinity;
+      let lo = Infinity;
+      for (let s = 0; s <= steps; s++) {
+        const m = at((r + s / steps) / runs);
+        gm = Math.max(gm, g(m[0], m[1], nx, nz));
+        lo = Math.min(lo, ctx.heightAt(m[0], m[1]));
       }
-      const y0 = g + (o.sill ?? 0.4);
-      const y1 = Math.max(head, y0 + (o.minH ?? 2.2));
+      bots.push(Math.max(o.foot ?? -Infinity, lo - 0.5));
+      const y0 = gm + (o.sill ?? 0.4);
+      const y1 = Math.min(o.cap ?? Infinity, Math.max(head, y0 + (o.minH ?? 2.2)));
+      tops.push(y0 - 0.12);
+      if (y1 - y0 < 1.2) continue;
       const cols = Math.max(1, Math.round(len / runs / (o.bay ?? 3.2)));
+      b.windowWall(at(r / runs), at((r + 1) / runs), y0, y1, color, { ...o, cols, rows: y1 - y0 > 6 ? 2 : 1, seed: (o.seed ?? 0) + i * 7 + r });
+    }
+    if (o.base == null) continue;
+    const off = 0.12;
+    const top = (k) => (k >= 0 && k < runs && tops[k] > bots[k] + 0.05 ? tops[k] : -Infinity);
+    for (let r = 0; r < runs; r++) {
       const A = at(r / runs);
       const C = at((r + 1) / runs);
-      b.windowWall(A, C, y0, y1, color, { ...o, cols, rows: y1 - y0 > 6 ? 2 : 1, seed: (o.seed ?? 0) + i * 7 + r });
-      if (o.base != null) {
-        const ux = (q[0] - p[0]) / len;
-        const uz = (q[1] - p[1]) / len;
-        const off = 0.12;
-        const Ao = [A[0] - uz * off, A[1] + ux * off]; // outward normal of windowWall(A, C) is (-uz, ux)
-        const Co = [C[0] - uz * off, C[1] + ux * off];
-        const yb = y0 - 0.12;
-        const f = o.foot;
-        b.quad([Ao[0], f, Ao[1]], [Co[0], f, Co[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [-uz, 0, ux] });
-        b.quad([A[0], yb, A[1]], [C[0], yb, C[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [0, 1, 0] });
-        b.quad([A[0], f, A[1]], [Ao[0], f, Ao[1]], [Ao[0], yb, Ao[1]], [A[0], yb, A[1]], o.base, { out: [-ux, 0, -uz] });
-        b.quad([C[0], f, C[1]], [Co[0], f, Co[1]], [Co[0], yb, Co[1]], [C[0], yb, C[1]], o.base, { out: [ux, 0, uz] });
-      }
+      const Ao = [A[0] + nx * off, A[1] + nz * off];
+      const Co = [C[0] + nx * off, C[1] + nz * off];
+      const yb = tops[r];
+      const f = bots[r];
+      if (yb <= f + 0.05) continue;
+      b.quad([Ao[0], f, Ao[1]], [Co[0], f, Co[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [nx, 0, nz] });
+      b.quad([A[0], yb, A[1]], [C[0], yb, C[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [0, 1, 0] });
+      const ya = Math.max(f, top(r - 1));
+      const yc = Math.max(f, top(r + 1));
+      if (yb > ya + 0.01) b.quad([A[0], ya, A[1]], [Ao[0], ya, Ao[1]], [Ao[0], yb, Ao[1]], [A[0], yb, A[1]], o.base, { out: [-ux, 0, -uz] });
+      if (yb > yc + 0.01) b.quad([C[0], yc, C[1]], [Co[0], yc, Co[1]], [Co[0], yb, Co[1]], [C[0], yb, C[1]], o.base, { out: [ux, 0, uz] });
+    }
+  }
+}
+
+/** lowest terrain along a -> c (sampled every metre), for the bottom of a base course */
+function lowest(ctx, a, c) {
+  const k = Math.max(2, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1])));
+  let m = Infinity;
+  for (let i = 0; i <= k; i++) m = Math.min(m, ctx.heightAt(a[0] + ((c[0] - a[0]) * i) / k, a[1] + ((c[1] - a[1]) * i) / k));
+  return m;
+}
+
+/**
+ * Walls that follow the ground: every edge of `poly` cut into pieces of at most `seg` m, each from 0.6 m under
+ * the lowest terrain along it up to yTop, so no corner of the building stands metres under an uphill pavement
+ * (the storeys above start at yTop).
+ */
+function groundWalls(b, ctx, poly, yTop, color, seg = 6) {
+  let a2 = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    a2 += p[0] * q[1] - q[0] * p[1];
+  }
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    const p = a2 < 0 ? poly[i] : poly[(i + 1) % n];
+    const q = a2 < 0 ? poly[(i + 1) % n] : poly[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    const nx = -(q[1] - p[1]) / len;
+    const nz = (q[0] - p[0]) / len;
+    const k = Math.max(1, Math.ceil(len / seg));
+    for (let j = 0; j < k; j++) {
+      const A = [p[0] + ((q[0] - p[0]) * j) / k, p[1] + ((q[1] - p[1]) * j) / k];
+      const C = [p[0] + ((q[0] - p[0]) * (j + 1)) / k, p[1] + ((q[1] - p[1]) * (j + 1)) / k];
+      const y0 = lowest(ctx, A, C) - 0.6;
+      if (y0 >= yTop - 0.05) continue;
+      b.quad([A[0], y0, A[1]], [C[0], y0, C[1]], [C[0], yTop, C[1]], [A[0], yTop, A[1]], color, { out: [nx, 0, nz] });
     }
   }
 }
@@ -146,13 +231,18 @@ function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
 
-  b.prism(PLAN, foot, BASE_TOP, TERRA, { top: false });
+  if (detailed) {
+    groundWalls(b, ctx, PLAN, WALL_FOOT, TERRA, 3);
+    b.prism(PLAN, WALL_FOOT, BASE_TOP, TERRA, { top: false });
+  } else {
+    b.prism(PLAN, foot, BASE_TOP, TERRA, { top: false });
+  }
   b.prism(PLAN, BASE_TOP, BRICK_TOP, BRICK, { top: false });
   b.prism(PLAN, BRICK_TOP, WALL_TOP, TERRA, { top: false });
   b.prism(offset(PLAN, 0.6), WALL_TOP, CORNICE_TOP, TERRA, { top: TERRA_DARK });
   if (detailed) {
     b.prism(offset(PLAN, 0.3), BASE_TOP - 0.2, BASE_TOP + 0.7, TERRA_DARK, { top: false });
-    streetWindows(b, ctx, PLAN, 4.0, GLASS, { style: 'curtain', bay: 3.2, lit: 0.6, minLen: 3.4, seed: 2, base: TERRA_DARK, foot });
+    streetWindows(b, ctx, PLAN, 4.0, GLASS, { style: 'curtain', bay: 3.2, lit: 0.6, minLen: 3.4, seed: 2, base: TERRA_DARK, foot, minH: 2.0, cap: 4.65, run: 4 });
     b.windowRing(PLAN, 4.8, BASE_TOP - 0.6, TERRA, { style: 'punched', bay: 2.3, rows: 1, lit: 0.4, minLen: 3.4, seed: 4 });
     b.windowRing(PLAN, BASE_TOP + 1.2, WALL_TOP - 0.6, BRICK_DARK, { style: 'punched', bay: 2.1, rows: 9, lit: 0.45, minLen: 3.4, seed: 6 });
   }
@@ -187,8 +277,11 @@ export const lod = {
   far: (ctx) => construct(ctx, false),
 };
 
+/** rebuilt when the terrain and the roads arrive (the footing and the shopfront steps follow the ground) */
 export function signature(ctx) {
-  return String(Math.round(footY(ctx)));
+  const lm = ctx.landmark;
+  const r = ctx.roads && ctx.roads.readyAround && lm ? (ctx.roads.readyAround(lm.x, lm.z, 160) ? 1 : 0) : 0;
+  return Math.round(footY(ctx)) + ':' + r;
 }
 
 export function colliders(ctx) {

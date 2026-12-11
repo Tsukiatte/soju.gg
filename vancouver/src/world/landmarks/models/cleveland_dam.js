@@ -30,6 +30,36 @@ const FACE_K = 1.35; // m of drop per m downstream (about 0.75 H : 1 V)
 const UP_T = -9.5; // upstream parapet / face
 const SPILL_HALF = 17;
 const T0_MAX = 22; // the face never starts more than this far downstream of the walkway edge
+// The Baden-Powell Trail (6 m, in the road network) runs along the crest and leaves it over the downstream
+// parapet at the east end: the parapet stops at s = PARA_E (trail kerb + 0.65 m there).
+const PARA_E = 90;
+// The East Service Road (6 m) starts at the toe of the face near the east abutment: local [s, t, WORLD y]
+// of its first metres. Face panels within its corridor (kerb + 0.5 m) and less than 5 m above it are left
+// out, so the road comes out of an opening in the face instead of running through the concrete.
+const SERVICE = [[65.4, 36.5, 136.85], [70.1, 45.6, 135.3], [74.6, 49.8, 134.45], [76.6, 50.7, 134.15], [97.6, 60.9, 130.7]];
+const SERVICE_CLEAR = 3.0 + 0.5;
+
+/** does the face panel between stations sa..sc, t..t1 with corner heights ys come down over the service road */
+function overService(ctx, sa, sc, t, t1, ys) {
+  if (!ctx.world) return false;
+  const yLo = Math.min(...ys);
+  for (let i = 0; i <= 6; i++) {
+    for (let j = 0; j <= 4; j++) {
+      const ps = sa + ((sc - sa) * i) / 6;
+      const pt = t + ((t1 - t) * j) / 4;
+      for (let k = 0; k < SERVICE.length - 1; k++) {
+        const [as, at, ay] = SERVICE[k];
+        const [bs, bt, by] = SERVICE[k + 1];
+        const ds = bs - as;
+        const dt = bt - at;
+        const u = Math.max(0, Math.min(1, ((ps - as) * ds + (pt - at) * dt) / (ds * ds + dt * dt)));
+        const d = Math.hypot(ps - as - u * ds, pt - at - u * dt);
+        if (d < SERVICE_CLEAR && yLo < ay + u * (by - ay) - ctx.groundY + 5) return true;
+      }
+    }
+  }
+  return false;
+}
 
 /** terrain relative to the origin; the viewer gets a stand-in canyon */
 function ground(ctx, s, t) {
@@ -93,6 +123,7 @@ function construct(ctx, far) {
       const yc1 = faceY(c, t1);
       const buried = ya1 < ground(ctx, a.s, t1) - 3 && yc1 < ground(ctx, c.s, t1) - 3 && ya0 < ground(ctx, a.s, t) && yc0 < ground(ctx, c.s, t);
       if (buried) break;
+      if (overService(ctx, a.s, c.s, t, t1, [ya0, yc0, ya1, yc1])) continue;
       const shadeK = 0.9 + 0.1 * Math.sin(i * 1.7); // faint pour-joint banding
       b.quad([t, ya0, -a.s], [t, yc0, -c.s], [t1, yc1, -c.s], [t1, ya1, -a.s], FACE, { out: [1, 0.6, 0], shade: shadeK });
     }
@@ -104,12 +135,53 @@ function construct(ctx, far) {
     const c = cols[i + 1];
     const ta = a.t0 + 0.5;
     const tc = c.t0 + 0.5;
-    b.quad([T_MIN, 0.12, -a.s], [T_MIN, 0.12, -c.s], [tc, 0.12, -c.s], [ta, 0.12, -a.s], CONCRETE, { out: [0, 1, 0] });
-    b.quad([ta, 0.12, -a.s], [tc, 0.12, -c.s], [tc, -2.5, -c.s], [ta, -2.5, -a.s], CONCRETE_DARK, { out: [1, 0, 0] });
+    const tw = c.s > PARA_E ? 11.2 : T_MIN; // past the parapet end the trail's kerb runs out to t 10.6
+    b.quad([tw, 0.12, -a.s], [tw, 0.12, -c.s], [tc, 0.12, -c.s], [ta, 0.12, -a.s], CONCRETE, { out: [0, 1, 0] });
+    // the slab's front edge: down into the platform, or just under the face line where the face starts here
+    const ya = a.face ? -FACE_K * 0.5 - 0.1 : -2.5;
+    const yc = c.face ? -FACE_K * 0.5 - 0.1 : -2.5;
+    b.quad([ta, 0.12, -a.s], [tc, 0.12, -c.s], [tc, yc, -c.s], [ta, ya, -a.s], CONCRETE_DARK, { out: [1, 0, 0] });
+  }
+  if (!far) {
+    // towards the east abutment the terrain under the crest walkway falls away: a solid concrete wall under
+    // the downstream parapet down to 0.5 m below the ground, and end walls that close the dam body
+    const low = (sv, t0, t1) => Math.min(ground(ctx, sv, t0), ground(ctx, sv, t1));
+    for (let i = 0; i < cols.length - 1; i++) {
+      const a = cols[i];
+      const c = cols[i + 1];
+      const ga = low(a.s, T_MIN - 0.5, T_MIN) - 0.5;
+      const gc = low(c.s, T_MIN - 0.5, T_MIN) - 0.5;
+      if (Math.min(ga, gc) > -0.8) continue;
+      const ba = Math.min(ga, -0.5);
+      const bc = Math.min(gc, -0.5);
+      const top = c.s > PARA_E ? -0.35 : 0; // no parapet on it there: stays under the trail
+      b.quad([T_MIN - 0.5, top, -c.s], [T_MIN - 0.5, top, -a.s], [T_MIN - 0.5, Math.min(ba, top), -a.s], [T_MIN - 0.5, Math.min(bc, top), -c.s], CONCRETE, { out: [-1, 0, 0] });
+      b.quad([T_MIN, top, -a.s], [T_MIN, top, -c.s], [T_MIN, Math.min(bc, top), -c.s], [T_MIN, Math.min(ba, top), -a.s], CONCRETE, { out: [1, 0, 0] });
+    }
+    for (const [col, dir] of [[cols[0], 1], [cols[cols.length - 1], -1]]) {
+      if (!col.face) continue;
+      const z = -col.s;
+      // first piece under the parapet (top 0: the parapet's end cap stands on it), then under the slab
+      for (let t = T_MIN - 0.5; t < T_MAX + 25; t = t < T_MIN ? T_MIN : t + 2.5) {
+        const first = t < T_MIN;
+        const t1 = first ? T_MIN : t + 2.5;
+        // east end (dir -1): the trail crosses the crest end there, keep the piece 0.35 m under the walkway
+        const top0 = first ? (dir < 0 ? -0.35 : 0) : Math.min(0.12, faceY(col, t));
+        const top1 = first ? (dir < 0 ? -0.35 : 0) : Math.min(0.12, faceY(col, t1));
+        const bot0 = Math.min(top0, ground(ctx, col.s, t) - 0.5);
+        const bot1 = Math.min(top1, ground(ctx, col.s, t1) - 0.5);
+        if (top0 - bot0 < 0.05 && top1 - bot1 < 0.05) {
+          if (t > col.t0) break;
+          continue;
+        }
+        b.quad([t, top0, z], [t1, top1, z], [t1, bot1, z], [t, bot0, z], FACE, { out: [0, 0, dir] });
+      }
+    }
   }
   b.strip(crestPts, UP_T - 1.2, UP_T, -9, 1.15, CONCRETE_DARK, { top: CONCRETE, caps: true });
-  // downstream parapet with lamp standards
-  b.strip(crestPts, T_MIN - 0.5, T_MIN, 0.0, 1.15, CONCRETE, { caps: true, faces: 'tlr' });
+  // downstream parapet with lamp standards (ends at PARA_E, where the trail leaves the crest)
+  const paraPts = [...cols.filter((c) => c.s < PARA_E).map((c) => [0, 0, -c.s]), [0, 0, -PARA_E]];
+  b.strip(paraPts, T_MIN - 0.5, T_MIN, 0.0, 1.15, CONCRETE, { caps: true, faces: 'tlr' });
   const lamps = far ? 4 : 9;
   for (let k = 0; k < lamps; k++) {
     const s = -HALF + 8 + ((2 * HALF - 16) * k) / (lamps - 1);
@@ -174,7 +246,7 @@ export function signature(ctx) {
 
 /** the two parapets along the crest walkway */
 export const colliders = [
-  ...boxCollider(T_MIN - 0.25, 0, 0.5, 2 * HALF, -1, 1.15),
+  ...boxCollider(T_MIN - 0.25, -(PARA_E - HALF) / 2, 0.5, PARA_E + HALF, -1, 1.15),
   ...boxCollider(UP_T - 0.6, 0, 1.2, 2 * HALF, -1, 1.15),
 ];
 

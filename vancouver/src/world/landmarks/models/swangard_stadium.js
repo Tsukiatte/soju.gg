@@ -34,7 +34,8 @@ const R_OUT = R_IN + 8 * 1.22;
 // stand building = generic footprint x 59.8..84.8, z +-48.5 grown 0.5 m; seats in front of it
 const STAND = { x0: 59.3, x1: 85.3, half: 49, blockTop: 15, seat0: 50, front: 0.9, back: 6.5, roofFrontX: 48.5, roofFront: 16.4 };
 const BLEACH = { x0: -61, x1: -73, half: 40, top: 5.5 };
-const MASTS = [[64, 56], [-64, 56], [64, -56], [-64, -56]];
+// the north-east mast stands 4 m further south than the others: the end of the service road is beside it
+const MASTS = [[64, 56], [-64, 52], [64, -56], [-64, -56]];
 const MAST_H = 32;
 
 /** stadium frame (x right of bearing 174, z against it) -> sheet coordinates */

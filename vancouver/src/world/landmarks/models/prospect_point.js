@@ -76,8 +76,12 @@ function construct(ctx, far) {
   b.prism(outer.concat(inner), top - 0.3, top + 1.0, STONE, { top: CAP });
   // steps up from the plateau on the open (south) side
   const chordZ = at(TERRACE.r, ARC[1])[1];
-  const g = ctx.heightAt(TERRACE.x, chordZ + 1.3);
-  if (top - g > 0.25) b.stairs(TERRACE.x, g - 0.2, chordZ + 1.2, 5, top - g + 0.2, 2.4, Math.max(2, Math.round((top - g) / 0.18)), PAVING);
+  // lowest ground under the flight (corners, edges and centre): the bottom step never stands proud of it
+  let g = Infinity;
+  for (const dx of [-2.5, 0, 2.5]) for (const dz of [0, 1.2, 2.4]) g = Math.min(g, ctx.heightAt(TERRACE.x + dx, chordZ + dz));
+  // step count from the ground at the centre of the flight, as before (the rises get a little taller)
+  const gc = ctx.heightAt(TERRACE.x, chordZ + 1.3);
+  if (top - g > 0.25) b.stairs(TERRACE.x, g - 0.2, chordZ + 1.2, 5, top - g + 0.2, 2.4, Math.max(2, Math.round((top - gc) / 0.18)), PAVING);
   if (!far) {
     // coin telescopes looking north-east, flagpole with a red-white-red flag, lamps, cairn
     for (const deg of [20, 60]) {
@@ -123,7 +127,30 @@ function construct(ctx, far) {
     const cg = Math.min(...CAFE.map(([x, z]) => ctx.heightAt(x, z))) - 1.2;
     b.prism(CAFE, cg, 3.8, TIMBER, { top: false });
     b.prism(CAFE, 3.8, 6.4, ROOF, { taper: 0.55 });
-    if (!far) b.windowRing(CAFE, 0.8, 3.0, 0x3a3630, { style: 'curtain', bay: 3, rows: 1, lit: 0.8, minLen: 4 });
+    if (!far) {
+      // windows per wall (as windowRing), the sill 0.4 m above the highest ground along the wall
+      let area = 0;
+      for (let i = 0; i < CAFE.length; i++) area += CAFE[i][0] * CAFE[(i + 1) % CAFE.length][1] - CAFE[(i + 1) % CAFE.length][0] * CAFE[i][1];
+      const ccw = area < 0;
+      for (let i = 0; i < CAFE.length; i++) {
+        const p = ccw ? CAFE[i] : CAFE[(i + 1) % CAFE.length];
+        const q = ccw ? CAFE[(i + 1) % CAFE.length] : CAFE[i];
+        const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (len < 4) continue;
+        const nx = -(q[1] - p[1]) / len; // outward (kit.windowWall convention)
+        const nz = (q[0] - p[0]) / len;
+        let h = -Infinity;
+        for (let t = 0; t <= 4; t++) {
+          const x = p[0] + ((q[0] - p[0]) * t) / 4;
+          const z = p[1] + ((q[1] - p[1]) * t) / 4;
+          for (const o of [0, 1]) h = Math.max(h, ctx.heightAt(x + nx * o, z + nz * o));
+        }
+        const y0 = Math.max(0.8, h + 0.4);
+        const y1 = Math.max(3.0, Math.min(3.5, y0 + 1.6));
+        if (y1 - y0 < 1.0) continue;
+        b.windowWall(p, q, y0, y1, 0x3a3630, { style: 'curtain', cols: Math.max(1, Math.round(len / 3)), rows: 1, lit: 0.8, seed: i });
+      }
+    }
   }
   b.bakeAO({ ground: top, height: 3, base: 0.8 });
   return b.toObject(far ? id + ':far' : id);

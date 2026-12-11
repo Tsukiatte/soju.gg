@@ -435,6 +435,7 @@ void main() {
 }`;
 const FX_VS = /* glsl */ `
 ${GLSL.uniforms}
+${GLSL.decal}
 attribute vec4 color;
 attribute vec3 aFx;      // glow (unused), flex (unused), wave coordinate
 attribute vec4 iTint;    // rgb multiplier, alpha multiplier
@@ -446,7 +447,11 @@ void main() {
   float pulse = 1.0 + uWave.x * sin(uTime * uWave.y - aFx.z);
   vColor = vec4(color.rgb * iTint.rgb * pulse, color.a * iTint.a);
   vWorldPos = (modelMatrix * lp).xyz;
-  gl_Position = projectionMatrix * (modelViewMatrix * lp);
+  vec4 mv = modelViewMatrix * lp;
+  #ifdef FX_DECAL
+    mv = vsDecalLift(mv, 0.03);   // flat on the road: depth bias as a world-space lift (shaderlib GLSL.decal)
+  #endif
+  gl_Position = projectionMatrix * mv;
 }`;
 const FX_FS = /* glsl */ `
 ${GLSL.uniforms}
@@ -471,15 +476,10 @@ function litMaterial(o = {}) {
 function fxMaterial(o = {}) {
   const m = new THREE.ShaderMaterial({
     uniforms: { ...sharedUniforms, uWave: { value: new THREE.Vector2(o.waveAmp ?? 0, o.waveSpeed ?? 8) } },
-    defines: o.additive ? { FX_ADDITIVE: 1 } : {},
+    defines: { ...(o.additive ? { FX_ADDITIVE: 1 } : {}), ...(o.decal ? { FX_DECAL: 1 } : {}) },
     vertexShader: FX_VS, fragmentShader: FX_FS, transparent: true, depthWrite: false,
     side: o.side ?? THREE.DoubleSide, blending: o.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
-  if (o.decal) {
-    m.polygonOffset = true;
-    m.polygonOffsetFactor = -2;
-    m.polygonOffsetUnits = -2;
-  }
   return m;
 }
 

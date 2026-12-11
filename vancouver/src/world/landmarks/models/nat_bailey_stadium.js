@@ -44,6 +44,7 @@ const LINE_3B = [-0.98, 0.199]; // foul lines (unit), 90 deg apart, bisecting th
 const LINE_1B = [0.199, 0.98];
 const CF = [-0.552, 0.834];
 const BASE = 27.43;
+const FENCE_PULL = 5;
 
 const pts3 = (y) => EDGE.map(([x, z]) => [x, y, z]);
 const H = (u, s) => [HOME[0] + u[0] * s, HOME[1] + u[1] * s];
@@ -68,7 +69,9 @@ function fenceArc(n) {
   for (let i = 0; i <= n; i++) {
     const a = a0 + ((a1 - a0) * i) / n;
     const mid = Math.sin((i / n) * Math.PI);
-    const r = 102 + 18 * mid; // 335 ft down the lines, 395 ft to centre field
+    // 335 ft down the lines, 395 ft to centre field; the left-field corner is pulled in 5 m so the fence stands
+    // off the road that runs past the third-base pole (>= 4.8 m from its centreline)
+    const r = 102 + 18 * mid - FENCE_PULL * Math.max(0, 1 - i / n / 0.3);
     out.push([HOME[0] + Math.cos(a) * r, HOME[1] + Math.sin(a) * r]);
   }
   return out;
@@ -78,10 +81,10 @@ function grandstand(b, detailed) {
   const P = pts3(0);
   // concourse block that encloses the generic building, press-box glazing towards the field
   b.strip(P, BACK - 0.4, 0.4, FOOT, BLOCK_TOP, CONCRETE, { faces: 'tlr', caps: true, top: ROOF });
-  // seating rake in front of it
+  // seating rake in front of it (the top tier starts at the block's face: no overlapping end caps)
   for (let k = 0; k < TIERS; k++) {
     const t1 = RAKE_FRONT - k * TREAD;
-    b.strip(P, Math.max(0.2, t1 - TREAD - 0.3), t1, FOOT, 1.0 + (k + 1) * RISE, SEAT_RISER, { faces: detailed ? 'tr' : 't', caps: detailed, top: SEAT });
+    b.strip(P, Math.max(0.4, t1 - TREAD - 0.3), t1, FOOT, 1.0 + (k + 1) * RISE, SEAT_RISER, { faces: detailed ? 'tr' : 't', caps: detailed, top: SEAT });
   }
   // roof on posts, with a deep green fascia
   b.strip(P, BACK - 0.8, ROOF_FRONT, ROOF_Y, ROOF_Y + 0.5, shade(ROOF, 1.1), { faces: 'tb', top: ROOF });
@@ -124,15 +127,24 @@ function diamond(b, y) {
   // pitcher's mound, home plate circle, bases
   const mound = [home[0] + fwd[0] * 18.4, home[1] + fwd[1] * 18.4];
   b.cylinder(mound[0], y + 0.14, mound[1], 2.7, 1.2, 0.3, DIRT, { n: 10 });
-  b.cylinder(home[0], y + 0.08, home[1], 4.0, 4.0, 0.07, DIRT, { n: 12 });
+  b.cylinder(home[0], y - 0.3, home[1], 4.0, 4.0, 0.45, DIRT, { n: 12 }); // same top, its rim runs down into the fan
   for (const p of corners) {
     b.box(p[0], y + 0.15, p[1], 0.45, 0.1, 0.45, CHALK);
   }
   // foul lines to the poles
   for (const u of [LINE_3B, LINE_1B]) {
-    const e = H(u, 101);
+    const e = H(u, u === LINE_3B ? 101 - FENCE_PULL : 101);
     b.strip([[home[0], y, home[1]], [e[0], y, e[1]]], -0.06, 0.06, 0.16, 0.2, CHALK, { faces: 't' });
   }
+}
+
+/** outfield light towers: fraction of the 90 deg arc from the third-base line, 128 m from home plate; the left-field
+ * one stands at 112 m, between the fence and the road that runs behind it */
+const TOWER_F = [0.12, 0.38, 0.62, 0.88];
+function towerPos(f) {
+  const a = Math.atan2(LINE_3B[1], LINE_3B[0]) - f * (Math.PI / 2);
+  const r = f < 0.2 ? 112 : 128;
+  return [HOME[0] + Math.cos(a) * r, HOME[1] + Math.sin(a) * r];
 }
 
 /** compass bearing from (x, z) to home plate: with b.yaw() the local -Z face looks at the diamond */
@@ -167,9 +179,8 @@ export function build(ctx) {
   const back = offset(BACK - 6);
   lightTower(b, back[2][0], back[2][1], 30);
   lightTower(b, back[8][0], back[8][1], 30);
-  for (const f of [0.12, 0.38, 0.62, 0.88]) {
-    const a = Math.atan2(LINE_3B[1], LINE_3B[0]) - f * (Math.PI / 2);
-    const p = [HOME[0] + Math.cos(a) * 128, HOME[1] + Math.sin(a) * 128];
+  for (const f of TOWER_F) {
+    const p = towerPos(f);
     lightTower(b, p[0], p[1], 28);
   }
   b.bakeAO({ ground: 0, height: 6, base: 0.72 });
@@ -186,9 +197,8 @@ export const lod = {
     // outfield fence and the light towers' lamps, so the park still reads (and glows) from afar
     const arc = fenceArc(9).map(([x, z]) => [x, ctx.heightAt(x, z), z]);
     b.strip(arc, -0.3, 0.3, -0.6, 3.0, FENCE, { faces: 'tlr' });
-    for (const f of [0.12, 0.38, 0.62, 0.88]) {
-      const a = Math.atan2(LINE_3B[1], LINE_3B[0]) - f * (Math.PI / 2);
-      const p = [HOME[0] + Math.cos(a) * 128, HOME[1] + Math.sin(a) * 128];
+    for (const f of TOWER_F) {
+      const p = towerPos(f);
       b.box(p[0], FOOT, p[1], 0.8, 29.6 - FOOT, 0.8, STEEL, { top: false });
       b.light(p[0], 29.6, p[1], LAMP, 9);
     }

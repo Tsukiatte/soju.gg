@@ -35,6 +35,10 @@ const PORTICO = { x0: -4, x1: 12.3, z: -34.6, depth: 4.2 };
 const WING_TOP = 15.5;
 const PAV_TOP = 20.5;
 const PLINTH = 1.6; // raised ground floor: the steps climb this from the Georgia St plaza
+// far LOD: the terraces between the wings (the plinth outline minus the parts the wing blocks cover, its
+// south edge tucked inside them); the blocks themselves run down to the foot there
+const TERRACE = [[-21.6, 0.8], [28, 0.8], [28.8, 10.5], [26.3, 13.2], [-2.1, 14.1], [-21.3, 14.4], [-21.6, 1.3]];
+const STEPS = { depth: 9.6, rise: 0.27 }; // Georgia St flight: from the plaza (about 1-1.6 m under y = 0) to PLINTH
 
 function footY(ctx) {
   let m = 0;
@@ -42,7 +46,11 @@ function footY(ctx) {
   return m - 3;
 }
 
-function block(b, poly, top, detailed, seed) {
+function block(b, poly, top, detailed, seed, foot) {
+  if (!detailed) {
+    b.prism(poly, foot, top, STONE, { top: ROOF }); // far LOD (budget 250): one prism from the foot
+    return;
+  }
   b.prism(poly, PLINTH, top - 1.4, STONE, { top: false });
   b.prism(poly, top - 1.4, top, STONE_DARK, { top: ROOF }); // cornice + balustrade band
   if (detailed) b.windowRing(poly, PLINTH + 1.2, top - 2.2, STONE, { style: 'punched', bay: 3.6, rows: 3, lit: 0.45, minLen: 5, seed });
@@ -51,39 +59,62 @@ function block(b, poly, top, detailed, seed) {
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
-  // rusticated plinth under the whole building
-  b.prism(OUTLINE, foot, PLINTH, STONE_DARK, { top: ROOF });
-  block(b, WEST, WING_TOP, detailed, 1);
-  block(b, EAST, WING_TOP, detailed, 2);
-  block(b, SOUTH, 17.5, detailed, 3);
-  block(b, SOUTH_X, 17, detailed, 4);
-  block(b, PAVILION, PAV_TOP, detailed, 5);
+  // rusticated plinth under the whole building (far LOD: the terraces only, the blocks reach the foot)
+  if (detailed) b.prism(OUTLINE, foot, PLINTH, STONE_DARK, { top: ROOF });
+  else b.prism(TERRACE, foot, PLINTH, STONE_DARK, { top: ROOF });
+  block(b, WEST, WING_TOP, detailed, 1, foot);
+  block(b, EAST, WING_TOP, detailed, 2, foot);
+  block(b, SOUTH, 17.5, detailed, 3, foot);
+  block(b, SOUTH_X, 17, detailed, 4, foot);
+  block(b, PAVILION, PAV_TOP, detailed, 5, foot);
   // south-east apse (round bay) on the Robson side
-  b.cylinder(28.4, PLINTH, 6.4, 4, 4, WING_TOP - 2 - PLINTH, STONE, { n: detailed ? 10 : 6, top: ROOF });
+  const ay = detailed ? PLINTH : foot;
+  b.cylinder(28.4, ay, 6.4, 4, 4, WING_TOP - 2 - ay, STONE, { n: detailed ? 10 : 6, top: ROOF });
 
   // Ionic portico on Georgia St: six columns, entablature, pediment
   const p = PORTICO;
   const cx = (p.x0 + p.x1) / 2;
   const w = p.x1 - p.x0;
   const colH = 11;
-  b.box(cx, PLINTH, p.z, w, 0.5, p.depth, STONE_DARK);
+  const py = detailed ? PLINTH : foot; // far LOD: no plinth under the portico
+  b.box(cx, py, p.z, w, PLINTH + 0.5 - py, p.depth, STONE_DARK);
   for (let i = 0; i < 6; i++) {
     const x = p.x0 + 1.3 + ((w - 2.6) * i) / 5;
-    b.cylinder(x, PLINTH + 0.5, p.z - 0.6, 0.62, 0.55, colH, STONE, { n: detailed ? 8 : 4 });
+    b.cylinder(x, PLINTH + 0.5, p.z - 0.6, 0.62, 0.55, colH, STONE, { n: detailed ? 8 : 4, top: detailed }); // far: cap hidden under the entablature
   }
   b.box(cx, PLINTH + 0.5 + colH, p.z, w + 0.4, 2.0, p.depth + 0.4, STONE_DARK);
   b.gable(cx, PLINTH + 2.5 + colH, p.z, w + 0.4, 3.4, p.depth + 0.4, STONE, { end: shade(STONE, 0.92) });
   if (detailed) {
     // doorway behind the columns, lit at night
     b.box(cx, PLINTH, -32.25, 3.2, 5.2, 0.3, DOOR, { emissive: [0.55, 0.4, 0.22] });
-    // broad steps down to the plaza and the two stone lions
-    b.stairs(cx, 0, p.z - p.depth / 2 - 3.2, w + 6, PLINTH, 6.4, 6, STONE, { rotY: Math.PI });
+    // broad steps down to the plaza and the two stone lions. The plaza lies 0.9-1.6 m under y = 0 here, so the
+    // flight starts 0.15 m under the lowest ground under it (it used to start at y = 0, floating up to 1.6 m with
+    // open sides) and keeps its ~0.27 m risers over a deeper run
+    const sw = w + 6;
+    const sz = p.z - p.depth / 2 - STEPS.depth / 2;
+    let sLo = Infinity;
+    for (let i = 0; i <= 8; i++) {
+      for (let k = 0; k <= 4; k++) sLo = Math.min(sLo, ctx.heightAt(cx - sw / 2 + (sw * i) / 8, sz - STEPS.depth / 2 + (STEPS.depth * k) / 4));
+    }
+    const sy = Math.min(0, sLo - 0.15);
+    b.stairs(cx, sy, sz, sw, PLINTH - sy, STEPS.depth, Math.max(6, Math.round((PLINTH - sy) / STEPS.rise)), STONE, { rotY: Math.PI });
     for (const sx of [-1, 1]) {
       const x = cx + sx * (w / 2 + 4.4);
       const z = p.z - p.depth / 2 - 4.2;
-      b.box(x, 0, z, 2.2, 1.3, 4.2, STONE_DARK); // pedestal
-      b.box(x, 1.3, z + 0.2, 1.2, 1.1, 2.6, STONE); // couchant body
-      b.box(x, 1.3, z - 1.3, 1.3, 1.6, 1.0, STONE); // head and mane
+      // pedestal standing on the plaza: from 0.3 m under its lowest ground to 1.3 m over its highest
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const [ax, az] of [[-1.1, -2.1], [1.1, -2.1], [1.1, 2.1], [-1.1, 2.1], [0, 0]]) {
+        const h = ctx.heightAt(x + ax, z + az);
+        lo = Math.min(lo, h);
+        hi = Math.max(hi, h);
+      }
+      const ly = hi + 1.3;
+      b.box(x, lo - 0.3, z, 2.2, ly - (lo - 0.3), 4.2, STONE_DARK); // pedestal
+      // the lion's boxes run down inside the pedestal (hidden) so their lowest vertices are not read as
+      // geometry floating over the plaza
+      b.box(x, lo - 0.3, z + 0.2, 1.2, ly + 1.1 - (lo - 0.3), 2.6, STONE); // couchant body
+      b.box(x, lo - 0.3, z - 1.3, 1.3, ly + 1.6 - (lo - 0.3), 1.0, STONE); // head and mane
     }
   }
   b.bakeAO({ ground: 0, height: 6, base: 0.72 });
@@ -94,8 +125,8 @@ function construct(ctx, detailed) {
   b.box(d.x, PAV_TOP, d.z, 12.4, 1.2, 12.4, STONE_DARK);
   b.cylinder(d.x, PAV_TOP + 1.2, d.z, d.r, d.r, 2.6, STONE, { n: detailed ? 16 : 8, top: false });
   b.dome(d.x, PAV_TOP + 3.8, d.z, d.r + 0.3, 4.6, COPPER, { n: detailed ? 16 : 8, rings: detailed ? 4 : 2 });
-  b.cylinder(d.x, PAV_TOP + 8.2, d.z, 0.9, 0.9, 1.6, COPPER, { n: 6 });
-  b.cylinder(d.x, PAV_TOP + 9.8, d.z, 1.1, 0, 1.4, COPPER, { n: 6 });
+  b.cylinder(d.x, PAV_TOP + 8.2, d.z, 0.9, 0.9, 1.6, COPPER, { n: detailed ? 6 : 4 });
+  b.cylinder(d.x, PAV_TOP + 9.8, d.z, 1.1, 0, 1.4, COPPER, { n: detailed ? 6 : 4 });
   if (detailed) {
     for (const sx of [-1, 1]) b.light(cx + sx * (w / 2 + 3.5), 4.5, p.z - 5, LAMP, 3.5);
     for (let i = 0; i < 6; i++) b.light(p.x0 + 1.3 + ((w - 2.6) * i) / 5, PLINTH + 0.6, p.z - 2.4, LAMP, 2.2);

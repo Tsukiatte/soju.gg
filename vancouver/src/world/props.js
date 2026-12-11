@@ -34,6 +34,7 @@ const NEAR_V = 1024, NEAR_I = 2048, FAR_V = 256, FAR_I = 512;
 const MAX_NEAR_SLOTS = 448, MAX_FAR_SLOTS = 448;
 const K_NEAR = 0, K_CLOSE = 1, K_MID = 2, K_FAR = 3, K_SKY = 4;
 const MAX_QUADS = 6000;
+const POOL_LIFT = 0.06; // m: lamp light pools above the carriageway (the depth bias is in the decal shader)
 const BUILD_BUDGET_MS = 2.5;
 const SCAN_INTERVAL = 0.2;
 const KNOCK_SPEED = 5; // m/s: above this small props are knocked over instead of acting as walls
@@ -198,6 +199,7 @@ class PropSystem {
     g.setDrawRange(0, 0);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
     this.decals = new THREE.Mesh(g, this.decalMaterial);
+    this.decals.name = 'propDecals';
     this.decals.frustumCulled = false;
     this.decals.matrixAutoUpdate = false;
     this.decals.renderOrder = 3;
@@ -598,14 +600,16 @@ class PropSystem {
     const P = this._dPos, E = this._dExt, C = this._dCol;
     const ox = this.origin.x, oz = this.origin.z;
     let q = 0;
-    const ground = (kind, cx, cy, cz, ax, az, hl, hw, slope, r, g, b, a) => {
+    // flat quad on the ground: u0..u1 along (ax, az) with heights y0..y1, v0..v1 across (units of hl / hw)
+    const ground = (kind, cx, cz, ax, az, hl, hw, u0, u1, y0, y1, v0, v1, r, g, b, a) => {
       if (q >= MAX_QUADS) return;
       const px = -az, pz = ax;
       let i = q * 12, j = q * 16;
       for (let c = 0; c < 4; c++) {
-        const u = c === 0 || c === 3 ? -1 : 1, v = c < 2 ? -1 : 1;
+        const far = !(c === 0 || c === 3);
+        const u = far ? u1 : u0, v = c < 2 ? v0 : v1;
         P[i++] = cx + ax * hl * u + px * hw * v - ox;
-        P[i++] = cy + slope * hl * u;
+        P[i++] = far ? y1 : y0;
         P[i++] = cz + az * hl * u + pz * hw * v - oz;
         E[j] = u; E[j + 1] = v; E[j + 2] = 0; E[j + 3] = kind;
         C[j] = r; C[j + 1] = g; C[j + 2] = b; C[j + 3] = a;
@@ -636,7 +640,12 @@ class PropSystem {
             const l = pr.light, hex = l.hex;
             const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
             sprite(l.x, l.y - 0.06, l.z, 0.62, r, g, b);
-            if (nearVis) ground(1, l.px, l.py + 0.06, l.pz, l.ax, l.az, l.hl, l.hw, l.sl || 0, r, g, b, 0);
+            if (nearVis && l.v1 > l.v0) {
+              // two halves that follow the road profile, cut at the kerb lines (placement.js fitPool)
+              const ym = l.py + POOL_LIFT;
+              ground(1, l.px, l.pz, l.ax, l.az, l.hl, l.hw, -1, 0, l.ya + POOL_LIFT, ym, l.v0, l.v1, r, g, b, 0);
+              ground(1, l.px, l.pz, l.ax, l.az, l.hl, l.hw, 0, 1, ym, l.yb + POOL_LIFT, l.v0, l.v1, r, g, b, 0);
+            }
           }
         }
         if ((kd[K_CLOSE] && kd[K_CLOSE].visible) || (kd[K_MID] && kd[K_MID].visible)) {
@@ -645,7 +654,8 @@ class PropSystem {
             const pr = cs[i];
             if (pr.dead || pr.skip) continue;
             const s = CAR_STYLES[pr.o.style] || CAR_STYLES[0];
-            ground(0, pr.x, pr.y + 0.035, pr.z, Math.sin(pr.yaw), -Math.cos(pr.yaw), s.len / 2 + 0.28, s.w / 2 + 0.22, pr.tilt || 0, 0, 0, 0, 150);
+            const shl = s.len / 2 + 0.28, sy = pr.y + 0.035, sdy = (pr.tilt || 0) * shl;
+            ground(0, pr.x, pr.z, Math.sin(pr.yaw), -Math.cos(pr.yaw), shl, s.w / 2 + 0.22, -1, 1, sy - sdy, sy + sdy, -1, 1, 0, 0, 0, 150);
           }
         }
       }

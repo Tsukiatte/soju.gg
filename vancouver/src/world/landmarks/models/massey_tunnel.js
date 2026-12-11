@@ -10,7 +10,8 @@
 // geometry is pinned to the measured ends of the tube from the road data (OSM way "George Massey
 // Tunnel", both carriageways): PORTALS below are world offsets from the landmark point, road
 // heights in world metres, the outward bearing of the road, and the centre-to-centre spread of the
-// two carriageway centrelines at the tube end (the roads system's two tubes overlap into one box).
+// two carriageway centrelines at the tube end. Since tools/hw99_patch.mjs the two tubes run parallel, 10 m
+// centre to centre, with one 1 m divider between them (the tool prints these values: "PORTAL n / s").
 import { Builder, polyCollider } from '../kit.js';
 
 export const id = 'massey_tunnel';
@@ -24,16 +25,22 @@ const SIGNAL = 0x2a2c2e;
 const WALL_LAMP = [1.0, 0.85, 0.6];
 
 const TUBE_TOP = 5.6; // roads-system tube roof over the road (TUBE_H 5.2 + 0.4)
-const TUBE_SIDE = 5.2; // carriageway centreline -> outer face of the tube wall (4.25 + shelf + wall)
+const TUBE_SIDE = 4.3; // carriageway centreline -> 0.15 m inside the tube's outer wall (inner face 4.5, outer 4.8):
+// with the 0.35 m of half() the headwall piers stand on the wall end, leaving no slit beside the tube
+// rise = how far the tube road climbs from the portal to the back of the control building (BLDG_DEPTH + 0.4 m in;
+// measured with tools/hwf1_rise.mjs: north 2.503-2.507, south 1.134-1.138 world metres, both tubes)
 const PORTALS = [
-  { name: 'north', dx: -239.5, dz: -291, y: 1.65, bearing: 321.5, spread: 6.4 },
-  { name: 'south', dx: 233.5, dz: 295.5, y: 0.6, bearing: 141.5, spread: 8.6 },
+  { name: 'north', dx: -239.7, dz: -290.8, y: 1.65, bearing: 321.3, spread: 10.0, rise: 0.855 },
+  { name: 'south', dx: 233.6, dz: 295.3, y: 0.65, bearing: 141.3, spread: 10.0, rise: 0.486 },
 ];
 const WALL_LEN = 70; // approach retaining walls beyond the headwall
 const WALL_H0 = 6.2; // wall height at the portal
 const WALL_H1 = 1.1; // ... and at its far end
 const BLDG_DEPTH = 24; // control building over the tube mouth, along the road
 const BLDG_H = 14.5; // building roof over the road
+const BLDG_FOOT = 3; // underside of the building's wings beside the tube, over the portal road
+const BLDG_WING = 4; // the building reaches this far beyond half() on each side
+const BLDG_SINK = 0.1; // its part over the tube starts this far below the tube's roof top at the back wall
 const GANTRY_Z = -26; // lane-control gantry, outward of the headwall
 const GANTRY_Y = 6.7; // underside of the gantry beam over the road
 const CRANE_YELLOW = 0xd9a924;
@@ -56,8 +63,18 @@ function portal(b, ctx, P, far) {
   b.box(W + 1.6, -3, -0.4, 3.2, 13, 1.6, CONCRETE);
   b.box(0, TUBE_TOP + 0.2, -0.4, 2 * W + 0.4, 10 - TUBE_TOP - 0.2, 1.6, CONCRETE, { bottom: CONCRETE_DARK });
   b.box(0, 10, -0.5, 2 * W + 7.2, 0.7, 2.2, CONCRETE_DARK);
-  // control / ventilation building over the tube mouth (no floor: the tube runs through it)
-  b.box(0, 3, BLDG_DEPTH / 2 + 0.4, 2 * W + 8, BLDG_H - 3, BLDG_DEPTH, BUILDING, { top: CONCRETE_DARK });
+  // control / ventilation building over the tube mouth. Nothing of it may reach into the tube: as one box from
+  // y = 3 its front and back walls hung 2.2-2.5 m below the tube ceiling across both tubes (the "block in the
+  // centre" seen from inside). Now: the part over the tube starts inside the tube's roof slab at the back wall
+  // (the roof climbs with the road: P.rise), two wings stand beside the tube with their inner faces inside its
+  // outer walls, and a strip behind the lintel closes the wedge between the roof and that part at the front.
+  const zB = BLDG_DEPTH / 2 + 0.4;
+  const base = P.rise + TUBE_TOP - BLDG_SINK;
+  // (floor: where the roofs of the two tubes meet at slightly different heights a hairline crack let the sky show
+  // through the building from the approach; the floor lies in the cavity over the tube roof, never seen otherwise)
+  b.box(0, base, zB, 2 * W + 2 * BLDG_WING, BLDG_H - base, BLDG_DEPTH, BUILDING, { top: CONCRETE_DARK, bottom: CONCRETE_DARK });
+  for (const side of [-1, 1]) b.box(side * (W + BLDG_WING / 2), BLDG_FOOT, zB, BLDG_WING, base - BLDG_FOOT, BLDG_DEPTH, BUILDING, { top: false, bottom: CONCRETE_DARK });
+  b.box(0, TUBE_TOP - 0.2, 0.7, 2 * W + 0.4, base - TUBE_TOP + 0.2, 0.3, CONCRETE_DARK, { top: false });
   if (!far) {
     // [x, z] ends as seen from outside, left first (outward face looks along -z)
     b.windowWall([W + 3.5, 0.4], [-W - 3.5, 0.4], 11, 13.8, BUILDING, { cols: 10, rows: 1, style: 'ribbon', lit: 0.6 });
@@ -89,7 +106,7 @@ function portal(b, ctx, P, far) {
   for (let i = 0; i < lanes.length; i++) {
     const x = lanes[i] * (W - 1.2);
     if (!far) b.box(x, GANTRY_Y - 0.75, GANTRY_Z - 0.1, 1.0, 0.76, 0.5, SIGNAL, { bottom: true });
-    const red = i === 1; // counterflow: one lane closed towards this portal
+    const red = false; // both tubes are one-way now: every lane open
     b.light(x, GANTRY_Y - 0.37, GANTRY_Z - 0.45, red ? [1, 0.1, 0.06] : [0.25, 1.0, 0.4], far ? 2.5 : 1.3, { kind: 'always' });
   }
   // portal floodlights under the lintel edge

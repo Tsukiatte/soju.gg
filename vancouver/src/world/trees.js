@@ -259,6 +259,7 @@ void main() {
 
 const SHADOW_VERTEX = /* glsl */ `
 ${GLSL.uniforms}
+${GLSL.decal}
 uniform vec3 uTreeFocus;
 uniform vec4 uTreeRange;
 varying vec2 vUv;
@@ -268,7 +269,7 @@ void main() {
   float d = distance(worldBase.xz, uTreeFocus.xz) / uTreeRange.z;
   vAlpha = (1.0 - smoothstep(${(SHADOW_RANGE * 0.72).toFixed(1)}, ${SHADOW_RANGE.toFixed(1)}, d)) * (1.0 - 0.8 * uNight) * (1.0 - 0.35 * uWet);
   vUv = uv;
-  gl_Position = projectionMatrix * (modelViewMatrix * (instanceMatrix * vec4(position, 1.0)));
+  gl_Position = projectionMatrix * vsDecalLift(modelViewMatrix * (instanceMatrix * vec4(position, 1.0)), 0.05);
 }`;
 
 const SHADOW_FRAGMENT = /* glsl */ `
@@ -342,9 +343,6 @@ export function createTreeKit() {
     fragmentShader: SHADOW_FRAGMENT,
     transparent: true,
     depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
   });
   const shadowGeometry = new THREE.BufferGeometry();
   shadowGeometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1], 3));

@@ -93,7 +93,8 @@ function construct(ctx, detailed) {
   b.prism(rect(TOWER.x0 - 0.25, TOWER.x1 + 0.25, TOWER.z0 - 0.25, TOWER.z1 + 0.25), TOWER.top - 1, TOWER.top, TRIM, { top: STONE_DARK });
   // sandstone base course on the street faces
   if (detailed) {
-    b.prism(rect(AISLE_W.x0 - 0.2, AISLE_W.x0 + 0.4, AISLE_W.z0 - 0.2, AISLE_W.z1), foot, 1.2, STONE_DARK, { top: TRIM });
+    // round both corners (its end lay in the aisle's z1 face: coplanar)
+    b.prism(rect(AISLE_W.x0 - 0.2, AISLE_W.x0 + 0.4, AISLE_W.z0 - 0.2, AISLE_W.z1 + 0.2), foot, 1.2, STONE_DARK, { top: TRIM });
     b.prism(rect(PORCH.x0 - 0.2, PORCH.x1 + 0.2, PORCH.z1 - 0.4, PORCH.z1 + 0.2), foot, 1.2, STONE_DARK, { top: TRIM });
   }
 
@@ -132,7 +133,8 @@ function construct(ctx, detailed) {
   b.ao = false;
   b.gable(mid(NAVE.x0, NAVE.x1), NAVE.wall, mid(NAVE.z0, NAVE.z1), NAVE.x1 - NAVE.x0, NAVE.ridge, NAVE.z1 - NAVE.z0, ZINC, { axis: 'z', overhang: 0.3, end: STONE });
   b.gable(mid(CHANCEL.x0, CHANCEL.x1), CHANCEL.wall, mid(CHANCEL.z0, CHANCEL.z1) - 0.1, CHANCEL.x1 - CHANCEL.x0, CHANCEL.ridge, CHANCEL.z1 - CHANCEL.z0 - 0.2, ZINC, { axis: 'z', overhang: 0.3, end: STONE });
-  b.gable(mid(CHAPEL.x0, CHAPEL.x1) + 0.15, CHAPEL.wall, mid(CHAPEL.z0, CHAPEL.z1), CHAPEL.x1 - CHAPEL.x0 - 0.3, CHAPEL.ridge, CHAPEL.z1 - CHAPEL.z0, ZINC, { overhang: 0.3, end: STONE });
+  // west gable end 6 cm east of the chapel's west wall plane (it lay in it)
+  b.gable(mid(CHAPEL.x0, CHAPEL.x1) + 0.18, CHAPEL.wall, mid(CHAPEL.z0, CHAPEL.z1), CHAPEL.x1 - CHAPEL.x0 - 0.36, CHAPEL.ridge, CHAPEL.z1 - CHAPEL.z0, ZINC, { overhang: 0.3, end: STONE });
   b.gable(mid(PORCH.x0, PORCH.x1), PORCH.wall, mid(PORCH.z0, PORCH.z1) + 0.1, PORCH.x1 - PORCH.x0, PORCH.ridge, PORCH.z1 - PORCH.z0 - 0.2, ZINC, { axis: 'z', overhang: 0.3, end: STONE });
   leanTo(b, AISLE_W, AISLE_W.x1, AISLE_W.wall, AISLE_W.top, ZINC_DARK);
   leanTo(b, AISLE_E, AISLE_E.x0, AISLE_E.wall, AISLE_E.top, ZINC_DARK);

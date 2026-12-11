@@ -7,7 +7,7 @@
 // Frame: world axes (no `yaw` export). The bottom terminal stands on part
 // mystery_peak_express_base (local -20.7, -117.9); the lift climbs on bearing LIFT_BEARING. Every
 // tower, pole and building is seated with ctx.heightAt (flat in the viewer).
-import { Builder, boxCollider, circleCollider } from '../kit.js';
+import { Builder, boxCollider, circleCollider, polyCollider } from '../kit.js';
 
 export const id = 'mount_seymour';
 
@@ -32,8 +32,29 @@ const TOWER_H = 10;
 const ROPE_HALF = 2.4; // up and down ropes each side of the line
 const CHAIR_STEP = 32;
 const LODGE = { x: 52, z: -72, w: 34, d: 16, rot: 0.55 };
+/** timber base shed of the bottom terminal: the generic building's outline (cleared) grown 0.3 m */
+const SHED = [[-20.4, -107.5], [-13.3, -124.3], [-14.8, -125.8], [-18.9, -127.6], [-21.2, -127.6], [-28.4, -110.8]];
+const SHED_H = 3.4;
 
 const ground = (ctx, x, z) => (ctx.world ? ctx.heightAt(x, z) : 0);
+
+/** polygon moved outwards by d (mitred corners) */
+function grow(poly, d) {
+  const n = poly.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
+  const sg = area > 0 ? 1 : -1;
+  const nrm = (p, q) => {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return [(sg * (q[1] - p[1])) / l, (-sg * (q[0] - p[0])) / l];
+  };
+  return poly.map((p, i) => {
+    const a = nrm(poly[(i + n - 1) % n], p);
+    const c = nrm(p, poly[(i + 1) % n]);
+    const k = d / Math.max(0.3, 1 + a[0] * c[0] + a[1] * c[1]);
+    return [p[0] + (a[0] + c[0]) * k, p[1] + (a[1] + c[1]) * k];
+  });
+}
 
 function lineAt(s, off = 0) {
   const ux = Math.sin(LIFT_BEARING);
@@ -43,6 +64,11 @@ function lineAt(s, off = 0) {
 
 function terminal(b, ctx) {
   const g = ground(ctx, BASE[0], BASE[1]);
+  // base shed under the bullwheel (walls down to the lowest corner on the slope), low hipped roof
+  let gs = g;
+  for (const [x, z] of SHED) gs = Math.min(gs, ground(ctx, x, z));
+  b.prism(SHED, gs - 1.5, g + SHED_H, TIMBER, { top: false });
+  b.prism(grow(SHED, 0.4), g + SHED_H, g + SHED_H + 0.9, ROOF, { taper: 0.7, bottom: TIMBER_DARK });
   b.save().translate(BASE[0], g, BASE[1]).yaw(LIFT_BEARING);
   // bullwheel housing on a steel portal, the loading ramp under it
   for (const sx of [-1, 1]) b.box(sx * 3.4, -1.5, 2, 0.8, 7.5, 0.8, STEEL);
@@ -66,7 +92,7 @@ function liftLine(b, ctx, far) {
     const g = ground(ctx, x, z);
     pts.push({ s, y: g + TOWER_H, g });
     b.save().translate(x, g, z).yaw(LIFT_BEARING);
-    b.cylinder(0, -1.5, 0, 0.42, 0.32, TOWER_H + 1.5, STEEL, { n: 6 });
+    b.cylinder(0, -1.5, 0, 0.42, 0.33, TOWER_H + 0.9, STEEL, { n: 6 }); // ends under the cross-arm (no faces in its planes)
     b.box(0, TOWER_H - 0.6, 0, 2 * ROPE_HALF + 1.6, 0.6, 0.6, STEEL_DARK, { bottom: true });
     if (!far) for (const sx of [-1, 1]) b.box(sx * ROPE_HALF, TOWER_H - 0.15, 0, 0.5, 0.35, 3.2, STEEL_DARK);
     b.restore();
@@ -181,6 +207,7 @@ export function colliders(ctx) {
   }
   const gb = ground(ctx, BASE[0], BASE[1]);
   out.push(...boxCollider(BASE[0], BASE[1], 8.4, 9, gb - 1.5, gb + 4, -LIFT_BEARING));
+  out.push(...polyCollider(SHED, gb - 1.5, gb + SHED_H));
   return out;
 }
 

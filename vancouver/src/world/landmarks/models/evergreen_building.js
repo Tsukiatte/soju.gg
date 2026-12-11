@@ -20,6 +20,8 @@ const GREEN = 0x4d7437;
 const GREEN_DARK = 0x3d5f2c;
 const ROOF = 0x87857f;
 const WARM = [1.0, 0.82, 0.55];
+const STONE = 0x8d877b; // base course under the ground-floor glass
+const GF_CLEAR = 4.0; // ground storey height above the highest pavement (Pender St)
 
 // [top height, outline] per floor, local metres from the landmark point
 const LEVELS = [
@@ -63,6 +65,42 @@ function footY(ctx) {
   return m - 2;
 }
 
+/** highest ground along the base outline (sampled every ~2 m, 0.4 m outside) */
+function topGround(ctx) {
+  let a2 = 0;
+  for (let i = 0; i < BASE.length; i++) {
+    const p = BASE[i];
+    const q = BASE[(i + 1) % BASE.length];
+    a2 += p[0] * q[1] - q[0] * p[1];
+  }
+  const s = Math.sign(a2);
+  const ground = groundFn(ctx);
+  let m = -Infinity;
+  for (let i = 0; i < BASE.length; i++) {
+    const p = BASE[i];
+    const q = BASE[(i + 1) % BASE.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.01) continue;
+    const nx = ((q[1] - p[1]) / len) * s;
+    const nz = (-(q[0] - p[0]) / len) * s;
+    const k = Math.max(1, Math.ceil(len / 2));
+    for (let j = 0; j <= k; j++) {
+      const t = j / k;
+      m = Math.max(m, ground(p[0] + (q[0] - p[0]) * t + nx * 0.4, p[1] + (q[1] - p[1]) * t + nz * 0.4));
+    }
+  }
+  return m;
+}
+
+/**
+ * The whole stack stands on Pender St (the high, south side): the ground storey is GF_CLEAR tall above
+ * the highest pavement, so the at-grade lobby is a full storey and the low harbour side gets a taller,
+ * double-height ground floor instead of a half-buried one. Returns the lift applied to every level.
+ */
+function liftY(ctx) {
+  return Math.max(0, topGround(ctx) + GF_CLEAR - LEVELS[0][0]);
+}
+
 /** planter boxes along the edges of `poly` (roof at y) that the floor above (`above`) leaves open,
  * with a sheet of greenery hanging over the edge below each one */
 function planters(b, poly, above, y) {
@@ -90,27 +128,130 @@ function planters(b, poly, above, y) {
   }
 }
 
+/**
+ * Ground height at local (x, z): the terrain, or the road / sidewalk surface drawn there when the roads
+ * are loaded (the higher of the two), relative to the origin. Sidewalks here sit up to 1.5 m over the
+ * terrain, so sills are measured from them.
+ */
+function groundFn(ctx) {
+  const roads = ctx.roads && ctx.roads.surfaceAt ? ctx.roads : null;
+  const gy = ctx.groundY || 0;
+  const tmp = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null, t: 0, lateral: 0, sidewalk: false };
+  return (x, z) => {
+    let g = ctx.heightAt(x, z);
+    if (!roads || !ctx.toWorld) return g;
+    const [wx, wz] = ctx.toWorld(x, z);
+    try {
+      if (roads.surfaceAt(wx, wz, g + gy + 0.5, tmp) && tmp.y - gy > g) g = tmp.y - gy;
+    } catch {
+      /* roads not ready */
+    }
+    return g;
+  };
+}
+
+/** 1 when the roads around the landmark are loaded (part of the signature, so the model is rebuilt then) */
+function roadsReady(ctx) {
+  const lm = ctx.landmark;
+  return ctx.roads && ctx.roads.readyAround && lm ? (ctx.roads.readyAround(lm.x, lm.z, 160) ? 1 : 0) : 0;
+}
+
+/**
+ * Ground-floor glazing that steps with the street: every wall of `poly` is cut into runs of about
+ * `o.run` metres; each run's sill sits `o.sill` above the highest ground just outside it (terrain or
+ * sidewalk, sampled 0.4 m out about every metre) and its head stays at `head` (at least `o.minH` of glass), so no
+ * shopfront sinks into an uphill pavement and none floats over a downhill one. A base course
+ * 0.12 m proud of the wall (colour `o.base`) runs from `o.foot` up to just under each run's sill.
+ */
+function streetGlass(b, ctx, poly, head, color, o = {}) {
+  let a2 = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    a2 += p[0] * q[1] - q[0] * p[1];
+  }
+  const n = poly.length;
+  const ground = groundFn(ctx);
+  for (let i = 0; i < n; i++) {
+    const p = a2 < 0 ? poly[i] : poly[(i + 1) % n];
+    const q = a2 < 0 ? poly[(i + 1) % n] : poly[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < (o.minLen ?? 2)) continue;
+    const ux = (q[0] - p[0]) / len;
+    const uz = (q[1] - p[1]) / len;
+    const nx = -uz; // outward normal of windowWall(p, q)
+    const nz = ux;
+    const runs = Math.max(1, Math.round(len / (o.run ?? 7)));
+    const at = (t, d = 0) => [p[0] + (q[0] - p[0]) * t + nx * d, p[1] + (q[1] - p[1]) * t + nz * d];
+    const sills = [];
+    for (let r = 0; r < runs; r++) {
+      let g = -Infinity;
+      const ns = Math.max(4, Math.ceil(len / runs));
+      for (let k = 0; k <= ns; k++) {
+        const m = at((r + k / ns) / runs, 0.4);
+        g = Math.max(g, ground(m[0], m[1]));
+      }
+      sills.push(g + (o.sill ?? 0.45));
+    }
+    const off = 0.12;
+    const f = o.foot;
+    for (let r = 0; r < runs; r++) {
+      const y0 = sills[r];
+      const y1 = Math.max(head, y0 + (o.minH ?? 2.4));
+      const cols = Math.max(1, Math.round(len / runs / (o.bay ?? 3)));
+      const A = at(r / runs);
+      const C = at((r + 1) / runs);
+      b.windowWall(A, C, y0, y1, color, { ...o, cols, rows: y1 - y0 > 6 ? 2 : 1, seed: (o.seed ?? 0) + i * 7 + r });
+      if (o.base == null) continue;
+      const Ao = at(r / runs, off);
+      const Co = at((r + 1) / runs, off);
+      const yb = y0 - 0.12;
+      b.quad([Ao[0], f, Ao[1]], [Co[0], f, Co[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [nx, 0, nz] });
+      b.quad([A[0], yb, A[1]], [C[0], yb, C[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [0, 1, 0] });
+      // end caps: full height at the wall ends, only the step between two runs at a joint
+      if (r === 0) b.quad([A[0], f, A[1]], [Ao[0], f, Ao[1]], [Ao[0], yb, Ao[1]], [A[0], yb, A[1]], o.base, { out: [-ux, 0, -uz] });
+      if (r === runs - 1) b.quad([C[0], f, C[1]], [Co[0], f, Co[1]], [Co[0], yb, Co[1]], [C[0], yb, C[1]], o.base, { out: [ux, 0, uz] });
+      else {
+        const yn = sills[r + 1] - 0.12;
+        if (Math.abs(yn - yb) > 0.01) {
+          const lo = Math.min(yb, yn);
+          const hi = Math.max(yb, yn);
+          const s = yb > yn ? 1 : -1; // faces the lower run
+          b.quad([C[0], lo, C[1]], [Co[0], lo, Co[1]], [Co[0], hi, Co[1]], [C[0], hi, C[1]], o.base, { out: [ux * s, 0, uz * s] });
+        }
+      }
+    }
+  }
+}
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
+  const lift = liftY(ctx);
 
   let y0 = foot;
-  LEVELS.forEach(([top, poly], k) => {
+  LEVELS.forEach(([top0, poly], k) => {
+    const top = top0 + lift;
     const last = k === LEVELS.length - 1;
     if (!detailed && k % 2 === 1) return; // far: the sawtooth floors fold into the straight floor above
     b.prism(poly, y0, top, k === 0 ? CONCRETE_DARK : CONCRETE, { top: last ? ROOF : PAVING });
     if (detailed) {
-      const ya = k === 0 ? 0.3 : y0 + 0.1;
-      b.windowRing(poly, ya, top - 0.1, CONCRETE, { style: k === 0 ? 'curtain' : 'ribbon', bay: 2.4, rows: 1, lit: k === 0 ? 0.7 : 0.4, minLen: 2, seed: 3 + k * 7 });
+      if (k === 0) {
+        // ground-floor glass steps with the pavement: sill just above the highest ground of each run
+        streetGlass(b, ctx, poly, top - 0.15, CONCRETE, { style: 'curtain', bay: 2.4, lit: 0.7, minLen: 2, run: 6, seed: 3, base: STONE, foot });
+      } else {
+        b.windowRing(poly, y0 + 0.1, top - 0.1, CONCRETE, { style: 'ribbon', bay: 2.4, rows: 1, lit: 0.4, minLen: 2, seed: 3 + k * 7 });
+      }
       if (!last) planters(b, poly, LEVELS[k + 1][1], top);
     }
     y0 = top;
   });
-  b.prism(PLANT_ROOM, LEVELS[LEVELS.length - 1][0], PLANT_TOP, CONCRETE_DARK, { top: ROOF });
+  const roofY = LEVELS[LEVELS.length - 1][0] + lift;
+  b.prism(PLANT_ROOM, roofY, PLANT_TOP + lift, CONCRETE_DARK, { top: ROOF });
   if (detailed) {
-    b.windowRing(PLANT_ROOM, LEVELS[LEVELS.length - 1][0] + 0.6, PLANT_TOP - 0.8, CONCRETE_DARK, { style: 'ribbon', bay: 2.5, rows: 1, lit: 0.1, minLen: 3, seed: 90 });
+    b.windowRing(PLANT_ROOM, roofY + 0.6, PLANT_TOP + lift - 0.8, CONCRETE_DARK, { style: 'ribbon', bay: 2.5, rows: 1, lit: 0.1, minLen: 3, seed: 90 });
     // Pender St entrance glow (south face)
-    b.light(16.3, 3, 21.6, WARM, 7);
+    b.light(16.3, groundFn(ctx)(16.3, 22.4) + 2.8, 21.6, WARM, 7);
   }
   b.bakeAO({ ground: foot + 2, height: 8, base: 0.72 });
   return b.toObject(detailed ? id : id + ':far');
@@ -126,11 +267,11 @@ export const lod = {
 };
 
 export function signature(ctx) {
-  return String(Math.round(footY(ctx)));
+  return Math.round(footY(ctx)) + ':' + liftY(ctx).toFixed(1) + ':' + roadsReady(ctx);
 }
 
 export function colliders(ctx) {
-  return polyCollider(BASE, footY(ctx), 5);
+  return polyCollider(BASE, footY(ctx), liftY(ctx) + 5);
 }
 
 export const beacon = { x: 5, y: 52, z: 5 };

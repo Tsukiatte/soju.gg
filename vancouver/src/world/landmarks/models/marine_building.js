@@ -83,6 +83,33 @@ function piers(b, poly, y0, y1) {
   }
 }
 
+/**
+ * The lot falls towards the harbour: where the ground in front of an outer wall lies more than 1.8 m under
+ * the first window row (y = 1), one lower row of windows fills the wall down to 0.6 m over that ground.
+ */
+function lowWindows(b, ctx) {
+  const n = OUTLINE.length;
+  const ccw = OUTLINE.reduce((a, p, i) => { const q = OUTLINE[(i + 1) % n]; return a + (p[0] * q[1] - q[0] * p[1]); }, 0) < 0;
+  for (let i = 0; i < n; i++) {
+    const p = OUTLINE[i];
+    const q = OUTLINE[(i + 1) % n];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 3) continue;
+    const a = ccw ? p : q;
+    const c = ccw ? q : p;
+    const nx = -(c[1] - a[1]) / len;
+    const nz = (c[0] - a[0]) / len;
+    let g = -Infinity;
+    for (let k = 0; k <= 6; k++) {
+      const u = k / 6;
+      for (const d of [0.3, 1.5]) g = Math.max(g, ctx.heightAt(a[0] + (c[0] - a[0]) * u + nx * d, a[1] + (c[1] - a[1]) * u + nz * d));
+    }
+    const y0 = g + 0.6;
+    if (1 - y0 < 1.8) continue;
+    b.windowWall(a, c, y0, 1, BRICK, { style: 'punched', cols: Math.max(1, Math.round(len / 1.9)), rows: Math.max(1, Math.round((1 - y0) / 3.3)), lit: 0.35, seed: 40 + i });
+  }
+}
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
@@ -96,6 +123,7 @@ function construct(ctx, detailed) {
   });
   if (detailed) {
     piers(b, TIERS[0].poly, WING_TOP + 1, TIERS[0].top - BAND);
+    lowWindows(b, ctx);
     // arched bronze entrance on Burrard: terracotta surround, lit bronze screen in the opening
     const ar = { openW: 5.4, openH: 6.5, n: 8, rotY: Math.PI / 2 };
     b.archWall(DOOR.x + 0.45, -1, DOOR.z, 9.2, 14, 0.9, TRIM, ar);

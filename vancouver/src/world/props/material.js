@@ -149,9 +149,6 @@ export function createDecalMaterial() {
     transparent: true,
     side: THREE.DoubleSide, // ground quads are wound either way
     depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
     blending: THREE.CustomBlending,
     blendEquation: THREE.AddEquation,
     blendSrc: THREE.OneFactor,
@@ -160,6 +157,7 @@ export function createDecalMaterial() {
     blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `
 ${GLSL.uniforms}
+${GLSL.decal}
 attribute vec4 aExt;   // corner x, corner y (-1..1), sprite radius (m), kind: 0 shadow, 1 light pool, 2 glow sprite
 attribute vec4 aCol;
 uniform float uPixelAngle;
@@ -178,6 +176,8 @@ void main() {
     float s = max(aExt.z, 2.4 * d * uPixelAngle);
     mv.xyz *= max(0.0, 1.0 - 0.7 / max(d, 0.71));   // towards the camera: in front of its own lamp housing
     mv.xy += aExt.xy * s;
+  } else {
+    mv = vsDecalLift(mv, 0.04);   // ground quads: depth bias as a world-space lift (shaderlib GLSL.decal)
   }
   gl_Position = projectionMatrix * mv;
   if (aExt.w > 0.5 && uNight < 0.03) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // lights are off by day

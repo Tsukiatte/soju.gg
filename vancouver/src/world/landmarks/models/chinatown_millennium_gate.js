@@ -6,15 +6,18 @@
 // Placement from the road data: Taylor Street meets West Pender at world (-17166, -7866.5), Pender
 // runs on bearing 105 deg towards Shanghai Alley; the gate stands 18 m east of Taylor. Local x is
 // across the street, local -z along Pender (yaw = the street bearing). The carriageway (two one-way
-// edges, 7.25 + 5.5 m) stays clear: the main columns stand at +-8.6 m on the sidewalks and nothing
-// over the road is lower than 8.4 m. About 1,100 triangles, no far LOD (small, view range 900 m).
+// edges, 7.25 + 5.5 m) stays clear: the carriageway runs from local x -8.1 to +4.9 at the gate (its centre is
+// CX = -1.6 m off the landmark point), so the gate is centred on it; the main columns stand at CX +- 9 m on the
+// sidewalks just behind the kerbs (1.5 m clear of the carriageway), the outer ones near the back of the
+// sidewalk, and nothing over the road is lower than 8.4 m. About 450 triangles near, 270 far.
 import { Builder, boxCollider, shade } from '../kit.js';
 
 export const id = 'chinatown_millennium_gate';
 export const yaw = (105.2 * Math.PI) / 180;
 
-const MAIN_X = 8.6; // main column centres from the street centre line
-const SIDE_X = 10.7; // outer (sidewalk) column centres
+const CX = -1.6; // local x of the carriageway centre (the gate's axis)
+const MAIN_X = 9.0; // main column centres from the gate axis
+const SIDE_X = 11.1; // outer (sidewalk) column centres
 const LINTEL_Y = 8.4; // underside of the main lintel over the carriageway
 const MAIN_EAVE = 11.0;
 const SIDE_EAVE = 6.6;
@@ -51,12 +54,14 @@ function roof(b, cx, y, w, d, h, far) {
 function construct(ctx, far) {
   const b = new Builder();
   let g = 0;
-  for (const x of [-SIDE_X, -MAIN_X, MAIN_X, SIDE_X]) g = Math.min(g, ctx.heightAt(x, 0));
+  for (const x of [-SIDE_X, -MAIN_X, MAIN_X, SIDE_X]) g = Math.min(g, ctx.heightAt(CX + x, 0));
   const y0 = g - 0.3;
+  b.save().translate(CX, 0, 0);
   // columns on carved stone bases
   for (const sx of [-1, 1]) {
     b.box(sx * MAIN_X, y0, 0, 2.0, 1.4 - y0, 2.0, STONE, { taper: [1, 0.9] });
-    b.box(sx * MAIN_X, 1.1, 0, 1.3, MAIN_EAVE - 1.1, 1.3, RED);
+    // top 0.1 m inside the dougong band (its top would lie in the band's top face)
+    b.box(sx * MAIN_X, 1.1, 0, 1.3, MAIN_EAVE - 1.2, 1.3, RED);
     b.box(sx * SIDE_X, y0, 0, 1.5, 1.1 - y0, 1.5, STONE, { taper: [1, 0.9] });
     b.box(sx * SIDE_X, 0.9, 0, 0.95, SIDE_EAVE - 0.9, 0.95, RED);
     // painted lintels between main and side column
@@ -68,21 +73,23 @@ function construct(ctx, far) {
     if (!far) b.box(sx * (MAIN_X - 1.1), LINTEL_Y - 0.6, 0, 1.0, 0.6, 1.0, RED_DARK, { taper: [0.6, 1] });
   }
   // main lintels over the carriageway (lowest underside LINTEL_Y)
-  const span = MAIN_X * 2 + 1.3;
+  // the lintel ends stop 0.1 m inside the main columns (flush ends would lie in the column side faces)
+  const span = MAIN_X * 2 + 1.1;
   b.box(0, LINTEL_Y, 0, span, 0.8, 1.1, BEAM_GREEN);
   b.box(0, LINTEL_Y + 0.8, 0, span, 0.25, 1.2, GOLD);
   b.box(0, LINTEL_Y + 1.05, 0, span, 0.9, 1.0, BEAM_BLUE);
-  b.box(0, LINTEL_Y + 1.95, 0, span, 0.35, 1.3, RED_DARK);
+  b.box(0, LINTEL_Y + 1.95, 0, span, 0.35, 1.4, RED_DARK); // 5 cm proud of the column faces
   // name board, both faces
-  b.box(0, LINTEL_Y + 0.15, 0, 3.8, 1.9, 1.25, GOLD);
+  b.box(0, LINTEL_Y + 0.15, 0, 3.8, 1.9, 1.3, GOLD);
   b.box(0, LINTEL_Y + 0.35, 0, 3.2, 1.5, 1.45, RED_DARK);
   // dougong band under the main roof
-  b.box(0, MAIN_EAVE - 0.7, 0, span + 0.6, 0.7, 1.6, shade(RED, 0.8));
-  roof(b, 0, MAIN_EAVE, span - 0.2, 2.6, 2.4, far);
+  b.box(0, MAIN_EAVE - 0.7, 0, span + 0.8, 0.7, 1.6, shade(RED, 0.8));
+  roof(b, 0, MAIN_EAVE, span, 2.6, 2.4, far);
   if (!far) {
     for (const sx of [-1, 1]) b.light(sx * MAIN_X, LINTEL_Y - 0.4, -0.9, LAMP, 1.6);
     b.bakeAO({ ground: 0, height: 4, base: 0.8 });
   }
+  b.restore();
   return b.toObject(id + (far ? ':far' : ''));
 }
 
@@ -93,13 +100,13 @@ export function build(ctx) {
 export const lod = { distance: 500, far: (ctx) => construct(ctx, true) };
 
 export function signature(ctx) {
-  return String(Math.round(ctx.heightAt(MAIN_X, 0) * 10) + Math.round(ctx.heightAt(-MAIN_X, 0) * 10));
+  return String(Math.round(ctx.heightAt(CX + MAIN_X, 0) * 10) + Math.round(ctx.heightAt(CX - MAIN_X, 0) * 10));
 }
 
 export const colliders = [
-  ...boxCollider(-MAIN_X, 0, 2.0, 2.0, -1, MAIN_EAVE),
-  ...boxCollider(MAIN_X, 0, 2.0, 2.0, -1, MAIN_EAVE),
-  ...boxCollider(-SIDE_X, 0, 1.5, 1.5, -1, SIDE_EAVE),
-  ...boxCollider(SIDE_X, 0, 1.5, 1.5, -1, SIDE_EAVE),
+  ...boxCollider(CX - MAIN_X, 0, 2.0, 2.0, -1, MAIN_EAVE),
+  ...boxCollider(CX + MAIN_X, 0, 2.0, 2.0, -1, MAIN_EAVE),
+  ...boxCollider(CX - SIDE_X, 0, 1.5, 1.5, -1, SIDE_EAVE),
+  ...boxCollider(CX + SIDE_X, 0, 1.5, 1.5, -1, SIDE_EAVE),
 ];
-export const beacon = { x: 0, y: 18, z: 0 };
+export const beacon = { x: CX, y: 18, z: 0 };

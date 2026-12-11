@@ -79,16 +79,180 @@ function footY(ctx) {
   return m - 1.5;
 }
 
-/** window walls on every edge of the wing except the one shared with the tower */
-function wingWindows(b, y0, y1, rows) {
+const ROW_Y0 = 1.2; // the wing's window rows: 1.2 -> 9.4 m in three floors
+const ROW_H = (WING_TOP - 1.3 - ROW_Y0) / 3;
+const PIECE = 6; // wall pieces of at most 6 m step with the ground (the same pieces as groundWalls)
+
+/**
+ * Street-level ground at local (x, z): the terrain at the wall and 0.5 / 1 m out along (nx, nz), or a road /
+ * sidewalk surface drawn there when the roads are loaded (the highest of these), relative to the origin.
+ */
+function groundFn(ctx) {
+  const roads = ctx.roads && ctx.roads.surfaceAt ? ctx.roads : null;
+  const gy = ctx.groundY || 0;
+  const tmp = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null, t: 0, lateral: 0, sidewalk: false };
+  return (x, z, nx = 0, nz = 0) => {
+    let g = -Infinity;
+    for (const d of [0, 0.5, 1]) {
+      const px = x + nx * d;
+      const pz = z + nz * d;
+      const h = ctx.heightAt(px, pz);
+      if (h > g) g = h;
+      if (!roads) continue;
+      const [wx, wz] = ctx.toWorld(px, pz);
+      try {
+        if (roads.surfaceAt(wx, wz, h + gy + 0.5, tmp) && tmp.y - gy > g) g = tmp.y - gy;
+      } catch {
+        /* roads not ready */
+      }
+    }
+    return g;
+  };
+}
+
+/**
+ * Wing windows that step with the ground: every edge except the one shared with the tower is cut into
+ * pieces of at most PIECE m; each piece keeps the three floor rows that start at least 0.2 m above the
+ * highest ground along it (window heads stay on the floor grid). Where the ground has risen more than
+ * 2.2 m under the first kept row (the uphill side towards Georgia / Cardero), an at-grade glass storefront
+ * fills the gap from just above the pavement. A stone base course steps with the lowest window.
+ */
+function wingWindows(b, ctx, foot) {
+  const g = groundFn(ctx);
   const ccw = signedArea(WING) < 0;
   for (let i = 0; i < WING.length; i++) {
     if (i === WING_SHARED) continue;
-    const p = WING[i];
-    const q = WING[(i + 1) % WING.length];
+    const p = ccw ? WING[i] : WING[(i + 1) % WING.length];
+    const q = ccw ? WING[(i + 1) % WING.length] : WING[i];
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (len < 4) continue;
-    b.windowWall(ccw ? p : q, ccw ? q : p, y0, y1, WHITE, { style: 'ribbon', cols: Math.max(1, Math.round(len / 3.2)), rows, lit: 0.35, seed: 40 + i });
+    const ux = (q[0] - p[0]) / len;
+    const uz = (q[1] - p[1]) / len;
+    const nx = -uz; // outward normal of windowWall(p, q)
+    const nz = ux;
+    const parts = edgePieces(ctx, p, q);
+    const tops = []; // base course top / bottom per piece
+    const bots = [];
+    const ends = [];
+    for (let j = 0; j < parts.length; j++) {
+      const [A, C] = parts[j];
+      const pl = Math.hypot(C[0] - A[0], C[1] - A[1]);
+      const steps = Math.max(2, Math.ceil(pl));
+      let hi = -Infinity;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        hi = Math.max(hi, g(A[0] + (C[0] - A[0]) * t, A[1] + (C[1] - A[1]) * t, nx, nz));
+      }
+      const first = Math.max(0, Math.ceil((hi + 0.2 - ROW_Y0) / ROW_H - 1e-6));
+      const y0 = ROW_Y0 + first * ROW_H;
+      const cols = Math.max(1, Math.round(pl / 3.2));
+      const seed = 40 + i * 7 + j;
+      if (first < 3) b.windowWall(A, C, y0, WING_TOP - 1.3, WHITE, { style: 'ribbon', cols, rows: 3 - first, lit: 0.35, seed });
+      let yb = y0; // lowest glass of the piece
+      if (y0 - hi > 2.2) {
+        const s0 = hi + 0.3;
+        b.windowWall(A, C, s0, y0 - 0.15, GLASS_DARK, { style: 'curtain', cols: Math.max(1, Math.round(pl / 2.4)), rows: 1, lit: 0.6, seed: seed + 100 });
+        yb = s0;
+      }
+      tops.push(yb - 0.12);
+      bots.push(lowest(ctx, A, C) - 0.45); // 0.15 m above the bottom of the wall piece behind it
+      ends.push([A, C]);
+    }
+    baseCourse(b, ends, tops, bots, SOFFIT, ux, uz, nx, nz);
+  }
+}
+
+/**
+ * Stone base course 0.12 m proud of the wall along one edge, on piece j from bots[j] (0.5 m under the lowest
+ * ground along it) to tops[j] (just under its glass), so it steps with the street. End caps only where a
+ * piece stands higher than its neighbour (no coplanar caps).
+ */
+function baseCourse(b, ends, tops, bots, color, ux, uz, nx, nz) {
+  const off = 0.12;
+  const o = (P) => [P[0] + nx * off, P[1] + nz * off];
+  const top = (k) => (k >= 0 && k < ends.length && tops[k] > bots[k] + 0.05 ? tops[k] : -Infinity);
+  for (let j = 0; j < ends.length; j++) {
+    const [A, C] = ends[j];
+    const yt = tops[j];
+    const y0 = bots[j];
+    if (yt <= y0 + 0.05) continue;
+    const Ao = o(A);
+    const Co = o(C);
+    b.quad([Ao[0], y0, Ao[1]], [Co[0], y0, Co[1]], [Co[0], yt, Co[1]], [Ao[0], yt, Ao[1]], color, { out: [nx, 0, nz] });
+    b.quad([A[0], yt, A[1]], [C[0], yt, C[1]], [Co[0], yt, Co[1]], [Ao[0], yt, Ao[1]], color, { out: [0, 1, 0] });
+    const ya = Math.max(y0, top(j - 1));
+    const yc = Math.max(y0, top(j + 1));
+    if (yt > ya + 0.01) b.quad([A[0], ya, A[1]], [Ao[0], ya, Ao[1]], [Ao[0], yt, Ao[1]], [A[0], yt, A[1]], color, { out: [-ux, 0, -uz] });
+    if (yt > yc + 0.01) b.quad([C[0], yc, C[1]], [Co[0], yc, Co[1]], [Co[0], yt, Co[1]], [C[0], yt, C[1]], color, { out: [ux, 0, uz] });
+  }
+}
+
+/** lowest terrain along a -> c (sampled every metre), for the bottom of a base course */
+function lowest(ctx, a, c) {
+  return span(ctx, a, c)[0];
+}
+
+/** [lowest, highest] terrain along a -> c, sampled every metre */
+function span(ctx, a, c) {
+  const k = Math.max(2, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1])));
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i <= k; i++) {
+    const h = ctx.heightAt(a[0] + ((c[0] - a[0]) * i) / k, a[1] + ((c[1] - a[1]) * i) / k);
+    lo = Math.min(lo, h);
+    hi = Math.max(hi, h);
+  }
+  return [lo, hi];
+}
+
+/**
+ * An edge p -> q cut into pieces of at most PIECE m, halved again (down to 1.5 m) wherever the terrain along
+ * a piece varies by more than 0.8 m, so a piece's wall bottom (0.6 m under its lowest ground) is never deep
+ * under its uphill end. groundWalls and wingWindows use the same pieces.
+ */
+function edgePieces(ctx, p, q) {
+  const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+  const k = Math.max(1, Math.ceil(len / PIECE));
+  const out = [];
+  const cut = (A, C, l) => {
+    const [lo, hi] = span(ctx, A, C);
+    if (hi - lo > 0.8 && l > 3) {
+      const M = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2];
+      cut(A, M, l / 2);
+      cut(M, C, l / 2);
+    } else out.push([A, C]);
+  };
+  for (let j = 0; j < k; j++) {
+    cut([p[0] + ((q[0] - p[0]) * j) / k, p[1] + ((q[1] - p[1]) * j) / k], [p[0] + ((q[0] - p[0]) * (j + 1)) / k, p[1] + ((q[1] - p[1]) * (j + 1)) / k], len / k);
+  }
+  return out;
+}
+
+/**
+ * Walls that follow the ground: every edge of `poly` cut into edgePieces, each from 0.6 m under
+ * the lowest terrain along it up to yTop, so no corner of the building stands metres under an uphill pavement
+ * (the storeys above start at yTop).
+ */
+function groundWalls(b, ctx, poly, yTop, color) {
+  let a2 = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    a2 += p[0] * q[1] - q[0] * p[1];
+  }
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    const p = a2 < 0 ? poly[i] : poly[(i + 1) % n];
+    const q = a2 < 0 ? poly[(i + 1) % n] : poly[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    const nx = -(q[1] - p[1]) / len;
+    const nz = (q[0] - p[0]) / len;
+    for (const [A, C] of edgePieces(ctx, p, q)) {
+      const y0 = lowest(ctx, A, C) - 0.6;
+      if (y0 >= yTop - 0.05) continue;
+      b.quad([A[0], y0, A[1]], [C[0], y0, C[1]], [C[0], yTop, C[1]], [A[0], yTop, A[1]], color, { out: [nx, 0, nz] });
+    }
   }
 }
 
@@ -97,9 +261,17 @@ function construct(ctx, detailed) {
   const foot = footY(ctx);
 
   // low wing: white walls, ribbon windows, grey roof behind a white fascia
-  b.prism(WING, foot, WING_TOP - 0.9, WHITE, { top: false });
+  if (detailed) {
+    // walls from just under the ground of each piece (the lot rises 5 m towards Georgia St), and a solid
+    // core 0.3 m inside them from 1.55 to 3.1 m that keeps the wing a closed footprint where the uphill walls
+    // start higher (hidden: inside the walls on the low side, under the ground on the high side)
+    groundWalls(b, ctx, WING, WING_TOP - 0.9, WHITE);
+    b.prism(inset(WING, 0.3), 1.55, 3.1, WHITE, { bottom: false });
+  } else {
+    b.prism(WING, foot, WING_TOP - 0.9, WHITE, { top: false });
+  }
   b.prism(WING, WING_TOP - 0.9, WING_TOP, WHITE_SHADE, { top: ROOF });
-  if (detailed) wingWindows(b, 1.2, WING_TOP - 1.3, 3);
+  if (detailed) wingWindows(b, ctx, foot);
 
   if (!detailed) {
     b.prism(TOWER, foot, ROOM_TOP + 0.8, WHITE, { top: false });
@@ -144,9 +316,11 @@ export const lod = {
   far: (ctx) => construct(ctx, false),
 };
 
-/** rebuilt when the terrain arrives (the footing follows the ground) */
+/** rebuilt when the terrain and the roads arrive (the footing and the window steps follow the ground) */
 export function signature(ctx) {
-  return String(Math.round(footY(ctx)));
+  const lm = ctx.landmark;
+  const r = ctx.roads && ctx.roads.readyAround && lm ? (ctx.roads.readyAround(lm.x, lm.z, 160) ? 1 : 0) : 0;
+  return Math.round(footY(ctx)) + ':' + r;
 }
 
 export function colliders(ctx) {

@@ -88,7 +88,8 @@ function construct(ctx, detailed) {
   b.prism(back, foot, LOBBY_TOP - 1.2, BRICK, { top: ROOF });
   // the lobby crosses Ackery's Alley at least 5.8 m above the lane (delivery trucks pass under it)
   const by0 = Math.max(BRIDGE.y0, ...[[BRIDGE.x0, BRIDGE.z0], [BRIDGE.x1, BRIDGE.z0], [BRIDGE.x0, BRIDGE.z1], [BRIDGE.x1, BRIDGE.z1]].map(([x, z]) => ctx.heightAt(x, z) + 5.8));
-  b.box((BRIDGE.x0 + BRIDGE.x1) / 2, by0, (BRIDGE.z0 + BRIDGE.z1) / 2, BRIDGE.x1 - BRIDGE.x0, LOBBY_TOP - 1.6 - by0, BRIDGE.z1 - BRIDGE.z0, BRICK, { top: ROOF, bottom: BRICK_DARK });
+  // roof 10 cm over the top of the hall's corbel band it runs through (it was level with it: coplanar tops)
+  b.box((BRIDGE.x0 + BRIDGE.x1) / 2, by0, (BRIDGE.z0 + BRIDGE.z1) / 2, BRIDGE.x1 - BRIDGE.x0, LOBBY_TOP - 1.5 - by0, BRIDGE.z1 - BRIDGE.z0, BRICK, { top: ROOF, bottom: BRICK_DARK });
   if (detailed) {
     b.windowWall([-52.1, 5.6], [-52.1, 14.4], 7.6, 16, TERRA, { style: 'punched', cols: 3, rows: 2, lit: 0.6, seed: 5 });
     b.windowWall([-52.1, 6.5], [-52.1, 13.5], 0.3, 5.0, 0x3a2a20, { style: 'curtain', cols: 4, rows: 1, lit: 0.95, seed: 6 });

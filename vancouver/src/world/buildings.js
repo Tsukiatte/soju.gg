@@ -94,7 +94,14 @@ void main() {
   }
   vStyle = vec4(aStyle.xyz, aStyle.w / 32.0);
   vUv = uv;
-  gl_Position = projectionMatrix * (modelViewMatrix * lp);
+  // Depth rank per building: overlapping footprints (a podium and its tower, duplicated outlines) put two walls
+  // in one plane, and at night each shows its own lit windows, so the fight is a flickering patch of light. Every
+  // building slides along the view ray (same pixel, see GLSL.decal) by its own share of 0.03 % of the distance,
+  // at most 2 cm (so it never crosses a detail that is honestly 5 cm in front of a wall): one of the two walls
+  // now always wins, by far more than the depth buffer resolves.
+  vec4 mv = modelViewMatrix * lp;
+  mv.xyz *= 1.0 - fract(aStyle.z * 1.0613) * min(3.0e-4, 0.02 / max(length(mv.xyz), 1.0));
+  gl_Position = projectionMatrix * mv;
 }`;
 
 const FRAGMENT = /* glsl */ `

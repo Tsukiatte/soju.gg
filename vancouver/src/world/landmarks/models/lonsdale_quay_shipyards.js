@@ -96,7 +96,7 @@ function seabus(b, ctx, far) {
     b.windowWall([W / 2, L / 2 - 1], [W / 2, -L / 2 + 1], 2.9, 4.4, WHITE, { style: 'ribbon', cols: 10, rows: 1, lit: 1 });
     b.windowWall([-W / 2, -L / 2 + 1], [-W / 2, L / 2 - 1], 2.9, 4.4, WHITE, { style: 'ribbon', cols: 10, rows: 1, lit: 1 });
     b.box(0, 5.4, -3.05, 3.8, 1.1, 0.1, GLASS);
-    b.box(0, 5.4, 2.95, 3.8, 1.1, 0.1, GLASS);
+    b.box(0, 5.4, 3.05, 3.8, 1.1, 0.1, GLASS); // 5 cm proud of the wheelhouse end, like the other one
     for (const z of [-s.len / 2 + 1, s.len / 2 - 1]) b.light(0, 3.5, z, WARM, 3);
   }
   b.restore();

@@ -35,6 +35,7 @@ const VERT = /* glsl */ `
 ${GLSL.uniforms}
 ${GLSL.light}
 ${GLSL.fog}
+${GLSL.decal}
 uniform float uSkidTime;
 attribute vec4 aSkid;      // across, alpha, birth, tint
 varying vec4 vData;        // across, alpha, fog, tint
@@ -50,7 +51,7 @@ void main() {
   vec3 worldPos = (modelMatrix * vec4(position, 1.0)).xyz;
   vLight = vsLight(vec3(0.0, 1.0, 0.0));
   vData = vec4(aSkid.x, a, vsFogFactor(worldPos, cameraPosition, uFogParams.x, uFogParams.y, uFogParams.z), aSkid.w);
-  gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0));
+  gl_Position = projectionMatrix * vsDecalLift(modelViewMatrix * vec4(position, 1.0), 0.03);
 }`;
 
 const FRAG = /* glsl */ `
@@ -99,9 +100,6 @@ export class SkidMarks {
       depthWrite: false,
       depthTest: true,
       side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -4,
     });
     this.mesh = new THREE.Mesh(geo, this.material);
     this.mesh.name = 'fx-skidmarks';

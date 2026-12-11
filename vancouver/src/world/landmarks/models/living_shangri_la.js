@@ -56,7 +56,15 @@ function footY(ctx) {
 
 /** vertical fins standing proud of every long face of `poly` (overlapping the glass by 5 cm) */
 function fins(b, poly, y0, y1, depth, color, o = {}) {
-  const c = centroid(poly);
+  // outward side from the winding (the centroid test picked the inside on the crown's concave notch edge,
+  // burying that fin with its face 1 cm in front of the glass: a coplanar pair)
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  const sg = Math.sign(area) || 1;
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i];
     const e = poly[(i + 1) % poly.length];
@@ -66,14 +74,8 @@ function fins(b, poly, y0, y1, depth, color, o = {}) {
     if (len < FIN_MIN_FACE) continue;
     const ux = ex / len;
     const uz = ez / len;
-    let nx = -uz;
-    let nz = ux;
-    const mx = (a[0] + e[0]) / 2;
-    const mz = (a[1] + e[1]) / 2;
-    if ((mx - c[0]) * nx + (mz - c[1]) * nz < 0) {
-      nx = -nx;
-      nz = -nz;
-    }
+    const nx = uz * sg;
+    const nz = -ux * sg;
     const n = Math.max(1, Math.floor(len / (o.step ?? FIN_STEP)));
     const rotY = Math.atan2(-uz, ux);
     for (let k = 1; k < n; k++) {
@@ -96,7 +98,10 @@ function glassTier(b, poly, y0, y1, detailed, seed) {
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
-  b.prism(OUTLINE, foot, PODIUM_TOP, PODIUM, { top: ROOF });
+  // in the near model the podium walls stop where the cornice band starts and the band carries a soffit (the
+  // walls used to run on inside the band, 2 cm behind its face on the x = -6.7 wall: coplanar faces); the
+  // podium roof it replaces was hidden under the band's top
+  b.prism(OUTLINE, foot, detailed ? PODIUM_TOP - 1.0 : PODIUM_TOP, PODIUM, detailed ? { top: false } : { top: ROOF });
   if (detailed) {
     b.windowRing(OUTLINE, 0.5, PODIUM_TOP - 1.5, PODIUM, { style: 'curtain', bay: 3.2, rows: 2, lit: 0.7, minLen: 4, seed: 1 });
     // cornice band round the podium roof (grown 0.35 m so it never shares a face with the walls)
@@ -107,7 +112,7 @@ function construct(ctx, detailed) {
       const d = Math.hypot(dx, dz) || 1;
       return [p[0] + (dx / d) * 0.35, p[1] + (dz / d) * 0.35];
     });
-    b.prism(grown, PODIUM_TOP - 1.0, PODIUM_TOP + 0.6, shade(PODIUM, 0.82), { top: ROOF });
+    b.prism(grown, PODIUM_TOP - 1.0, PODIUM_TOP + 0.6, shade(PODIUM, 0.82), { top: ROOF, bottom: shade(PODIUM, 0.7) });
     // hotel entrance canopy on the Thurlow (south-east) face, lit underneath
     const A = OUTLINE[16];
     const E = OUTLINE[17];

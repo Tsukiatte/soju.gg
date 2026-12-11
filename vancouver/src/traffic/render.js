@@ -75,13 +75,14 @@ void main() {
 }`;
 
 const SHADOW_VS = /* glsl */ `
+${GLSL.decal}
 varying vec2 vUv;
 varying float vFade;
 void main() {
   vUv = uv;
   vec4 wp = modelMatrix * (instanceMatrix * vec4(position, 1.0));
   vFade = 1.0 - smoothstep(260.0, 420.0, distance(wp.xyz, cameraPosition));
-  gl_Position = projectionMatrix * (viewMatrix * wp);
+  gl_Position = projectionMatrix * vsDecalLift(viewMatrix * wp, 0.04);
 }`;
 
 const SHADOW_FS = /* glsl */ `
@@ -240,9 +241,6 @@ export class TrafficRenderer {
       fragmentShader: SHADOW_FS,
       transparent: true,
       depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -4,
     });
     this.shadowMaterial.name = 'trafficShadow';
     this.shadows = new THREE.InstancedMesh(quad, this.shadowMaterial, CAPACITY);

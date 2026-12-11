@@ -61,8 +61,15 @@ function construct(ctx, detailed) {
       const y0 = Math.max(6, ctx.heightAt(FX - 0.5, z) + 5.8);
       b.box(FX - 0.1, y0, z, 0.7, TOP + 0.4 - y0, 0.7, WHITE, { top: WHITE_DARK });
     }
-    // glazed lobby doors and shop fronts
-    b.windowWall([FX, -11.8], [FX, 11.9], 0.3, 5.0, DARK, { style: 'curtain', cols: 8, rows: 1, lit: 0.95, seed: 5 });
+    // glazed lobby doors and shop fronts in four bays: each bay's threshold sits just above the highest
+    // sidewalk point in front of it (Granville St rises ~1.5 m along the front), heads stay level
+    const GZ = [-11.8, -5.8, 0.05, 5.95, 11.9];
+    for (let i = 0; i < 4; i++) {
+      let hg = -Infinity;
+      for (let k = 0; k <= 6; k++) hg = Math.max(hg, ctx.heightAt(FX - 0.4, GZ[i] + ((GZ[i + 1] - GZ[i]) * k) / 6));
+      const y0 = Math.max(0.3, hg + 0.2);
+      b.windowWall([FX, GZ[i]], [FX, GZ[i + 1]], y0, 5.0, DARK, { style: 'curtain', cols: 2, rows: 1, lit: 0.95, seed: 5 + i });
+    }
     b.windowRing(hall, 2, TOP - 3, HALL, { style: 'punched', bay: 6, rows: 2, lit: 0.2, minLen: 20, seed: 8 });
   }
   b.bakeAO({ ground: foot, height: 7, base: 0.78 });
@@ -72,7 +79,8 @@ function construct(ctx, detailed) {
   const mx = FX - MARQ.d / 2 + 0.1;
   const my = Math.max(MARQ.y0, ...[-MARQ.w / 2, 0, MARQ.w / 2].map((z) => ctx.heightAt(FX - MARQ.d, PY.z + z) + 5.5));
   b.box(mx, my, PY.z, MARQ.d, MARQ.h, MARQ.w, DARK, { bottom: DARK });
-  b.box(mx - 0.15, my + 0.35, PY.z, MARQ.d + 0.3, MARQ.h - 0.7, MARQ.w + 0.3, SIGN, { emissive: BULB, top: false });
+  // sign shell: same street face as before, its back face 5 cm short of the marquee's back face (no coplanar pair)
+  b.box(mx - 0.175, my + 0.35, PY.z, MARQ.d + 0.25, MARQ.h - 0.7, MARQ.w + 0.3, SIGN, { emissive: BULB, top: false });
 
   // pylon (starting just above the marquee): white fin with red letter panels on both faces and blue neon
   // edging, Diana on top

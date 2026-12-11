@@ -64,6 +64,8 @@ const TUBE_SIDE = 3.5; // m beside the tube walls that still count as "in line"
 const TUBE_APPROACH_UP = 6; // m above the roof that still count as "low" on an approach
 const TUBE_JOIN = 60; // portals closer than this belong to the same tube (the two carriageways)
 const TUBE_CUT_INSET = 0.3; // the ground cut inside a tube stops this far inside its outer wall face
+const TUBE_FLAGS = FLAG.TUNNEL | FLAG.OVER_WATER; // an edge drawn as a closed tube
+const TUBE_FLOOR_PAD = 0.5; // m of drivable floor beside a tube carriageway (shelf 0.25 + under the wall)
 
 export function create(game) {
   const sys = new RoadSystem(game);
@@ -95,7 +97,13 @@ class RoadSystem {
           const s = w[i];
           if ((s.x1 < minX && s.x2 < minX) || (s.x1 > maxX && s.x2 > maxX)) continue;
           if ((s.z1 < minZ && s.z2 < minZ) || (s.z1 > maxZ && s.z2 > maxZ)) continue;
-          out[count++] = s;
+          // copy into the caller's scratch slot: the other providers (buildings, props, trees, parked cars) reuse
+          // and overwrite the objects in `out`, so handing out our own segment let the next query turn a tube
+          // wall into a copy of some building wall elsewhere (cars then drove out through the tube wall)
+          let o = out[count];
+          if (!o) o = out[count] = { x1: 0, z1: 0, x2: 0, z2: 0, y0: 0, y1: 0 };
+          o.x1 = s.x1; o.z1 = s.z1; o.x2 = s.x2; o.z2 = s.z2; o.y0 = s.y0; o.y1 = s.y1;
+          count++;
         }
         return count;
       },
@@ -414,7 +422,7 @@ class RoadSystem {
   _load(key, bx, bz) {
     const blk = {
       key, bx, bz, minX: -HALF + bx * BLOCK, minZ: -HALF + bz * BLOCK,
-      state: 'fetch', grid: null, edgeList: [], decoder: null, pending: [], meshes: [],
+      state: 'fetch', grid: null, edgeList: [], decoder: null, pending: [], meshes: [], hidden: null,
       physicsReady: false, announced: false,
     };
     this._blocks.set(key, blk);
@@ -430,6 +438,7 @@ class RoadSystem {
       .then((res) => {
         if (!res || blk.state === 'dead') return;
         blk.grid = res.grid;
+        blk.hidden = res.hidden || null;
         blk.decoder = createRoadDecoder(res.buf);
         blk.pending = res.chunks;
         blk.state = 'decode';
@@ -559,7 +568,12 @@ class RoadSystem {
       style: r.style, extra: r.extra, surface: r.extra & 3, oneway: (r.flags & FLAG.ONEWAY) !== 0,
       name: r.name, block: blk.key,
     };
+    // An edge the mesher leaves out (roadMesh.js hiddenEdges: the dyke tracks hanging in the George Massey Tunnel)
+    // keeps its slot in edgeList (the grid indexes that list) but is not registered: not drawn = not there for
+    // nearest(), surfaceAt(), traffic, parked-lot cars and respawn.
+    const hidden = blk.hidden !== null && blk.hidden[blk.edgeList.length] === 1;
     blk.edgeList.push(e);
+    if (hidden) return;
     this.edges.set(e.id, e);
     this._addNode(e.a, e);
     this._addNode(e.b, e);
@@ -648,6 +662,9 @@ class RoadSystem {
     const act = this._active;
     const yMax = yRef + 1.2;
     let bestY = -Infinity, bestRatio = Infinity, bE = null, bT = 0, bLat = 0, bSide = false, bG = 0, bFx = 0, bFz = 1;
+    let bTube = false;
+    // best carriageway (not walkway) candidate: it replaces a winning deck walkway that lies on it (ramp mouths)
+    let rY = -Infinity, rRatio = Infinity, rE = null, rT = 0, rLat = 0, rG = 0, rFx = 0, rFz = 1;
     for (let bi = 0; bi < act.length; bi++) {
       const g = act[bi].grid;
       if (!g) continue;
@@ -667,9 +684,11 @@ class RoadSystem {
         const px = x - ax, pz = z - az;
         const along = px * fx + pz * fz;
         const lat = pz * fx - px * fz; // metres right of the centreline (right = (-fz, fx))
-        const hw = e.width * 0.5;
+        // a tube's floor slab runs on under the shelf to the wall: without it the outer wheels of a car sliding
+        // along the wall found the river bed 0.25 m beside the carriageway
+        const hw = e.width * 0.5 + ((e.flags & TUBE_FLAGS) === TUBE_FLAGS ? TUBE_FLOOR_PAD : 0);
         const g1 = (p[i3 + 4] - p[i3 + 1]) / l;
-        let y, side = false, ratio;
+        let y, side = false, ratio, cap = false;
         if (along >= 0 && along <= l) {
           const al = lat < 0 ? -lat : lat;
           if (al <= hw) {
@@ -697,6 +716,7 @@ class RoadSystem {
           if (d2 <= hw * hw) {
             y = isEnd ? p[i3 + 1] + g1 * along : before ? p[i3 + 1] : p[i3 + 4];
             ratio = 1 + (before ? -along : along - l) / hw;
+            cap = isEnd;
           } else if (!isEnd && sidewalkAt(e, lat, before ? e.cum[i] : e.cum[i + 1])) {
             y = (before ? p[i3 + 1] : p[i3 + 4]) + SW_HEIGHT;
             side = true;
@@ -704,7 +724,17 @@ class RoadSystem {
           } else continue;
         }
         if (y > yMax) continue;
-        if (y > bestY + 0.01 || (y > bestY - 0.01 && ratio < bestRatio)) {
+        // Inside a closed tube its road is the ground: ribbons that cross the tube's plan above the road (the
+        // dyke tracks over the George Massey Tunnel) do not count for anything below the tube roof. The round cap
+        // beyond the end of a tube edge is not inside the tube: there the approach road is the ground (with the
+        // cap the car rode the tube's extrapolated slope for 4.25 m outside each mouth, up to 0.12 m under the road).
+        const tube = !side && !cap && (e.flags & TUBE_FLAGS) === TUBE_FLAGS && yRef < y + TUBE_TOP;
+        if (!side && ratio <= 1 && (y > rY + 0.01 || (y > rY - 0.01 && ratio < rRatio))) {
+          rY = y; rRatio = ratio; rE = e; rT = e.cum[i] + along; rLat = lat; rG = g1; rFx = fx; rFz = fz;
+        }
+        if (bTube && !tube) continue;
+        if ((tube && !bTube) || y > bestY + 0.01 || (y > bestY - 0.01 && ratio < bestRatio)) {
+          bTube = tube;
           bestY = y;
           bestRatio = ratio;
           bE = e;
@@ -718,6 +748,9 @@ class RoadSystem {
       }
     }
     if (!bE) return false;
+    if (bSide && rE && rE !== bE && isDeck(bE) && bestY - rY < SW_HEIGHT + 0.3 && bestY - rY > -0.3) {
+      bestY = rY; bE = rE; bT = rT; bLat = rLat; bSide = false; bG = rG; bFx = rFx; bFz = rFz;
+    }
     const il = 1 / Math.sqrt(1 + bG * bG);
     out.y = bestY;
     out.nx = -bG * bFx * il;

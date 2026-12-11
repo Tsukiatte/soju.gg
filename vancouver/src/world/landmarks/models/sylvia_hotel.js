@@ -86,18 +86,22 @@ function plinth(b, hAt, yTop, color, seg = 5) {
 }
 
 /**
- * Virginia creeper on one wall, from a to c, outward normal n: overlapping patches (thin slabs, each at its
- * own depth 0.14 .. 0.37 m off the wall so no two faces are coplanar). Three layers: a wide, dense mass
- * climbing from the ground, narrower patches over the middle floors, and a few tongues reaching towards the
- * cornice. density scales the patch count; the patches thin out with height. avoid = [s0, s1]: a stretch
- * of the wall (metres from a) kept clear up to 5 m (a door).
+ * Virginia creeper on one wall, from a to c, outward normal n: overlapping patches (thin slabs). Three layers:
+ * a wide, dense mass climbing from the ground, narrower patches over the middle floors, and a few tongues
+ * reaching towards the cornice. density scales the patch count; the patches thin out with height.
+ * avoid = [s0, s1]: a stretch of the wall (metres from a) kept clear up to 5 m (a door).
+ * Depth: each patch sits on its own layer 0.14 m + k * IVY_STEP off the wall; a patch that overlaps another
+ * (seen face-on) never shares its layer, so no two patch fronts lie in one plane (no z-fighting).
  */
+const IVY_STEP = 0.06;
 function ivyWall(b, a, c, n, seed, hAt, top, density, detailed, avoid = null) {
   const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
   const ux = (c[0] - a[0]) / len;
   const uz = (c[1] - a[1]) / len;
   const rot = Math.atan2(-uz, ux); // box width along the wall
   const count = detailed ? Math.max(3, Math.round((len / 1.5) * density)) : 3;
+  const th = 0.12;
+  const placed = []; // {s0, s1, y0, y1, k} of the patches already emitted
   for (let i = 0; i < count; i++) {
     const k = seed * 1000 + i * 13;
     const layer = detailed ? i % 3 : (i % 3 === 2 ? 1 : 0);
@@ -121,16 +125,21 @@ function ivyWall(b, a, c, n, seed, hAt, top, density, detailed, avoid = null) {
     const half = Math.min(w, len) / 2;
     const s = half + (len - 2 * half) * rnd(k + 4);
     if (avoid && (y0 === null || y0 < 5) && s + half > avoid[0] && s - half < avoid[1]) continue;
-    const off = 0.14 + 0.046 * ((i * 5 + seed) % 6);
-    const th = 0.12;
-    const cx = a[0] + ux * s + n[0] * (off + th / 2);
-    const cz = a[1] + uz * s + n[1] * (off + th / 2);
+    const pa = [a[0] + ux * s, a[1] + uz * s];
     if (y0 === null) {
-      const e0 = [cx - ux * half, cz - uz * half];
-      const e1 = [cx + ux * half, cz + uz * half];
-      y0 = Math.min(hAt(e0[0], e0[1]), hAt(e1[0], e1[1]), hAt(cx, cz)) - 0.3;
+      const e0 = [pa[0] - ux * half, pa[1] - uz * half];
+      const e1 = [pa[0] + ux * half, pa[1] + uz * half];
+      y0 = Math.min(hAt(e0[0], e0[1]), hAt(e1[0], e1[1]), hAt(pa[0], pa[1])) - 0.3;
     }
     if (y1 - y0 < 1) continue;
+    // depth layer: start from the patch's own preferred layer, step out past every overlapping patch's layer
+    const busy = new Set(placed.filter((q) => q.s0 < s + half && q.s1 > s - half && q.y0 < y1 && q.y1 > y0).map((q) => q.k));
+    let kl = (i * 5 + seed) % 6;
+    while (busy.has(kl)) kl++;
+    placed.push({ s0: s - half, s1: s + half, y0, y1, k: kl });
+    const off = 0.14 + IVY_STEP * kl;
+    const cx = pa[0] + n[0] * (off + th / 2);
+    const cz = pa[1] + n[1] * (off + th / 2);
     const r = rnd(k + 5);
     const color = r < 0.1 ? IVY_RED[i % 2] : IVY[(i + seed) % IVY.length];
     b.box(cx, y0, cz, 2 * half, y1 - y0, th, color, { rotY: rot, bottom: false });

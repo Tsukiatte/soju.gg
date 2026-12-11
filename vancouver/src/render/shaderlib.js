@@ -77,6 +77,26 @@ vec3 vsLight(vec3 n) {
   return uSunColor * nl + mix(uGroundAmbient, uSkyAmbient, hemi);
 }
 `,
+  /**
+   * vec4 vsDecalLift(vec4 viewPos, float lift): the depth bias of every flat decal and light pool (blob shadows,
+   * lamp pools, headlight beams, road paint, skid marks, wakes). gl_Position = projectionMatrix * vsDecalLift(mv, L).
+   *
+   * The vertex slides towards the eye along its own view ray, so it lands on the SAME pixel, by the fraction that
+   * equals raising it `lift` metres (plus 3 mm per metre of distance) straight up: ground that stands less than
+   * that above the decal's plane can no longer bury it, and anything taller (kerbs, cars, walls) still hides it.
+   * The bias is a length in the world, not a depth-buffer quantity: it behaves the same with the reversed float
+   * depth buffer and the fallback one, at every resolution, from the chase camera and from straight above (where
+   * glPolygonOffset's slope term is 0 and its "units" are a few float ulps, i.e. nothing). Seen from below the
+   * plane (under a bridge deck) there is no bias at all, so nothing shines through a deck. Do NOT combine it with
+   * material.polygonOffset.
+   */
+  decal: /* glsl */ `
+vec4 vsDecalLift(vec4 mv, float lift) {
+  float h = -dot(viewMatrix[1].xyz, mv.xyz);          // eye height above the vertex (world up in view space)
+  float f = h > 0.02 ? min((lift + 0.003 * length(mv.xyz)) / h, 0.3) : 0.0;
+  return vec4(mv.xyz * (1.0 - f), mv.w);
+}
+`,
   /** vec3 vsEnv(vec3 dir): fake environment colour for a world-space direction (sky gradient / ground) */
   env: /* glsl */ `
 vec3 vsEnv(vec3 d) {
@@ -233,4 +253,21 @@ void main() {
   #include <colorspace_fragment>
 }`,
   });
+}
+
+/**
+ * The same depth bias for a built-in three material (MeshBasicMaterial, ...): patches the vertex shader after
+ * <project_vertex>. Use instead of material.polygonOffset on flat ground decals. Returns the material.
+ */
+export function applyDecalLift(material, lift = 0.04) {
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    if (prev) prev.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', `${GLSL.decal}\nvoid main() {`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n  mvPosition = vsDecalLift(mvPosition, ${lift.toFixed(4)});\n  gl_Position = projectionMatrix * mvPosition;`);
+  };
+  material.customProgramCacheKey = () => 'decalLift' + lift.toFixed(4);
+  material.polygonOffset = false;
+  return material;
 }

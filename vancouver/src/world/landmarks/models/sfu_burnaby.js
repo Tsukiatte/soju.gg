@@ -50,6 +50,61 @@ const rect = (cx, cz, hu, hv) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c
   [cx + U[0] * a * hu + V[0] * c * hv, cz + U[1] * a * hu + V[1] * c * hv]);
 const POND = rect(C[0] - V[0] * -27, C[1] - V[1] * -27, 30, 4.5);
 
+/**
+ * Terrain-following ground storey: every wall of poly is cut into pieces over which the ground varies by at most
+ * ~1.5 m; each piece is a wall quad from 0.5 m under the lowest ground along it up to yTop, and gets its window
+ * bands from bands[k].fn(highest ground along it) -> [y0, y1, rows] | null (walls at least bands[k].minLen long).
+ * The caller draws the rest of the wall from yTop up. skip(i): leave out edge i -> i + 1 entirely.
+ */
+function groundStorey(b, ctx, poly, yTop, color, bands, skip) {
+  const n = poly.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
+  const ccw = area < 0; // same rule as kit windowRing: a -> c seen from outside, a on the left
+  for (let i = 0; i < n; i++) {
+    if (skip && skip(i)) continue;
+    const p = ccw ? poly[i] : poly[(i + 1) % n];
+    const q = ccw ? poly[(i + 1) % n] : poly[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    const nx = -(q[1] - p[1]) / len;
+    const nz = (q[0] - p[0]) / len;
+    const ns = Math.max(2, Math.ceil(len / 2));
+    const g = [];
+    for (let j = 0; j <= ns; j++) g.push(ctx.heightAt(p[0] + ((q[0] - p[0]) * j) / ns, p[1] + ((q[1] - p[1]) * j) / ns));
+    const k = Math.min(8, Math.max(1, Math.ceil((Math.max(...g) - Math.min(...g)) / 1.5)));
+    for (let m = 0; m < k; m++) {
+      const gs = g.slice(Math.floor((ns * m) / k), Math.ceil((ns * (m + 1)) / k) + 1);
+      const a = [p[0] + ((q[0] - p[0]) * m) / k, p[1] + ((q[1] - p[1]) * m) / k];
+      const c = [p[0] + ((q[0] - p[0]) * (m + 1)) / k, p[1] + ((q[1] - p[1]) * (m + 1)) / k];
+      const yb = Math.min(...gs) - 0.5;
+      if (yTop > yb) b.quad([a[0], yb, a[1]], [c[0], yb, c[1]], [c[0], yTop, c[1]], [a[0], yTop, a[1]], color, { out: [nx, 0, nz] });
+      bands.forEach((bd, bi) => {
+        if (len < (bd.minLen ?? 3)) return;
+        const r = bd.fn(Math.max(...gs));
+        if (!r) return;
+        const cols = Math.max(1, Math.round(len / k / (bd.bay ?? 3.2)));
+        b.windowWall(a, c, r[0], r[1], bd.color, { ...bd, cols, rows: r[2], seed: (bd.seed ?? 0) + i * 7 + m + bi });
+      });
+    }
+  }
+}
+
+/** the ring sits on a ridge (ground inside the court and under the east wing is 2-4 m above the origin): the whole
+ * building is raised so the oversailing first floor keeps >= 2.5 m clear over the ground under its edge */
+function lift(ctx) {
+  let g = -Infinity;
+  for (const poly of [grow(OUTER, LEDGE), grow(COURT, -LEDGE)]) {
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const c = poly[(i + 1) % poly.length];
+      const n = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 5));
+      for (let k = 0; k <= n; k++) g = Math.max(g, ctx.heightAt(a[0] + ((c[0] - a[0]) * k) / n, a[1] + ((c[1] - a[1]) * k) / n));
+    }
+  }
+  return Math.min(4, Math.max(0, Math.round((g + 2.5 - (BODY_Y - 0.7)) * 10) / 10));
+}
+
 function footY(ctx) {
   let m = 0;
   for (const p of OUTER) m = Math.min(m, ctx.heightAt(p[0], p[1]));
@@ -72,42 +127,61 @@ function columns(poly) {
 function construct(ctx, far) {
   const b = new Builder();
   const foot = footY(ctx);
+  const L = lift(ctx);
+  const BY = BODY_Y + L;
+  const RY = ROOF_Y + L;
   // the concrete ring, grown GROW m round the generic building that is still drawn on this outline
   // (replace: false), so that building stays hidden inside it
   const out = grow(OUTER, GROW);
   const court = grow(COURT, -GROW);
-  b.prism(out, foot, ROOF_Y, CONCRETE, { top: false, holes: [court] });
+  if (far) b.prism(out, foot, RY, CONCRETE, { top: false, holes: [court] });
+  else {
+    // outer walls: a ground storey per wall piece (the ridge falls ~10 m to the west) with the glazed ground
+    // floor from just above the ground there, then the ring from the overhang up; courtyard walls as before
+    groundStorey(b, ctx, out, BY - 0.7, CONCRETE, [{ color: GLASS, style: 'curtain', bay: 4.5, lit: 0.65, minLen: 20, seed: 4,
+      fn: (gm) => (BY - 1 - gm - 0.3 >= 1.5 ? [gm + 0.3, BY - 1, 1] : null) }]);
+    b.prism(out, BY - 0.7, RY, CONCRETE, { top: false });
+    b.prism([court[0], court[0], court[0]], foot, RY, CONCRETE, { top: false, holes: [court] }); // hole walls only
+  }
   // first-floor overhang: the upper storeys oversail a glazed ground floor carried on a column line
-  b.prism(grow(OUTER, LEDGE), BODY_Y - 0.7, BODY_Y, CONCRETE_DARK, { bottom: true, holes: [grow(COURT, -LEDGE)] });
-  b.prism(grow(OUTER, GROW + 0.7), ROOF_Y, ROOF_Y + CORNICE, CONCRETE_DARK, { top: ROOF, holes: [grow(COURT, -GROW - 0.7)] });
+  b.prism(grow(OUTER, LEDGE), BY - 0.7, BY, CONCRETE_DARK, { bottom: true, holes: [grow(COURT, -LEDGE)] });
+  b.prism(grow(OUTER, GROW + 0.7), RY, RY + CORNICE, CONCRETE_DARK, { top: ROOF, holes: [grow(COURT, -GROW - 0.7)] });
   if (!far) {
     // glazed ground floor and deep horizontal window bands on both faces of the ring
-    b.windowRing(out, 0.3, BODY_Y - 1, GLASS, { style: 'curtain', bay: 4.5, rows: 1, lit: 0.65, minLen: 20, seed: 4 });
-    b.windowRing(court, 0.3, BODY_Y - 1, GLASS, { style: 'curtain', bay: 4.5, rows: 1, lit: 0.65, minLen: 20, seed: 8 });
-    b.windowRing(out, BODY_Y + 1.4, ROOF_Y - 1.2, CONCRETE, { style: 'ribbon', bay: 4.5, rows: 2, lit: 0.5, minLen: 20 });
-    b.windowRing(court, BODY_Y + 1.4, ROOF_Y - 1.2, CONCRETE, { style: 'ribbon', bay: 4.5, rows: 2, lit: 0.5, minLen: 20, seed: 11 });
+    b.windowRing(court, 0.3, BY - 1, GLASS, { style: 'curtain', bay: 4.5, rows: 1, lit: 0.65, minLen: 20, seed: 8 });
+    b.windowRing(out, BY + 1.4, RY - 1.2, CONCRETE, { style: 'ribbon', bay: 4.5, rows: 2, lit: 0.5, minLen: 20 });
+    b.windowRing(court, BY + 1.4, RY - 1.2, CONCRETE, { style: 'ribbon', bay: 4.5, rows: 2, lit: 0.5, minLen: 20, seed: 11 });
     // columns under the overhang on both faces
     for (const [poly, d] of [[OUTER, LEDGE - 0.7], [COURT, -(LEDGE - 0.7)]]) {
       for (const [x, z] of columns(grow(poly, d))) {
         const g = Math.min(0, ctx.heightAt(x, z)) - 1;
-        b.box(x, g, z, 0.9, BODY_Y - 0.7 - g + 0.05, 0.9, CONCRETE, { top: false });
+        b.box(x, g, z, 0.9, BY - 0.7 - g + 0.05, 0.9, CONCRETE, { top: false });
       }
     }
     // roof plant boxes on the north and south wings
-    b.prism(rect(C[0] - V[0] * 62, C[1] - V[1] * 62, 10, 4), ROOF_Y + CORNICE, ROOF_Y + CORNICE + 2.2, CONCRETE_DARK);
-    b.prism(rect(C[0] + V[0] * 62, C[1] + V[1] * 62, 14, 4), ROOF_Y + CORNICE, ROOF_Y + CORNICE + 2.2, CONCRETE_DARK);
+    b.prism(rect(C[0] - V[0] * 62, C[1] - V[1] * 62, 10, 4), RY + CORNICE, RY + CORNICE + 2.2, CONCRETE_DARK);
+    b.prism(rect(C[0] + V[0] * 62, C[1] + V[1] * 62, 14, 4), RY + CORNICE, RY + CORNICE + 2.2, CONCRETE_DARK);
   }
   b.bakeAO({ ground: 0, height: 6, base: 0.7 });
 
   // reflecting pond: a concrete kerb and the water just inside it
-  const [px, pz] = centroid(POND);
-  const pg = ctx.heightAt(px, pz);
+  // (the court slopes along the pond: water level at the highest ground under the kerb, kerb down below the lowest)
+  const kerb = grow2(POND, 1.2);
+  let pg = -Infinity;
+  let pl = Infinity;
+  for (let i = 0; i < 4; i++) {
+    for (let k = 0; k < 6; k++) {
+      const h = ctx.heightAt(kerb[i][0] + ((kerb[(i + 1) % 4][0] - kerb[i][0]) * k) / 6, kerb[i][1] + ((kerb[(i + 1) % 4][1] - kerb[i][1]) * k) / 6);
+      pg = Math.max(pg, h);
+      pl = Math.min(pl, h);
+    }
+  }
   b.ao = false;
-  b.prism(grow2(POND, 1.2), pg - 1, pg + 0.45, CONCRETE, { top: false });
-  b.prism(POND, pg - 1, pg + 0.3, WATER, { top: WATER });
+  b.prism(kerb, pl - 1, pg + 0.45, CONCRETE, { top: false });
+  b.prism(POND, pl - 1, pg + 0.3, WATER, { top: WATER });
   // night: lamps along the courtyard side of the ring
-  if (!far) for (const [x, z] of columns(grow(COURT, 3)).filter((_, i) => i % 3 === 0)) b.light(x, BODY_Y - 0.6, z, LAMP, 3);
-  else for (const [x, z] of grow(OUTER, 2)) b.light(x, ROOF_Y, z, LAMP, 8);
+  if (!far) for (const [x, z] of columns(grow(COURT, 3)).filter((_, i) => i % 3 === 0)) b.light(x, BY - 0.6, z, LAMP, 3);
+  else for (const [x, z] of grow(OUTER, 2)) b.light(x, RY, z, LAMP, 8);
   return b.toObject(far ? id + ':far' : id);
 }
 
@@ -130,7 +204,7 @@ export function build(ctx) {
 export const lod = { distance: 900, far: (ctx) => construct(ctx, true) };
 
 export function signature(ctx) {
-  return String(Math.round(footY(ctx)));
+  return Math.round(footY(ctx)) + ':' + lift(ctx);
 }
 
 /** cars hit the glazed ground-floor walls */

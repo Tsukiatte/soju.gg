@@ -35,11 +35,130 @@ const SOUTH = [[-33.7, 33.2], [-33.7, 37.8], [-36.8, 38], [-37.4, 62.7], [-34.9,
   [36.2, 33.1]]; // part 99
 const SOUTH_TOP = 100;
 const PLINTH = 4.8; // recessed ground floor height
+const SHOP_HEAD = 4.4; // shopfront head (the glass steps with the street below it)
+const CANOPY_W = 24;
 
 function footY(ctx) {
   let m = 0;
   for (const p of PODIUM) m = Math.min(m, ctx.heightAt(p[0], p[1]));
   return m - 2;
+}
+
+/**
+ * Street-level ground at local (x, z): the terrain at the wall and 0.5 / 1 m out along (nx, nz), or a road /
+ * sidewalk surface drawn there when the roads are loaded (the highest of these), relative to the origin.
+ */
+function groundFn(ctx) {
+  const roads = ctx.roads && ctx.roads.surfaceAt ? ctx.roads : null;
+  const gy = ctx.groundY || 0;
+  const tmp = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null, t: 0, lateral: 0, sidewalk: false };
+  return (x, z, nx = 0, nz = 0) => {
+    let g = -Infinity;
+    for (const d of [0, 0.5, 1]) {
+      const px = x + nx * d;
+      const pz = z + nz * d;
+      const h = ctx.heightAt(px, pz);
+      if (h > g) g = h;
+      if (!roads) continue;
+      const [wx, wz] = ctx.toWorld(px, pz);
+      try {
+        if (roads.surfaceAt(wx, wz, h + gy + 0.5, tmp) && tmp.y - gy > g) g = tmp.y - gy;
+      } catch {
+        /* roads not ready */
+      }
+    }
+    return g;
+  };
+}
+
+/** highest street-level ground along a -> c (sampled every metre), with the outward normal n */
+function highest(g, a, c, n) {
+  const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+  const k = Math.max(2, Math.ceil(len));
+  let m = -Infinity;
+  for (let i = 0; i <= k; i++) m = Math.max(m, g(a[0] + ((c[0] - a[0]) * i) / k, a[1] + ((c[1] - a[1]) * i) / k, n[0], n[1]));
+  return m;
+}
+
+/**
+ * The glazed ground floor, stepping with the streets (the block falls 4.8 m from Homer / Dunsmuir to
+ * Hamilton / Georgia): every podium wall is cut into pieces of about 8 m; each piece's sill sits 0.3 m above
+ * the highest pavement along it and its head stays at SHOP_HEAD (at least 2 m of glass, never into the
+ * precast above). On the low side the glass runs down to the pavement in two rows (a full-height lobby
+ * front) instead of leaving a blank dark wall.
+ */
+/**
+ * Stone base course 0.12 m proud of the wall along one edge, on piece j from bots[j] (0.5 m under the lowest
+ * ground along it) to tops[j] (just under its glass), so it steps with the street. End caps only where a
+ * piece stands higher than its neighbour (no coplanar caps).
+ */
+function baseCourse(b, ends, tops, bots, color, ux, uz, nx, nz) {
+  const off = 0.12;
+  const o = (P) => [P[0] + nx * off, P[1] + nz * off];
+  const top = (k) => (k >= 0 && k < ends.length && tops[k] > bots[k] + 0.05 ? tops[k] : -Infinity);
+  for (let j = 0; j < ends.length; j++) {
+    const [A, C] = ends[j];
+    const yt = tops[j];
+    const y0 = bots[j];
+    if (yt <= y0 + 0.05) continue;
+    const Ao = o(A);
+    const Co = o(C);
+    b.quad([Ao[0], y0, Ao[1]], [Co[0], y0, Co[1]], [Co[0], yt, Co[1]], [Ao[0], yt, Ao[1]], color, { out: [nx, 0, nz] });
+    b.quad([A[0], yt, A[1]], [C[0], yt, C[1]], [Co[0], yt, Co[1]], [Ao[0], yt, Ao[1]], color, { out: [0, 1, 0] });
+    const ya = Math.max(y0, top(j - 1));
+    const yc = Math.max(y0, top(j + 1));
+    if (yt > ya + 0.01) b.quad([A[0], ya, A[1]], [Ao[0], ya, Ao[1]], [Ao[0], yt, Ao[1]], [A[0], yt, A[1]], color, { out: [-ux, 0, -uz] });
+    if (yt > yc + 0.01) b.quad([C[0], yc, C[1]], [Co[0], yc, Co[1]], [Co[0], yt, Co[1]], [C[0], yt, C[1]], color, { out: [ux, 0, uz] });
+  }
+}
+
+/** lowest terrain along a -> c (sampled every metre), for the bottom of a base course */
+function lowest(ctx, a, c) {
+  const k = Math.max(2, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1])));
+  let m = Infinity;
+  for (let i = 0; i <= k; i++) m = Math.min(m, ctx.heightAt(a[0] + ((c[0] - a[0]) * i) / k, a[1] + ((c[1] - a[1]) * i) / k));
+  return m;
+}
+
+function shopfronts(b, ctx, foot) {
+  const g = groundFn(ctx);
+  let a2 = 0;
+  for (let i = 0; i < PODIUM.length; i++) {
+    const p = PODIUM[i];
+    const q = PODIUM[(i + 1) % PODIUM.length];
+    a2 += p[0] * q[1] - q[0] * p[1];
+  }
+  const n = PODIUM.length;
+  for (let i = 0; i < n; i++) {
+    const p = a2 < 0 ? PODIUM[i] : PODIUM[(i + 1) % n];
+    const q = a2 < 0 ? PODIUM[(i + 1) % n] : PODIUM[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const nrm = [-(q[1] - p[1]) / len, (q[0] - p[0]) / len]; // outward normal of windowWall(p, q)
+    const k = Math.max(1, Math.round(len / 8));
+    const tops = [];
+    const bots = [];
+    const ends = [];
+    for (let j = 0; j < k; j++) {
+      const A = [p[0] + ((q[0] - p[0]) * j) / k, p[1] + ((q[1] - p[1]) * j) / k];
+      const C = [p[0] + ((q[0] - p[0]) * (j + 1)) / k, p[1] + ((q[1] - p[1]) * (j + 1)) / k];
+      const y0 = highest(g, A, C, nrm) + 0.3;
+      const y1 = Math.min(PLINTH - 0.15, Math.max(SHOP_HEAD, y0 + 2.0));
+      tops.push(y0 - 0.12);
+      bots.push(Math.max(foot, lowest(ctx, A, C) - 0.5));
+      ends.push([A, C]);
+      if (y1 - y0 < 1.2) continue;
+      b.windowWall(A, C, y0, y1, BAND, { style: 'curtain', cols: Math.max(1, Math.round(len / k / 6)), rows: y1 - y0 > 5.5 ? 2 : 1, lit: 0.7, seed: 1 + i * 17 + j });
+    }
+    baseCourse(b, ends, tops, bots, PRECAST_DARK, (q[0] - p[0]) / len, (q[1] - p[1]) / len, nrm[0], nrm[1]);
+  }
+}
+
+/** height of the Georgia St entrance canopy: 5.6 m clear of the highest pavement under it */
+function canopyY(ctx) {
+  const g = groundFn(ctx);
+  let m = -Infinity;
+  for (let x = -CANOPY_W / 2; x <= CANOPY_W / 2; x += 1) for (const z of [68.8, 70, 71.3]) m = Math.max(m, g(x, z));
+  return Math.max(5.2, m + 5.6);
 }
 
 function construct(ctx, detailed) {
@@ -51,7 +170,7 @@ function construct(ctx, detailed) {
   b.prism(PODIUM, PLINTH, POD_TOP - 1, PRECAST, { top: false });
   b.prism(PODIUM, POD_TOP - 1, POD_TOP, PRECAST_DARK, { top: GREEN });
   if (detailed) {
-    b.windowRing(PODIUM, 0.4, PLINTH - 0.4, BAND, { style: 'curtain', bay: 6, rows: 1, lit: 0.7, minLen: 4, seed: 1 });
+    shopfronts(b, ctx, foot);
     b.windowRing(PODIUM, PLINTH + 1.2, POD_TOP - 1.6, PRECAST, { style: 'ribbon', bay: 3.2, rows: 6, lit: 0.4, minLen: 4, seed: 3 });
     // precast pilasters every 9.5 m on the long Homer / Hamilton walls and the street ends
     for (let z = -63; z <= 64; z += 9.5) {
@@ -67,9 +186,10 @@ function construct(ctx, detailed) {
       b.cylinder(x, POD_TOP, z, 0.25, 0.25, 2.4, 0x5a4632, { n: 4 });
       b.cylinder(x, POD_TOP + 2.2, z, 2.4, 0.3, 4.2, GREEN_DARK, { n: 6 });
     }
-    // Georgia St entrance canopy (above 4 m)
-    b.box(0, 5.2, 69.8, 24, 0.5, 3, FRAME, { emissive: [0.3, 0.28, 0.22] });
-    b.light(0, 4.4, 70.5, WARM, 8);
+    // Georgia St entrance canopy (5.6 m clear of the sloping pavement)
+    const cy = canopyY(ctx);
+    b.box(0, cy, 69.8, CANOPY_W, 0.5, 3, FRAME, { emissive: [0.3, 0.28, 0.22] });
+    b.light(0, cy - 0.8, 70.5, WARM, 8);
   }
 
   // the two office towers on the roof
@@ -97,8 +217,11 @@ export const lod = {
   far: (ctx) => construct(ctx, false),
 };
 
+/** rebuilt when the terrain and the roads arrive (the footing and the shopfront steps follow the ground) */
 export function signature(ctx) {
-  return String(Math.round(footY(ctx)));
+  const lm = ctx.landmark;
+  const r = ctx.roads && ctx.roads.readyAround && lm ? (ctx.roads.readyAround(lm.x, lm.z, 160) ? 1 : 0) : 0;
+  return Math.round(footY(ctx)) + ':' + r;
 }
 
 export function colliders(ctx) {

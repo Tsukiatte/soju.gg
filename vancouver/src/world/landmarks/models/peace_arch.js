@@ -35,18 +35,27 @@ function flag(b, x, kind) {
   const y0 = 20.2;
   b.mast(x, y0, 0, pole, 0.09, POLE, { r1: 0.06, n: 5 });
   b.cylinder(x, y0 + pole, 0, 0.14, 0.14, 0.2, POLE, { n: 5 });
-  // the flag flies towards +x from the pole top (fields 0.08 thick, details 0.14: never coplanar)
+  // the flag flies towards +x from the pole top. The fields are tiled from blocks that only touch at
+  // their edges (no block lies on another); the leaf sits 5 cm proud of the white field.
   const fy = y0 + pole - 1.9;
   const fw = 3.0;
   const fh = 1.6;
+  const x0 = x + 0.1;
   if (kind === 'ca') {
-    b.box(x + fw / 2 + 0.1, fy, 0, fw, fh, 0.08, FLAG_WHITE);
-    for (const s of [0, 1]) b.box(x + 0.1 + fw / 8 + s * (fw * 0.75), fy - 0.02, 0, fw / 4, fh + 0.04, 0.14, RED);
-    b.box(x + fw / 2 + 0.1, fy + fh * 0.3, 0, fw * 0.2, fh * 0.4, 0.14, RED); // leaf, as a plain block
+    for (const s of [0, 1]) b.box(x0 + fw / 8 + s * (fw * 0.75), fy, 0, fw / 4, fh, 0.14, RED);
+    b.box(x0 + fw / 2, fy, 0, fw / 2, fh, 0.08, FLAG_WHITE);
+    b.box(x0 + fw / 2, fy + fh * 0.3, 0, fw * 0.2, fh * 0.4, 0.18, RED); // leaf, as a plain block
   } else {
-    b.box(x + fw / 2 + 0.1, fy, 0, fw, fh, 0.08, FLAG_WHITE);
-    for (let k = 0; k < 4; k++) b.box(x + fw / 2 + 0.1, fy + k * (fh / 3.5), 0, fw, fh / 7, 0.12, RED);
-    b.box(x + 0.1 + fw * 0.2, fy + fh * 0.48, 0, fw * 0.4, fh * 0.54, 0.16, NAVY);
+    // 7 stripes (red at the bottom and top); the navy canton covers the upper 4 at the hoist
+    const sh = fh / 7;
+    const cw = fw * 0.4;
+    for (let k = 0; k < 7; k++) {
+      const c = k % 2 ? FLAG_WHITE : RED;
+      const top = k === 6 ? undefined : false; // inner tops are covered by the stripe above
+      if (k < 3) b.box(x0 + fw / 2, fy + k * sh, 0, fw, sh, 0.1, c, { top });
+      else b.box(x0 + cw + (fw - cw) / 2, fy + k * sh, 0, fw - cw, sh, 0.1, c, { top });
+    }
+    b.box(x0 + cw / 2, fy + 3 * sh, 0, cw, 4 * sh, 0.1, NAVY);
   }
 }
 

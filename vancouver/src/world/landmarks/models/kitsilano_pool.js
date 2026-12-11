@@ -30,6 +30,13 @@ const DECK_RING = [[-80, 3], [-76, -15], [-62, -23], [-30, -25], [0, -25], [30, 
 /** bathhouse: the Overture footprint (simplified), pushed 0.4 m outwards */
 const HOUSE_POLY = [[16.8, 22.0], [17.0, 24.8], [63.3, 20.7], [62.4, 10.3], [40.4, 6.5], [29.6, 7.9], [27.7, 17.9], [22.8, 21.1]];
 const HOUSE_TOP = 4.6;
+/** Kitsilano Showboat stage on the south deck edge: the generic building's outline (simplified, grown
+ *  0.3 m; the generic itself is cleared), a white platform with a navy band and a backdrop on the south */
+const SHOWBOAT = [[-23.1, 16.3], [-23.4, 22.2], [-19.7, 26.8], [-6.4, 29.4], [-2.5, 28.6], [0.9, 19.8], [-3.0, 16.3], [-17.5, 14.6]];
+const SHOWBOAT_FAR = [[-23.4, 16.0], [-23.4, 22.4], [-19.6, 27.0], [-2.4, 29.0], [1.0, 16.2]]; // far LOD: 5 corners
+const SHOWBOAT_BACK = [[-19.4, 26.3], [-6.4, 28.9], [-2.7, 28.1]];
+const STAGE_TOP = 1.6;
+const NAVY = 0x22406e;
 const DECK_TOP = 0.5;
 const WATER_Y = 0.14; // above the terrain the basin is painted on
 
@@ -60,11 +67,43 @@ function bathhouse(b, detailed) {
   for (const x of [30.2, 37.8]) b.box(x, DECK_TOP, 5.4, 0.2, 2.6, 0.2, CHAIR, { top: false });
 }
 
+/** polygon moved outwards by d (mitred corners; every edge ends up exactly d outside its original) */
+function offsetPoly(poly, d) {
+  const n = poly.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
+  const sg = area > 0 ? 1 : -1;
+  const nrm = (p, q) => {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return [(sg * (q[1] - p[1])) / l, (-sg * (q[0] - p[0])) / l];
+  };
+  return poly.map((p, i) => {
+    const a = nrm(poly[(i + n - 1) % n], p);
+    const c = nrm(p, poly[(i + 1) % n]);
+    const mx = a[0] + c[0];
+    const mz = a[1] + c[1];
+    const k = d / Math.max(0.3, (mx * a[0] + mz * a[1]));
+    return [p[0] + mx * k, p[1] + mz * k];
+  });
+}
+
+function showboat(b, detailed) {
+  if (!detailed) {
+    b.prism(SHOWBOAT_FAR, -3.5, STAGE_TOP, LANE_B, { top: DECK });
+    return;
+  }
+  b.prism(SHOWBOAT, -3.5, STAGE_TOP, LANE_B, { top: DECK });
+  // navy band 6 cm proud of the platform walls, and the backdrop wall along the south edge
+  b.prism(offsetPoly(SHOWBOAT, 0.07), STAGE_TOP - 0.55, STAGE_TOP - 0.2, NAVY, { top: false });
+  b.strip(SHOWBOAT_BACK.map(([x, z]) => [x, 0, z]), -0.25, 0.25, STAGE_TOP, 4.2, LANE_B, { faces: 'tlr' });
+}
+
 export function build(ctx) {
   const b = new Builder();
   b.translate(0, siteLevel(ctx), 0);
   basin(b);
   bathhouse(b, true);
+  showboat(b, true);
   // fence on the deck edge (seawall side and ends), lamps every few posts
   const ring = DECK_RING.map(([x, z]) => [x, DECK_TOP, z]);
   const north = ring.slice(0, 9);
@@ -106,12 +145,14 @@ export const lod = {
     b.translate(0, siteLevel(ctx), 0);
     basin(b);
     bathhouse(b, false);
+    showboat(b, false);
     return b.toObject(id + ':far');
   },
 };
 
 export function colliders(ctx) {
   const y = siteLevel(ctx);
-  return [...polyCollider(HOUSE_POLY, y - 3.5, y + HOUSE_TOP), ...polyCollider(DECK_RING, y + DECK_TOP - 2, y + DECK_TOP + 1.4)];
+  return [...polyCollider(HOUSE_POLY, y - 3.5, y + HOUSE_TOP), ...polyCollider(DECK_RING, y + DECK_TOP - 2, y + DECK_TOP + 1.4),
+    ...polyCollider(SHOWBOAT, y - 3.5, y + STAGE_TOP)];
 }
 export const beacon = { x: -6, y: 14, z: -2 };

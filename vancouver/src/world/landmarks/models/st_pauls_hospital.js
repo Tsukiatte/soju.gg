@@ -23,9 +23,11 @@ const rect = (u0, u1, w0, w1) => [[u0, w0], [u1, w0], [u1, w1], [u0, w1]];
 const BLOCKS = [
   { name: 'south', r: [-43, -28.5, -35.8, 40.6], top: 26 },
   { name: 'north', r: [30, 46, -30.5, 40.4], top: 23.5 },
-  { name: 'centre', r: [-30, 31.5, -6.3, 9.6], top: 23 },
+  { name: 'centre', r: [-30, 31.5, -6.3, 9.6], top: 22.9 }, // 10 cm under the north wing's cornice top (was in its plane)
   { name: 'pavilion', r: [-6.4, 8.9, -30.3, 19.5], top: 26 },
-  { name: 'front', r: [-6.0, 8.5, 19.0, 40.4], top: 18 },
+  // inner: its w0 wall (rect edge 0) lies inside the pavilion, so it gets no upper windows and no corner quoins
+  // (they sat 1 cm from the pavilion's own window wall and quoins: coplanar faces)
+  { name: 'front', r: [-6.0, 8.5, 19.0, 40.4], top: 18, inner: 0 },
 ];
 const BASE_H = 4.2;
 
@@ -42,22 +44,73 @@ function footY(ctx) {
   return m - 3;
 }
 
-function block(b, bl, foot, detailed, seed) {
+/**
+ * Cream terracotta base storey of a block outline, in pieces of at most 7 m that follow the ground: each piece's
+ * wall runs from 1.2 m under the terrain up to BASE_H, and (on walls of 5 m or more, as windowRing did) its
+ * windows have their sills 0.6 m above the highest ground 0.4 m in front of the piece, heads at `head`.
+ */
+function groundFloor(b, poly, hAt, head, seed) {
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  for (let i = 0; i < poly.length; i++) {
+    let a = poly[i];
+    let c = poly[(i + 1) % poly.length];
+    if (area > 0) [a, c] = [c, a]; // a -> c left to right seen from outside (windowRing order)
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (len < 0.05) continue;
+    const nx = -(c[1] - a[1]) / len;
+    const nz = (c[0] - a[0]) / len;
+    const n = Math.max(1, Math.ceil(len / 7));
+    for (let k = 0; k < n; k++) {
+      const p = [a[0] + ((c[0] - a[0]) * k) / n, a[1] + ((c[1] - a[1]) * k) / n];
+      const q = [a[0] + ((c[0] - a[0]) * (k + 1)) / n, a[1] + ((c[1] - a[1]) * (k + 1)) / n];
+      b.quad([p[0], hAt(p[0], p[1]) - 1.2, p[1]], [q[0], hAt(q[0], q[1]) - 1.2, q[1]], [q[0], BASE_H, q[1]], [p[0], BASE_H, p[1]], CREAM, { out: [nx, 0, nz] });
+      if (len < 5) continue;
+      let hg = -Infinity;
+      for (let j = 0; j <= 6; j++) {
+        const t = j / 6;
+        hg = Math.max(hg, hAt(p[0] + (q[0] - p[0]) * t + nx * 0.4, p[1] + (q[1] - p[1]) * t + nz * 0.4));
+      }
+      const y0 = hg + 0.6;
+      if (head - y0 < 1.2) continue;
+      b.windowWall(p, q, y0, head, CREAM, { style: 'punched', cols: Math.max(1, Math.round(len / n / 3.1)), rows: head - y0 > 3.4 ? 2 : 1, lit: 0.6, seed: seed + i * 3 + k });
+    }
+  }
+}
+
+function block(b, bl, foot, detailed, seed, hAt) {
   const [u0, u1, w0, w1] = bl.r;
   const poly = rect(u0, u1, w0, w1);
   const t = bl.top;
   // cream terracotta base, red brick body, cream cornice and parapet
-  b.prism(poly, foot, BASE_H, CREAM, { top: false });
+  if (!detailed) b.prism(poly, foot, BASE_H, CREAM, { top: false });
   b.prism(poly, BASE_H, t - 1.6, BRICK, { top: false });
   b.prism(poly, t - 1.6, t, CREAM, { top: ROOFC });
   const g = rect(u0 - 0.35, u1 + 0.35, w0 - 0.35, w1 + 0.35);
   b.prism(g, t - 1.2, t - 0.5, CREAM, { top: CREAM, bottom: true }); // projecting cornice
   if (detailed) {
-    b.windowRing(poly, BASE_H + 0.8, t - 2.2, BRICK, { style: 'punched', bay: 3.1, rows: Math.max(2, Math.round((t - BASE_H - 3) / 3.6)), lit: 0.6, minLen: 5, seed });
-    // raised ground floor: sills above the high side of the slope (the wall runs down to the footing)
-    b.windowRing(poly, 1.6, BASE_H - 0.5, CREAM, { style: 'punched', bay: 3.1, rows: 1, lit: 0.6, minLen: 5, seed: seed + 50 });
+    // windowRing (same cols / seeds) minus the inner wall
+    const ro = { style: 'punched', rows: Math.max(2, Math.round((t - BASE_H - 3) / 3.6)), lit: 0.6 };
+    for (let i = 0; i < 4; i++) {
+      if (i === bl.inner) continue;
+      const p = poly[i];
+      const q = poly[(i + 1) % 4];
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (len < 5) continue;
+      b.windowWall(q, p, BASE_H + 0.8, t - 2.2, BRICK, { ...ro, cols: Math.max(1, Math.round(len / 3.1)), seed: seed + i });
+    }
+    // raised ground floor on the slope (the ground falls almost 4 m across the site):
+    // per wall piece of <= 7 m the sills sit 0.6 m above the highest ground in front of it, the heads stay
+    // level; where the ground falls away a lower window row (the basement storey) shows under them
+    groundFloor(b, poly, hAt, BASE_H - 0.5, seed + 50);
     // cream quoins at the corners
-    for (const [u, w] of poly) {
+    for (let i = 0; i < 4; i++) {
+      if (bl.inner === i || bl.inner === (i + 3) % 4) continue; // both ends of the inner wall
+      const [u, w] = poly[i];
       b.box(u, BASE_H, w, 1.1, t - 1.6 - BASE_H, 1.1, CREAM, { top: false });
     }
   }
@@ -67,7 +120,8 @@ function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
   b.save().rotateY(Math.PI / 4);
-  BLOCKS.forEach((bl, i) => block(b, bl, foot, detailed, 3 + i * 7));
+  const hAt = (u, w) => ctx.heightAt(...toWorld([u, w]));
+  BLOCKS.forEach((bl, i) => block(b, bl, foot, detailed, 3 + i * 7, hAt));
   // entrance portico on the Burrard face of the front pavilion: columns and a pediment
   const front = BLOCKS[4];
   const pu = (front.r[0] + front.r[1]) / 2;
@@ -77,7 +131,6 @@ function construct(ctx, detailed) {
   // pediment parapet on the pavilion roof line
   b.gable(pu, front.top, pw - 0.6, front.r[1] - front.r[0] + 0.7, 3.2, 1.6, CREAM, { axis: 'z', end: CREAM });
   if (detailed) {
-    const hAt = (u, w) => ctx.heightAt(...toWorld([u, w]));
     for (const du of [-4.8, -1.6, 1.6, 4.8]) {
       const g = hAt(pu + du, pw + 2.8) - 0.3;
       b.cylinder(pu + du, g, pw + 2.8, 0.5, 0.45, 9.4 - g, CREAM, { n: 8 });

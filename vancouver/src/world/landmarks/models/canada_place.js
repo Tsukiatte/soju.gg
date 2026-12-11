@@ -29,8 +29,12 @@ const AXIS = (55 * Math.PI) / 180;
 const FOOT = -8; // walls run down into the harbour
 const DECK_Y = 12;
 
-const PIER = [[-207.7, 61.2], [-221.6, 68.6], [-225.4, 70.6], [-233.5, 75.1], [-198.2, 90.3], [-192.5, 92.4], [-134.0, 119.3],
-  [-125.4, 123.3], [-118.4, 126.6], [-108.3, 131.6], [-92.0, 93.0], [-73.8, 83.0], [-67.9, 79.7], [-59.9, 75.3], [100.0, -11.2],
+// The landward (south-west) end is cut back from the Overture outline so the roads under it stay drivable:
+// the south edge runs 4.5 m off the West Waterfront Road centreline (8 m carriageway + 0.5 m), and a notch
+// keeps the ramp down to the terminal level (6 m, x -115..-92) clear by 0.5 m.
+const PIER = [[-207.7, 61.2], [-221.6, 68.6], [-195.0, 86.95], [-190.1, 89.4], [-161.2, 104.0],
+  [-148.05, 110.7], [-136.1, 117.6], [-125.4, 123.3], [-118.4, 126.6], [-115.6, 129.4], [-112.6, 122.8], [-101.6, 102.1],
+  [-99.4, 98.9], [-96.3, 96.9], [-92.0, 93.0], [-73.8, 83.0], [-67.9, 79.7], [-59.9, 75.3], [100.0, -11.2],
   [149.1, -37.0], [202.9, -66.1], [260.0, -97.0], [262.1, -99.2], [263.2, -100.9], [263.7, -103.1], [263.7, -105.5],
   [262.9, -107.9], [261.8, -109.8], [260.2, -111.5], [257.9, -112.7], [255.8, -113.3], [253.4, -113.2], [219.8, -108.3],
   [196.2, -104.9], [150.9, -98.3], [128.5, -95.1], [94.7, -90.1], [64.0, -85.7]];
@@ -85,7 +89,78 @@ function sail(b, s, t, ra, rl, peak, far) {
   b.restore();
 }
 
-function construct(far) {
+/** signed area sign of a footprint (kit convention: < 0 = counter-clockwise seen from above) */
+const ccwOf = (poly) => poly.reduce((a, p, i) => { const q = poly[(i + 1) % poly.length]; return a + (p[0] * q[1] - q[0] * p[1]); }, 0) / 2 < 0;
+
+/** windowRing without the walls listed in `skip` (indices of the edge poly[i] -> poly[i + 1]) */
+function ringExcept(b, poly, skip, y0, y1, color, o) {
+  const ccw = ccwOf(poly);
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    if (skip.includes(i)) continue;
+    const p = poly[i];
+    const q = poly[(i + 1) % n];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < (o.minLen ?? 3)) continue;
+    const cols = Math.max(1, Math.round(len / (o.bay ?? 3.2)));
+    b.windowWall(ccw ? p : q, ccw ? q : p, y0, y1, color, { ...o, cols, seed: (o.seed ?? 0) + i });
+  }
+}
+
+// terminal-level ribbon windows on the pier walls: two rows between these heights, one row per ROW_H
+const PIER_WIN = { y0: 2.5, y1: DECK_Y - 1.5, rows: 2, bay: 6, minLen: 8 };
+/**
+ * Per window column of every pier wall: how many ribbon rows the ground in front cuts off (0, 1 or 2), so
+ * no pane sinks into the bank at the landward end (the walls themselves run down to FOOT).
+ */
+function pierCuts(ctx) {
+  const h = (PIER_WIN.y1 - PIER_WIN.y0) / PIER_WIN.rows;
+  const ccw = ccwOf(PIER);
+  const n = PIER.length;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const p = PIER[i];
+    const q = PIER[(i + 1) % n];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < PIER_WIN.minLen) { out.push(null); continue; }
+    const cols = Math.max(1, Math.round(len / PIER_WIN.bay));
+    const a = ccw ? p : q;
+    const c = ccw ? q : p;
+    const nx = -(c[1] - a[1]) / len;
+    const nz = (c[0] - a[0]) / len;
+    const cut = [];
+    for (let k = 0; k < cols; k++) {
+      let g = -Infinity;
+      for (const t of [0, 0.5, 1]) {
+        const u = (k + t) / cols;
+        for (const d of [0.3, 1.5]) g = Math.max(g, ctx && ctx.heightAt ? ctx.heightAt(a[0] + (c[0] - a[0]) * u + nx * d, a[1] + (c[1] - a[1]) * u + nz * d) : -Infinity);
+      }
+      cut.push(Math.min(PIER_WIN.rows, Math.max(0, Math.ceil((g + 0.3 - PIER_WIN.y0) / h))));
+    }
+    out.push({ a, c, cols, cut });
+  }
+  return out;
+}
+
+function pierWindows(b, ctx) {
+  const h = (PIER_WIN.y1 - PIER_WIN.y0) / PIER_WIN.rows;
+  pierCuts(ctx).forEach((e, i) => {
+    if (!e) return;
+    const at = (k) => [e.a[0] + ((e.c[0] - e.a[0]) * k) / e.cols, e.a[1] + ((e.c[1] - e.a[1]) * k) / e.cols];
+    for (let k0 = 0; k0 < e.cols;) {
+      let k1 = k0 + 1;
+      while (k1 < e.cols && e.cut[k1] === e.cut[k0]) k1++;
+      const rows = PIER_WIN.rows - e.cut[k0];
+      if (rows > 0) {
+        b.windowWall(at(k0), at(k1), PIER_WIN.y0 + e.cut[k0] * h, PIER_WIN.y1, CONCRETE,
+          { style: 'ribbon', cols: k1 - k0, rows, lit: 0.4, seed: i + k0 / 17 });
+      }
+      k0 = k1;
+    }
+  });
+}
+
+function construct(far, ctx) {
   const b = new Builder();
   // pier deck: white walls with a glazed terminal level, promenade deck on top
   b.prism(PIER, FOOT, DECK_Y, CONCRETE, { top: DECK });
@@ -98,8 +173,9 @@ function construct(far) {
   b.prism(HOTEL_SLAB, 23.5, 86, HOTEL, { top: STEEL });
   b.prism(HOTEL_ROUND, 23.5, 89, HOTEL, { top: STEEL });
   if (!far) {
-    b.windowRing(PIER, 2.5, DECK_Y - 1.5, CONCRETE, { style: 'ribbon', bay: 6, rows: 2, lit: 0.4, minLen: 8 });
-    b.windowRing(HALL, DECK_Y + 1, SAIL_BASE - 1, WHITE, { style: 'curtain', bay: 5, rows: 2, lit: 0.6, minLen: 6, seed: 5 });
+    pierWindows(b, ctx);
+    // the hall's two south walls east of (62.6, -3.2) are the bow block's walls too: glazed once, by the bow
+    ringExcept(b, HALL, [14, 15], DECK_Y + 1, SAIL_BASE - 1, WHITE, { style: 'curtain', bay: 5, rows: 2, lit: 0.6, minLen: 6, seed: 5 });
     b.windowRing(BOW, DECK_Y + 1, 24.5, GLASS, { style: 'curtain', bay: 4, rows: 3, lit: 0.6, minLen: 4, seed: 11 });
     b.windowRing(TERMINAL, DECK_Y + 1, 21, WHITE, { style: 'ribbon', bay: 6, rows: 2, lit: 0.5, minLen: 6, seed: 13 });
     b.windowRing(PODIUM, DECK_Y + 1, 23, WHITE, { style: 'ribbon', bay: 4, rows: 3, lit: 0.5, minLen: 6, seed: 17 });
@@ -129,14 +205,19 @@ function construct(far) {
   return b.toObject(far ? id + ':far' : id);
 }
 
-export function build() {
-  return construct(false);
+export function build(ctx) {
+  return construct(false, ctx);
 }
 
 export const lod = {
   distance: 1400,
-  far: () => construct(true),
+  far: (ctx) => construct(true, ctx),
 };
+
+/** rebuilt when the terrain arrives (the landward ribbon windows stop above the bank) */
+export function signature(ctx) {
+  return pierCuts(ctx).map((e) => (e ? e.cut.join('') : '')).join('/').replace(/0/g, '');
+}
 
 export const colliders = polyCollider(PIER, FOOT, DECK_Y);
 export const beacon = { x: 0, y: 56, z: 0 };

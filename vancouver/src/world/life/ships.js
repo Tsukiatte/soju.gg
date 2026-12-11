@@ -85,12 +85,10 @@ function createWakes() {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
     vertexShader: /* glsl */ `
 ${GLSL.uniforms}
 ${GLSL.light}
+${GLSL.decal}
 attribute float aAlpha;
 varying vec2 vUv;
 varying float vAlpha;
@@ -101,7 +99,7 @@ void main() {
   vAlpha = aAlpha;
   vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
   vLight = vsLight(vec3(0.0, 1.0, 0.0));
-  gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0));
+  gl_Position = projectionMatrix * vsDecalLift(modelViewMatrix * vec4(position, 1.0), 0.05);
 }`,
     fragmentShader: /* glsl */ `
 ${GLSL.uniforms}

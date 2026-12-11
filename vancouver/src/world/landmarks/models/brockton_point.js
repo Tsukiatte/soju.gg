@@ -84,8 +84,9 @@ function pole(b, ctx, i, far) {
     const span = 1.9 + r * 2.2;
     b.box(0, H - 1.4, 0, 2 * span, 0.55, 0.32, BLACK, { taper: [1, 1] });
     if (!far) {
-      for (const s of [-1, 1]) b.box(s * span * 0.6, H - 1.55, 0.01, span * 0.6, 0.3, 0.36, TURQ);
-      b.box(0, H - 0.3, -r * 0.8, 0.3, 0.35, 0.9, OCHRE); // beak
+      // painted wing panels 5 cm proud of the black wing on both faces
+      for (const s of [-1, 1]) b.box(s * span * 0.6, H - 1.55, 0.01, span * 0.6, 0.3, 0.44, TURQ);
+      b.box(0, H - 0.35, -r * 0.8, 0.3, 0.35, 0.9, OCHRE); // beak (top 5 cm under the red head's top)
     }
     b.cylinder(0, H - 0.85, 0, r * 0.9, r * 0.75, 0.9, RED, { n: far ? 6 : 8, smooth: false });
   } else if (top === 'hat') {

@@ -3,11 +3,11 @@
 // columns, white stone terraces. Building with `replace: true` (about 2,400 triangles, far LOD ~300).
 //
 // Measured from work/landmark_ref/international_buddhist_temple.{png,json} (local metres, +x east,
-// +z south): the compound is symmetric about x = -3, facing north to Steveston Highway (z = -52).
+// +z south): the compound is symmetric about x = -3, facing north to Steveston Highway (road centreline z = -35).
 // Overture footprints named "International Buddhist Temple": the Main Gracious Hall at the back
 // (x -12..6.5, z 5..23, LiDAR max 19.6 m, double eaves), the front hall (z -21..-4, 9 m), the west and
 // east wings (x -46..-21 and 9..31, 14 m, double eaves) and a low east building (x 56..69, 7.6 m).
-// The street gate (paifang) on the highway is from photos; it stands 20 m back from the highway centreline.
+// The street gate (paifang) on the highway is from photos; it stands just behind the highway's south kerb.
 import { Builder, boxCollider } from '../kit.js';
 
 export const id = 'international_buddhist_temple';
@@ -24,7 +24,9 @@ const LAMP = [1.0, 0.78, 0.45];
 const WINDOW_GLOW = [0.55, 0.32, 0.12];
 
 const AXIS_X = -3;
-const GATE_Z = -32; // street gate, clear of the Steveston Highway carriageway (centreline z = -52)
+// street gate: Steveston Highway's centreline runs at z = -35.3 here (14.25 m carriageway, south kerb at
+// z = -28.2, no sidewalk on this side); the posts' stone bases (1.4 m) stand 2 m south of that kerb
+const GATE_Z = -25.5;
 
 /**
  * Chinese roof over a w x d rectangle from y: a shallow flared eave (a frustum) under a steeper hip
@@ -33,7 +35,14 @@ const GATE_Z = -32; // street gate, clear of the Steveston Highway carriageway (
 function cnRoof(b, x, y, z, w, d, h, o = {}) {
   const run = Math.min(w, d) * 0.2;
   const hFlare = h * 0.28;
-  b.box(x, y - 0.7, z, w - run * 1.2, 0.7, d - run * 1.2, BRACKET, { top: false });
+  // bracket band: where it would end up flush with the hall wall below (o.wall = [w, d] of that wall, within
+  // 0.1 m) it stands 0.15 m proud of it instead, with its own underside
+  let bw = w - run * 1.2;
+  let bd = d - run * 1.2;
+  let proud = false;
+  if (o.wall && Math.abs(bw - o.wall[0]) < 0.1) [bw, proud] = [o.wall[0] + 0.3, true];
+  if (o.wall && Math.abs(bd - o.wall[1]) < 0.1) [bd, proud] = [o.wall[1] + 0.3, true];
+  b.box(x, y - 0.7, z, bw, 0.7, bd, BRACKET, { top: false, bottom: proud });
   b.box(x, y, z, w, hFlare, d, GOLD_DARK, { taper: [(w - 2 * run) / w, (d - 2 * run) / d], top: false, bottom: RED });
   const wi = w - 2 * run;
   const di = d - 2 * run;
@@ -92,7 +101,7 @@ function hall(b, r, detailed) {
   const ew = w + 2 * ver + 2.6;
   const ed = d + 2 * ver + 2.6;
   if (r.two) {
-    cnRoof(b, cx, yEave, cz, ew, ed, r.roofH * 0.32, { ridge: false });
+    cnRoof(b, cx, yEave, cz, ew, ed, r.roofH * 0.32, { ridge: false, wall: [w, d] });
     const uw = w * 0.72;
     const ud = d * 0.72;
     const y2 = yEave + r.roofH * 0.32 - 0.6;
@@ -100,7 +109,7 @@ function hall(b, r, detailed) {
     b.box(cx, y2, cz, uw, clere + 0.6, ud, WALL, { top: false });
     cnRoof(b, cx, y2 + clere + 0.6, cz, uw + 3.4, ud + 3.4, r.roofH * 0.48 - 0.0, { gable: r.gable });
   } else {
-    cnRoof(b, cx, yEave, cz, ew, ed, r.roofH, { gable: r.gable });
+    cnRoof(b, cx, yEave, cz, ew, ed, r.roofH, { gable: r.gable, wall: [w, d] });
   }
   // terrace steps on the courtyard side
   if (detailed && r.steps) {
@@ -143,8 +152,9 @@ function construct(detailed) {
   // incense burner / bronze ding in the courtyard
   if (detailed) {
     b.box(AXIS_X, 0, -1.2, 2.4, 0.6, 2.4, STONE);
-    b.cylinder(AXIS_X, 0.6, -1.2, 0.9, 1.1, 1.2, 0x4a3b28, { n: 8 });
-    b.hip(AXIS_X, 1.8, -1.2, 2.2, 0.9, 2.2, 0x4a3b28, { ridge: 0 });
+    // (rim 5 cm under the top tread of the main hall flight it stands against)
+    b.cylinder(AXIS_X, 0.6, -1.2, 0.9, 1.1, 1.15, 0x4a3b28, { n: 8 });
+    b.hip(AXIS_X, 1.75, -1.2, 2.2, 0.9, 2.2, 0x4a3b28, { ridge: 0 });
   }
   b.bakeAO({ ground: 0, height: 5, base: 0.7 });
   // lanterns along the eaves of the main hall and the gate (warm, on at night)

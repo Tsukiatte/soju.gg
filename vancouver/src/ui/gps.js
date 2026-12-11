@@ -222,7 +222,8 @@ class NavLite {
     for (let e = 0; e < m; e++, o += NAV_EDGE_BYTES) {
       const na = dv.getUint32(o, true);
       const nb = dv.getUint32(o + 4, true);
-      if (na >= n || nb >= n || na === nb) {
+      // bit 0 of the record's reserved field = closed to routing (counterflow crossovers, see src/world/nav.js)
+      if (na >= n || nb >= n || na === nb || (NAV_EDGE_BYTES >= 26 && dv.getUint16(o + 24, true) & 1)) {
         a[e] = b[e] = 0; // unusable record: never entered into the arc lists
         cost[e] = -1;
         continue;

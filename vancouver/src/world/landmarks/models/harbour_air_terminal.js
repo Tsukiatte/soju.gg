@@ -62,12 +62,14 @@ function floatplane(b, x, z, stripe, detailed) {
   b.box(0, 1.7, -1.2, 1.25, 1.6, 3.6, PLANE);
   b.box(0, 1.95, 2.6, 1.2, 1.25, 4.0, PLANE, { taper: [0.35, 1] });
   b.box(0, 1.85, -3.55, 1.1, 1.25, 1.1, DARK);
-  b.box(0, 1.9, 0.9, 1.3, 0.32, 6.2, stripe, { top: false, bottom: false }); // cheat line along the side
-  b.box(0, 2.35, -1.6, 1.29, 0.6, 1.6, GLASS, { top: false, bottom: false }); // cabin windows
+  // cheat line and cabin windows stand 6 cm proud of the 1.25 m cabin sides
+  b.box(0, 1.9, 0.9, 1.37, 0.32, 6.2, stripe, { top: false, bottom: false }); // cheat line along the side
+  b.box(0, 2.35, -1.6, 1.37, 0.6, 1.6, GLASS, { top: false, bottom: false }); // cabin windows
   // high wing on top of the cabin, wing struts, tail
   b.box(0, 3.27, -1.4, 14.4, 0.22, 1.7, PLANE);
-  b.box(4.8, 3.27, -1.4, 3.0, 0.24, 1.72, stripe, { bottom: false });
-  b.box(-4.8, 3.27, -1.4, 3.0, 0.24, 1.72, stripe, { bottom: false });
+  // stripe bands wrap the wing 5-6 cm proud of its top and leading / trailing edges
+  b.box(4.8, 3.27, -1.4, 3.0, 0.27, 1.82, stripe, { bottom: false });
+  b.box(-4.8, 3.27, -1.4, 3.0, 0.27, 1.82, stripe, { bottom: false });
   b.box(0, 2.5, 4.4, 3.8, 0.14, 1.0, PLANE);
   b.box(0, 2.5, 4.5, 0.14, 1.5, 1.1, stripe, { taper: [1, 0.6] });
   if (detailed) {

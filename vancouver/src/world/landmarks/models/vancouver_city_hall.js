@@ -58,7 +58,40 @@ function clock(b, faceAngle, half) {
   b.restore();
 }
 
-function construct(far) {
+/** lowest / highest terrain (relative to the origin) along a-b, sampled about every metre */
+function groundAlong(ctx, a, c) {
+  const n = Math.max(2, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1])));
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i <= n; i++) {
+    const h = ctx.heightAt(a[0] + ((c[0] - a[0]) * i) / n, a[1] + ((c[1] - a[1]) * i) / n);
+    lo = Math.min(lo, h);
+    hi = Math.max(hi, h);
+  }
+  return { lo, hi };
+}
+
+/** punched windows on the wings: 1.2 m sills, raised where the ground is higher along a wall and
+ *  lowered (to 0.3 m over its highest ground) where the hill falls more than 3.3 m below the sill */
+function wingWindows(b, ctx) {
+  const y1 = WING_TOP - 1.2;
+  const rowH = (y1 - 1.2) / 3;
+  const ccw = WINGS.reduce((a, p, i) => { const q = WINGS[(i + 1) % WINGS.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) < 0;
+  WINGS.forEach((p, i) => {
+    const q = WINGS[(i + 1) % WINGS.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 3) return;
+    const g = groundAlong(ctx, p, q);
+    let y0 = 1.2;
+    if (g.hi + 0.3 > y0 || y0 - g.lo > 3.3) y0 = Math.max(FOOT + 0.5, g.hi + 0.3);
+    if (y1 - y0 < 2) return;
+    const rows = Math.max(1, Math.round((y1 - y0) / rowH));
+    const cols = Math.max(1, Math.round(len / 2.6));
+    b.windowWall(ccw ? p : q, ccw ? q : p, y0, y1, STONE, { style: 'punched', cols, rows, lit: 0.45, seed: i });
+  });
+}
+
+function construct(ctx, far) {
   const b = new Builder();
   b.prism(WINGS, FOOT, WING_TOP, STONE, { top: ROOF });
   for (const [poly, top] of BLOCKS) b.prism(poly, WING_TOP - 1, top, STONE_LIGHT, { top: ROOF });
@@ -70,7 +103,7 @@ function construct(far) {
   b.box(UX, UPPER.top + 3.2, UZ, 3.6, 2.2, 4.4, STONE, { top: ROOF });
   if (!far) {
     // window bays: tall vertical strips on the setbacks and the shaft, punched rows on the wings
-    b.windowRing(WINGS, 1.2, WING_TOP - 1.2, STONE, { style: 'punched', bay: 2.6, rows: 3, lit: 0.45, minLen: 3 });
+    wingWindows(b, ctx);
     for (const [poly, top] of BLOCKS) b.windowRing(poly, WING_TOP + 1, top - 1.5, STONE_LIGHT, { style: 'punched', bay: 2.2, rows: Math.round((top - WING_TOP) / 3.4), lit: 0.4, minLen: 3, seed: top });
     b.windowRing(SHAFT, 32, SHAFT_TOP - 1.5, STONE_LIGHT, { style: 'punched', bay: 1.9, rows: 4, lit: 0.35, minLen: 2, seed: 7 });
     // pilasters on the four tower corners
@@ -96,13 +129,13 @@ function construct(far) {
   return b.toObject(far ? id + ':far' : id);
 }
 
-export function build() {
-  return construct(false);
+export function build(ctx) {
+  return construct(ctx, false);
 }
 
 export const lod = {
   distance: 900,
-  far: () => construct(true),
+  far: (ctx) => construct(ctx, true),
 };
 
 export const colliders = polyCollider(WINGS, FOOT, WING_TOP);

@@ -24,7 +24,8 @@ const FIN_Y1 = 27.0;
 const FASCIA = [26.2, 28.4];
 const ANNEX_H = 9;
 const ANNEX = [
-  [[-55.1, -69.9], [54.3, -69.9], [54.3, -50.8], [-55.1, -50.8]], // north block
+  // north block; its north-east corner is cut back along Miller Drive (>= 5 m from the road's centreline)
+  [[-55.1, -69.9], [24, -69.9], [33.5, -62.9], [41.6, -55], [44.8, -50.8], [-55.1, -50.8]],
   [[-61.6, -54.8], [-55.1, -54.8], [-55.1, 11.0], [-61.6, 11.0]], // west block
 ];
 
@@ -38,6 +39,46 @@ function footY(ctx) {
   return m - 3;
 }
 
+/**
+ * Terrain-following ground storey: every wall of poly is cut into pieces over which the ground varies by at most
+ * ~1.5 m; each piece is a wall quad from 0.5 m under the lowest ground along it up to yTop, and gets its window
+ * bands from bands[k].fn(highest ground along it) -> [y0, y1, rows] | null (walls at least bands[k].minLen long).
+ * The caller draws the rest of the wall from yTop up. skip(i): leave out edge i -> i + 1 entirely.
+ */
+function groundStorey(b, ctx, poly, yTop, color, bands, skip) {
+  const n = poly.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
+  const ccw = area < 0; // same rule as kit windowRing: a -> c seen from outside, a on the left
+  for (let i = 0; i < n; i++) {
+    if (skip && skip(i)) continue;
+    const p = ccw ? poly[i] : poly[(i + 1) % n];
+    const q = ccw ? poly[(i + 1) % n] : poly[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    const nx = -(q[1] - p[1]) / len;
+    const nz = (q[0] - p[0]) / len;
+    const ns = Math.max(2, Math.ceil(len / 2));
+    const g = [];
+    for (let j = 0; j <= ns; j++) g.push(ctx.heightAt(p[0] + ((q[0] - p[0]) * j) / ns, p[1] + ((q[1] - p[1]) * j) / ns));
+    const k = Math.min(8, Math.max(1, Math.ceil((Math.max(...g) - Math.min(...g)) / 1.5)));
+    for (let m = 0; m < k; m++) {
+      const gs = g.slice(Math.floor((ns * m) / k), Math.ceil((ns * (m + 1)) / k) + 1);
+      const a = [p[0] + ((q[0] - p[0]) * m) / k, p[1] + ((q[1] - p[1]) * m) / k];
+      const c = [p[0] + ((q[0] - p[0]) * (m + 1)) / k, p[1] + ((q[1] - p[1]) * (m + 1)) / k];
+      const yb = Math.min(...gs) - 0.5;
+      if (yTop > yb) b.quad([a[0], yb, a[1]], [c[0], yb, c[1]], [c[0], yTop, c[1]], [a[0], yTop, a[1]], color, { out: [nx, 0, nz] });
+      bands.forEach((bd, bi) => {
+        if (len < (bd.minLen ?? 3)) return;
+        const r = bd.fn(Math.max(...gs));
+        if (!r) return;
+        const cols = Math.max(1, Math.round(len / k / (bd.bay ?? 3.2)));
+        b.windowWall(a, c, r[0], r[1], bd.color, { ...bd, cols, rows: r[2], seed: (bd.seed ?? 0) + i * 7 + m + bi });
+      });
+    }
+  }
+}
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
@@ -45,8 +86,16 @@ function construct(ctx, detailed) {
 
   // annex blocks (flat roofs, below the drum)
   for (const p of ANNEX) {
-    b.prism(p, foot, ANNEX_H, ANNEX_C, { top: 0x8f8a82 });
-    if (detailed) b.windowRing(p, 1.2, ANNEX_H - 1.5, ANNEX_C, { style: 'ribbon', bay: 4, rows: 2, lit: 0.3, minLen: 6, seed: 3 });
+    if (!detailed) b.prism(p, foot, ANNEX_H, ANNEX_C, { top: 0x8f8a82 });
+    else {
+      // the site falls ~9 m from west to east: walls per piece from under the ground there, ribbon windows
+      // from just above it; the flat roof as a zero-height prism (its cap only)
+      groundStorey(b, ctx, p, ANNEX_H, ANNEX_C, [{ color: ANNEX_C, style: 'ribbon', bay: 4, lit: 0.3, minLen: 6, seed: 3, fn: (gm) => {
+        const y0 = gm + 0.9; // follows the ground down the east end too (no sill floating over Miller Drive)
+        return ANNEX_H - 1.5 - y0 >= 2 ? [y0, ANNEX_H - 1.5, ANNEX_H - 1.5 - y0 > 4 ? 2 : 1] : null;
+      } }]);
+      b.prism(p, ANNEX_H, ANNEX_H, ANNEX_C, { top: 0x8f8a82 });
+    }
   }
   // glass concourse, the soffit of the overhang, dark upper wall
   b.cylinder(0, foot, 0, R - 1.6, R - 1.6, BASE_TOP - foot, GLASS, { n, top: false, emissive: detailed ? GLASS_GLOW : undefined });

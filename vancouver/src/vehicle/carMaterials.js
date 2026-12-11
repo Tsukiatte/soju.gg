@@ -10,7 +10,7 @@
 //   makeTrafficMaterial()          the same shader for InstancedMesh + per-instance colour (LOD1)
 //   makeWheelMaterial(style, rimHex)   textured wheel (cached per style + colour)
 //   rimTexture(style)              cached THREE.DataTexture of the procedural rim face
-//   makeShadowMaterial()           soft blob shadow decal (polygonOffset, no depth write)
+//   makeShadowMaterial()           soft blob shadow decal (GLSL.decal depth bias, no depth write)
 //   makeGlowMaterial(lampsUniform) additive lamp sprites + headlight beams
 //
 // Geometry attributes expected by the body material: position, normal, color (linear rgb),
@@ -219,16 +219,14 @@ export function makeShadowMaterial() {
     uniforms: { ...sharedUniforms, uOpacity: { value: 0.7 } },
     transparent: true,
     depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -4,
     vertexShader: /* glsl */ `
+${GLSL.decal}
 varying vec2 vUv;
 varying vec3 vWorldPos;
 void main() {
   vUv = uv;
   vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
-  gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0));
+  gl_Position = projectionMatrix * vsDecalLift(modelViewMatrix * vec4(position, 1.0), 0.05);
 }`,
     fragmentShader: /* glsl */ `
 ${GLSL.uniforms}
@@ -255,16 +253,20 @@ void main() {
  */
 export function makeGlowMaterial(lampsUniform) {
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...sharedUniforms, uLamps: lampsUniform },
+    // uBeam: body space -> the ground plane under the car, still in body space (identity until the car is
+    // given its ground with car.setGround): the beams lie on the road, not in the plane of a pitching body
+    uniforms: { ...sharedUniforms, uLamps: lampsUniform, uBeam: { value: new THREE.Matrix4() } },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
 ${GLSL.uniforms}
+${GLSL.decal}
 ${LAMP_GLSL}
 attribute vec2 aCorner;
 attribute vec3 aInfo;
 uniform float uLamps[6];
+uniform mat4 uBeam;
 varying vec2 vC;
 varying vec3 vTint;
 varying float vKind;
@@ -273,10 +275,15 @@ void main() {
   vTint = carLampColor(ch) * carLampLevel(ch, uLamps[ch]);
   vC = aCorner;
   vKind = aInfo.z;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv;
   if (aInfo.z < 0.5) {
+    mv = modelViewMatrix * vec4(position, 1.0);
     mv.xy += aCorner * aInfo.x;
     mv.z += 0.3; // towards the camera so the body does not clip the sprite
+  } else {
+    // ground beam: a 16 m flat quad cannot follow the road, so its depth test is the road's plane plus a
+    // tolerance that grows along the beam (crests, dips, the start of a ramp); see GLSL.decal
+    mv = vsDecalLift(modelViewMatrix * (uBeam * vec4(position, 1.0)), 0.14 + 0.36 * aCorner.y);
   }
   gl_Position = projectionMatrix * mv;
 }`,

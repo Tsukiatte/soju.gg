@@ -62,7 +62,7 @@ function tower(b, detailed) {
   }
   // recessed shaft between the piers (the slots read as shadow lines)
   const inner = 2 * (HALF - 0.35);
-  b.box(0, y0, 0, inner, SHAFT_TOP - y0, inner, CONCRETE_DARK, { top: false });
+  b.box(0, y0, 0, inner, SHAFT_TOP - 0.2 - y0, inner, CONCRETE_DARK, { top: false }); // up to the chamber floor (no overlap with its sides)
   // carillon chamber: dark open void with bells
   b.box(0, SHAFT_TOP - 0.2, 0, inner, 0.4, inner, CONCRETE_DARK); // chamber floor
   b.box(0, SHAFT_TOP, 0, 2.0, BELL_TOP - SHAFT_TOP, 2.0, VOID, { top: false });

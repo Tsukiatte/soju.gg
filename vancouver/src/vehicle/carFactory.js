@@ -131,6 +131,7 @@ const _p = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _right = new THREE.Vector3();
+const _q = new THREE.Vector3();
 const _c = new THREE.Color();
 
 export const CAR_DRAW_SCALE = 0.84;
@@ -189,6 +190,7 @@ export function buildCar(spec, colorHex, opts = {}) {
   glow.visible = false;
   glow.renderOrder = 3;
   body.add(glow);
+  const beamMatrix = glow.material.uniforms.uBeam.value;
 
   const state = { head: 0, brake: 0, reverse: 0, indL: 0, indR: 0 };
   const car = {
@@ -247,6 +249,16 @@ export function buildCar(spec, colorHex, opts = {}) {
       shadow.matrixAutoUpdate = false;
       shadow.matrix.copy(_inv.copy(mw).invert()).multiply(_m);
       shadow.matrixWorldNeedsUpdate = true;
+      // headlight beams: the same ground plane, expressed in body space (the glow mesh hangs under the body,
+      // which pitches and rolls on its springs: a beam drawn in the body's plane dives into the road)
+      _right.normalize();
+      _fwd.normalize();
+      _q.setFromMatrixPosition(mw);
+      const lift = (_q.x - _p.x) * _up.x + (_q.y - y) * _up.y + (_q.z - _p.z) * _up.z; // root origin above the plane
+      _m.makeBasis(_right, _up, _fwd);
+      _m.setPosition(_q.x - _up.x * lift, _q.y - _up.y * lift, _q.z - _up.z * lift);
+      if (body.matrixAutoUpdate) body.updateMatrix();
+      beamMatrix.copy(_inv.multiplyMatrices(mw, body.matrix).invert()).multiply(_m);
     },
     dispose() {
       root.removeFromParent();

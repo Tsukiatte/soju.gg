@@ -18,7 +18,8 @@
 //                  nearStart, indexCount, vertexCount, min:[x,y,z], max:[x,y,z], center:[x,y,z], radius }  (local to ox/oz)
 //   buildRoadGrid(edges, cell)    ->   { x0, z0, nx, nz, cell, cellStart, items, segEdge, segPt, segCount }
 //   pierKey(x, z)                      dedupe key for pier records (block files vs bridges.bin)
-//   tubeLimits(e, tubes, outL, outR)   clear half widths of tube edge e per point (twin tubes share a central wall)
+//   tubeLimits(e, tubes, outL, outR, extL?, extR?)   clear half widths of tube edge e per point, and how far its
+//        structure reaches on each side (twin tubes share one solid divider that ends on the line between them)
 //   X_TUBE, TUBE_STUB, TUBE_TOP        closed tubes (tunnel + over-water edges), shared with roads.js and the shader:
 //        every vertex of a tube edge carries X_TUBE in its extra bits; the road shader draws the part of a tube
 //        further than TUBE_STUB m from its portals only while the camera is in the tube or on its approach
@@ -73,9 +74,20 @@ const MED_KERB_DROP = 0.1; // kerb face reaches this far below the ribbon edge
 const MED_STEP = 4; // m between pairing samples along the edge
 const MED_TAPER = 6; // m over which the island narrows to a nose where the pairing starts / stops
 const MED_JUNCTION = 0.5;
+const MED_END = 0.5; // m a partner carriageway may end short of a sample and still pair with it
+const MED_END_PORTAL = 3.0; // ... at a tunnel mouth (the two tubes end a little apart): the island runs up to the divider
 const MED_PAVE_DROP = 0.04; // at-grade median paving sits this far below the ribbon edges // m kept clear beyond an edge's junction trim (crosswalk, turning traffic)
 const MED_COS = -0.9; // partner segment must run against our direction at least this much (cos)
 const DECK_THICK = 1.0; // slab + girder depth of the big bridges in bridges.bin
+// Decks that meet (ramp merges / diverges, carriageways drawn too close): the structure of one deck is not drawn
+// where it would stand on the carriageway of another deck at the same level (see deckGaps / emitDeckClipped).
+const DECK_SAME_LEVEL = 1.0; // m: decks further apart than this in height do not clip each other
+const DECK_GAP_STEP = 2.0; // m between the samples along a deck side
+const DECK_GAP_MIN_FREE = 1.5; // m: shorter stretches of barrier between two gaps are dropped
+const DECK_GAP_MIN = 0.5; // m: shorter gaps are ignored
+const DECK_END_INSET = 0.5; // m: the first / last half metre of another deck does not count (chain joints)
+const GORE_DROP = 0.03; // the concrete that closes a gap sits this far below the carriageways
+const RIBBON_DROP = 0.02; // the narrower of two overlapping deck ribbons is drawn this much lower (never coplanar)
 const DECK_THICK_LOCAL = 2.0; // block-file decks (overpasses, raised ground roads): girder down to the burned terrain
 const BARRIER_H = 1.05;
 const BARRIER_W = 0.3;
@@ -88,13 +100,70 @@ const BULKHEAD_INSET = 2.0; // the bulkhead stands this far inside the always-dr
 export const TUBE_TOP = TUBE_H + TUBE_ROOF; // roof top above the road
 const FACE_WALL = 1, FACE_CEILING = 2, FACE_SHELF = 3; // us.z of the inside faces of a tube
 const TUBE_PARTNER_MIN = 1.0; // a partner tube runs at least this far to the side ...
+const TUBE_TWIN_GAP = 3.0; // ... and at most this far beyond touching (clear box to clear box): one divider between them
 const TUBE_PARTNER_REACH = 6.0; // ... and is still used this far beyond the end of one of its segments
-// Data defects the mesher leaves out (visual only: physics, traffic and the minimap still read these edges).
-// Key = road block 'bx_bz', value = edge ids. Delete an entry once the roads data is fixed.
+// Data defects the mesher leaves out. Since hiddenEdges() they are also left out of the physics grid, and the road
+// system does not register them (roads.edges, nearest, surfaceAt, parked-lot cars, respawn): an edge that is not
+// drawn does not exist. Key = road block 'bx_bz', value = edge ids. Delete an entry once the roads data is fixed.
 //   8_20 / 90809: unnamed service road (class 6) that crosses OVER the George Massey Tunnel 22 m inside the
 //                 north portal, 1.8 m above the tube road: its ribbon and gravel skirt hung inside the tube
 //                 (docs/status/world-fix.md REQUESTS 3a).
 const DROP_EDGES = new Map([['8_20', new Set([90809])]]);
+// The same defect, found by geometry instead of by id (hangsInTube): a ground road of the block that crosses the
+// plan of a closed tube at a height between the tube's road and its roof. The dyke tracks over both ends of the
+// George Massey Tunnel do (8_20 / 90809 at the north end, 8_20 / 78760 107 m inside the south portal, 0.8 m over
+// the tube road (2.5 m before tools/hw99_patch.mjs lifted the floor): a grey slab right across both tubes). Such an
+// edge is left out like DROP_EDGES (whole edge: the tube walls are solid, so the track cannot be driven across).
+const HANG_MIN = 0.3; // m above the tube road from which a crossing ribbon counts as hanging in the tube
+const HANG_STEP = 3; // m between the samples along a candidate edge
+
+/** True when ground edge e crosses the inside of one of the tube edges `tubes` (see above). */
+function hangsInTube(e, tubes) {
+  if (e.flags & (F_TUNNEL | F_BRIDGE)) return false;
+  const p = e.pts, n = p.length / 3;
+  for (const t of tubes) {
+    const q = t.pts, m = q.length / 3, reach = t.width / 2 + SHELF_W + e.width / 2;
+    for (let i = 0; i < n - 1; i++) {
+      const l = Math.hypot(p[i * 3 + 3] - p[i * 3], p[i * 3 + 5] - p[i * 3 + 2]);
+      const nk = Math.max(1, Math.ceil(l / HANG_STEP));
+      for (let k = 0; k <= nk; k++) {
+        const u = k / nk;
+        const x = p[i * 3] + (p[i * 3 + 3] - p[i * 3]) * u, y = p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * u;
+        const z = p[i * 3 + 2] + (p[i * 3 + 5] - p[i * 3 + 2]) * u;
+        for (let j = 0; j < m - 1; j++) {
+          const ax = q[j * 3], az = q[j * 3 + 2], bx = q[j * 3 + 3] - ax, bz = q[j * 3 + 5] - az;
+          const l2 = bx * bx + bz * bz;
+          if (l2 < 1e-6) continue;
+          const tt = ((x - ax) * bx + (z - az) * bz) / l2;
+          if (tt < 0 || tt > 1) continue;
+          if (Math.hypot(ax + bx * tt - x, az + bz * tt - z) > reach) continue;
+          const ty = q[j * 3 + 1] + (q[j * 3 + 4] - q[j * 3 + 1]) * tt;
+          if (y > ty + HANG_MIN && y < ty + TUBE_TOP) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * The edges of a decoded block file that are left out of the game (DROP_EDGES, hangsInTube): Uint8Array over
+ * data.edges, 1 = left out, or null when there are none. One answer for the mesher, the physics grid
+ * (buildRoadGrid's `skip`) and roads.js (which does not register such an edge), so what is drawn and what the
+ * road queries answer cannot drift apart.
+ */
+export function hiddenEdges(data) {
+  if (data.global) return null;
+  const drop = DROP_EDGES.get(data.bx + '_' + data.bz);
+  const tubesIn = data.edges.filter((e) => (e.flags & F_WATER) !== 0 && (e.flags & F_TUNNEL) !== 0);
+  if (!drop && !tubesIn.length) return null;
+  let mask = null;
+  for (let i = 0; i < data.edges.length; i++) {
+    const e = data.edges[i];
+    if ((drop && drop.has(e.id)) || (tubesIn.length && hangsInTube(e, tubesIn))) (mask ??= new Uint8Array(data.edges.length))[i] = 1;
+  }
+  return mask;
+}
 const MITRE_MIN_COS = 0.5; // do not mitre joins sharper than 60 degrees
 const MITRE_MAX_SCALE = 2.5;
 const KERB_INSET = 0.08; // the kerb face stands this far inside the ribbon edge (lets strips be simplified)
@@ -107,16 +176,19 @@ export const pierKey = (x, z) => Math.round(x * 2) + ':' + Math.round(z * 2);
 
 /**
  * Clear half widths of a closed tube at every point of the tube edge e: metres from the centreline to the inner
- * wall face on the left (outL) and right (outR). Normally width / 2 + the gutter shelf. The two carriageways of a
- * twin tunnel lie closer together in the data than their widths (each tube would stand inside the other, its
- * outer wall across the neighbour's lanes): on that side the wall goes on the mid line between the two centre
- * lines, so the tubes share one central wall. tubes = every tube edge of the file ({pts, width}).
- * Used by the mesher and by roads.js (wall colliders). Returns true when a side of e is shared.
+ * wall face on the left (outL) and right (outR). Normally width / 2 + the gutter shelf, with a wall BARRIER_W thick
+ * outside it. Where the other carriageway of a twin tunnel runs alongside (centre lines up to two clear widths +
+ * TUBE_TWIN_GAP apart) the two tubes share ONE solid divider: each tube's structure on that side reaches exactly to
+ * the line midway between the two centre lines (extL / extR, optional outputs: metres from the centreline to the
+ * outer limit of the structure), so the divider has no gap, no double wall and no outer faces. Should the data put
+ * the centre lines closer than two clear widths, the wall face itself goes on that mid line (a thin sheet).
+ * tubes = every tube edge of the file ({pts, width}). Used by the mesher and by roads.js (wall colliders).
+ * Returns a bit mask: 1 = the left side is shared with a partner tube somewhere along e, 2 = the right side.
  */
-export function tubeLimits(e, tubes, outL, outR) {
+export function tubeLimits(e, tubes, outL, outR, extL, extR) {
   const p = e.pts, n = p.length / 3;
   const full = e.width / 2 + SHELF_W;
-  let shared = false;
+  let shared = 0;
   for (let i = 0; i < n; i++) {
     const x = p[i * 3], z = p[i * 3 + 2];
     const i0 = i > 0 ? i - 1 : 0, i1 = i < n - 1 ? i + 1 : n - 1;
@@ -124,10 +196,11 @@ export function tubeLimits(e, tubes, outL, outR) {
     const dl = Math.hypot(dx, dz) || 1;
     dx /= dl;
     dz /= dl;
-    let l = full, r = full;
+    let pl = Infinity, pr = Infinity; // lateral distance to the nearest partner centre line on each side
     for (const o of tubes) {
       if (o === e) continue;
       const q = o.pts, m = q.length / 3;
+      const reach = full + o.width / 2 + SHELF_W + TUBE_TWIN_GAP;
       for (let k = 0; k < m - 1; k++) {
         const ax = q[k * 3], az = q[k * 3 + 2];
         const bx = q[k * 3 + 3] - ax, bz = q[k * 3 + 5] - az;
@@ -140,14 +213,17 @@ export function tubeLimits(e, tubes, outL, outR) {
         const d = Math.hypot(ex, ez);
         const side = ex * -dz + ez * dx; // metres to the right of our direction
         const lat = Math.abs(side);
-        if (lat < TUBE_PARTNER_MIN || lat > 2 * full || lat < 0.7 * d) continue;
-        if (side > 0) r = Math.min(r, lat / 2);
-        else l = Math.min(l, lat / 2);
+        if (lat < TUBE_PARTNER_MIN || lat > reach || lat < 0.7 * d) continue;
+        if (side > 0) pr = Math.min(pr, lat);
+        else pl = Math.min(pl, lat);
       }
     }
-    outL[i] = l;
-    outR[i] = r;
-    if (l < full - 1e-3 || r < full - 1e-3) shared = true;
+    outL[i] = Math.min(full, pl / 2);
+    outR[i] = Math.min(full, pr / 2);
+    if (extL) extL[i] = pl < Infinity ? Math.max(pl / 2, outL[i]) : full + BARRIER_W;
+    if (extR) extR[i] = pr < Infinity ? Math.max(pr / 2, outR[i]) : full + BARRIER_W;
+    if (pl < Infinity) shared |= 1;
+    if (pr < Infinity) shared |= 2;
   }
   return shared;
 }
@@ -377,7 +453,7 @@ function cutRange(e, n, s0, s1) {
 const shadeOf = (v) => Math.max(0, Math.min(127, Math.round(v * 127)));
 
 // --------------------------------------------------------------------------------------- pieces
-function emitRibbon(ck, e, n, hw, limL, limR) {
+function emitRibbon(ck, e, n, hw, limL, limR, drop) {
   const p = e.pts;
   const L = cum[n - 1];
   let pl = -1, pr = -1;
@@ -387,7 +463,7 @@ function emitRibbon(ck, e, n, hw, limL, limR) {
     const d = i < n - 1 ? i : n - 2;
     const il = 1 / Math.hypot(g, 1);
     const nx = -g * fx[d] * il, nz = -g * fz[d] * il;
-    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+    const x = p[i * 3], y = p[i * 3 + 1] - (drop && drop[i] ? RIBBON_DROP : 0), z = p[i * 3 + 2];
     const l = ck.v(x - rx[i] * hl, y, z - rz[i] * hl, nx, il, nz, -hl, cum[i], L, KIND.ROAD, 127);
     const r = ck.v(x + rx[i] * hr, y, z + rz[i] * hr, nx, il, nz, hr, cum[i], L, KIND.ROAD, 127);
     if (i > 0) ck.quad(DETAIL, pl, pr, r, l);
@@ -479,7 +555,7 @@ function emitSkirt(ck, e, n, hw, sgn, s0, s1) {
  * to a nose where the pairing starts / stops and at square (junction, dead) ends: tapA / tapB.
  * Returns the [s0, s1, ...] ranges along e where the median skirt is not needed.
  */
-function emitMedian(ck, e, n, hw, cands, tapA, tapB) {
+function emitMedian(ck, e, n, hw, cands, tapA, tapB, portalA, portalB) {
   const p = e.pts, L = cum[n - 1];
   // the ribbon runs on to the junction centre: the island stops where the junction box starts (trim + a margin)
   const sLo = e.flags & F_JA ? e.trimA + MED_JUNCTION : 0, sHi = e.flags & F_JB ? L - e.trimB - MED_JUNCTION : L;
@@ -497,6 +573,9 @@ function emitMedian(ck, e, n, hw, cands, tapA, tapB) {
     for (let k = 0; k <= (last ? nk : nk - 1); k++) {
       const t = k / nk;
       const px = ax + (bx - ax) * t, py = ay + (by - ay) * t, pz = az + (bz - az) * t;
+      const sk = cum[i] + l * t;
+      const atPortal = (portalA && sk < MED_STEP) || (portalB && sk > L - MED_STEP);
+      const endTol = atPortal ? MED_END_PORTAL : MED_END;
       let best = null;
       for (const c of cands) {
         const o = c.e, ow = o.width / 2, R = MED_MAX + ow + 1;
@@ -511,12 +590,12 @@ function emitMedian(ck, e, n, hw, cands, tapA, tapB) {
           dz /= dl;
           if (dx * fx[i] + dz * fz[i] > MED_COS) continue;
           const a = (px - qax) * dx + (pz - qaz) * dz;
-          if (a < -0.5 || a > dl + 0.5) continue;
+          if (a < -endTol || a > dl + endTol) continue;
           const tt = Math.max(0, Math.min(1, a / dl));
           const qx = qax + dx * dl * tt + dz * ow, qz = qaz + dz * dl * tt - dx * ow; // partner's left (inner) edge
           const g = (qx - px) * lx + (qz - pz) * lz;
           if (g < MED_MIN || g > MED_MAX || (best && g >= best[9])) continue;
-          if (Math.abs((qx - px) * fx[i] + (qz - pz) * fz[i]) > 1 + 0.3 * g) continue;
+          if (Math.abs((qx - px) * fx[i] + (qz - pz) * fz[i]) > (atPortal ? MED_END_PORTAL : 1) + 0.3 * g) continue;
           const qy = q[j * 3 + 1] + (q[j * 3 + 4] - q[j * 3 + 1]) * tt;
           if (Math.abs(qy - py) > Math.max(1, 0.3 * g)) continue;
           best = [0, 0, 0, 0, 0, 0, qx, qy, qz, g, own, 0];
@@ -690,27 +769,32 @@ function emitSidewalk(ck, e, n, inner, sgn, s0, s1, withBack, lite) {
 
 /**
  * Bridge deck structure along the whole edge: gutter shelf or walkway, barriers, fascia, underside.
- * tube = closed box (walls + roof) for the over-water tunnel; limL / limR = its clear half widths per point
- * (tubeLimits): a side narrower than the shelf line is a wall shared with the partner tube and gets the inner
- * face only. Returns the slab half widths [left, right] (at the first point for a tube).
+ * tube = closed box (walls + roof) for the over-water tunnel; limL / limR = its clear half widths per point and
+ * extL / extR = the outer limit of its structure (tubeLimits); sharedMask bit 1 / 2 = the left / right side is the
+ * divider shared with the partner tube: it gets the inner face only and roof and floor reach to its mid line.
+ * capA / capB close the open ends of the tube structure at a portal (wall sections, roof slab).
+ * Returns the slab half widths [left, right] (at the first point for a tube).
  */
-function emitDeck(ck, e, n, hw, tube, deepFascia, limL, limR) {
+function emitDeck(ck, e, n, hw, tube, deepFascia, limL, limR, extL, extR, sharedMask, capA, capB) {
   const p = e.pts;
   const swL = !tube && (e.flags & F_SWL) !== 0, swR = !tube && (e.flags & F_SWR) !== 0;
   const L = cum[n - 1];
   if (swL) emitSidewalk(ck, e, n, hw, -1, 0, L, false, true);
   if (swR) emitSidewalk(ck, e, n, hw, 1, 0, L, false, true);
   const oL = hw + (swL ? SW_WIDTH : SHELF_W), oR = hw + (swR ? SW_WIDTH : SHELF_W);
-  let sharedL = false, sharedR = false;
-  if (tube && limL) {
+  const twin = tube && limL;
+  const sharedL = twin && (sharedMask & 1) !== 0, sharedR = twin && (sharedMask & 2) !== 0;
+  // a wall standing inside the carriageway edge (centre lines closer than the data should have them): no shelf
+  let tightL = false, tightR = false;
+  if (twin) {
     for (let i = 0; i < n; i++) {
-      if (limL[i] < oL - 1e-3) sharedL = true;
-      if (limR[i] < oR - 1e-3) sharedR = true;
+      if (limL[i] < hw + 1e-3) tightL = true;
+      if (limR[i] < hw + 1e-3) tightR = true;
     }
   }
   // inner wall offset and outer slab extent of a side at point i
-  const inner = (side, i) => (tube && limL ? (side ? limR[i] : limL[i]) : side ? oR : oL);
-  const outer = (side, i) => inner(side, i) + ((side ? sharedR : sharedL) ? 0 : BARRIER_W);
+  const inner = (side, i) => (twin ? (side ? limR[i] : limL[i]) : side ? oR : oL);
+  const outer = (side, i) => (twin ? (side ? extR[i] : extL[i]) : inner(side, i) + BARRIER_W);
   const wallH = tube ? TUBE_H : BARRIER_H;
   const bottom = tube ? TUBE_BOTTOM : deepFascia ? 3.0 : e.flags & F_GLOBAL ? DECK_THICK : DECK_THICK_LOCAL;
   const prev = [-1, -1];
@@ -720,8 +804,9 @@ function emitDeck(ck, e, n, hw, tube, deepFascia, limL, limR) {
     const s = cum[i];
     for (let side = 0; side < 2; side++) {
       const sgn = side ? 1 : -1;
-      const o = inner(side, i);
+      const o = inner(side, i), oo = outer(side, i);
       const shared = side ? sharedR : sharedL;
+      const tight = side ? tightR : tightL;
       const sw = side ? swR : swL;
       const ux = rx[i] * sgn, uz = rz[i] * sgn;
       const ul = Math.hypot(ux, uz) || 1;
@@ -729,7 +814,7 @@ function emitDeck(ck, e, n, hw, tube, deepFascia, limL, limR) {
       const base = y + (sw ? SW_HEIGHT : 0);
       const top = y + wallH + (tube ? TUBE_ROOF : 0);
       const xi = x + ux * o, zi = z + uz * o;
-      const xo = x + ux * (o + BARRIER_W), zo = z + uz * (o + BARRIER_W);
+      const xo = x + ux * oo, zo = z + uz * oo;
       const he = Math.min(hw, o);
       const xe = x + ux * he, ze = z + uz * he;
       // 0,1 shelf (carriageway edge -> barrier foot)   2,3 inner face   4,5 barrier top   6,7 outer face / fascia
@@ -743,7 +828,7 @@ function emitDeck(ck, e, n, hw, tube, deepFascia, limL, limR) {
       ck.v(xo, y - bottom, zo, hx, 0, hz, s, 0, 0, KIND.CONCRETE, 84);
       const q = prev[side];
       if (q >= 0) {
-        if (!sw && !shared) ck.quad(MID, q, q + 1, v0 + 1, v0);
+        if (!sw && !tight) ck.quad(MID, q, q + 1, v0 + 1, v0);
         ck.quad(MID, q + 2, q + 3, v0 + 3, v0 + 2);
         if (!tube) ck.quad(MID, q + 4, q + 5, v0 + 5, v0 + 4);
         if (!shared) ck.quad(MID, q + 6, q + 7, v0 + 7, v0 + 6);
@@ -772,22 +857,287 @@ function emitDeck(ck, e, n, hw, tube, deepFascia, limL, limR) {
       prevRoof = r0;
     }
   }
+  if (tube) {
+    // portal ends: the cut faces of both walls (inner face -> outer limit, floor slab to roof top) and of the roof
+    // slab between them, facing out of the tube. Two-sided (wound both ways) so the winding of `side` cannot hide one.
+    for (let end = 0; end < 2; end++) {
+      if (!(end ? capB : capA)) continue;
+      const i = end ? n - 1 : 0, d = end ? n - 2 : 0;
+      const sg = end ? 1 : -1;
+      const nx = fx[d] * sg, nz = fz[d] * sg;
+      const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+      const y0 = y - bottom, y1 = y + wallH, y2 = y + wallH + TUBE_ROOF;
+      const face = (a0, a1, ya, yb, shade) => {
+        // a0 / a1: signed metres right of the centreline
+        const v = ck.v(x + rx[i] * a0, yb, z + rz[i] * a0, nx, 0, nz, a0, yb - ya, 0, KIND.CONCRETE, shade);
+        ck.v(x + rx[i] * a1, yb, z + rz[i] * a1, nx, 0, nz, a1, yb - ya, 0, KIND.CONCRETE, shade);
+        ck.v(x + rx[i] * a1, ya, z + rz[i] * a1, nx, 0, nz, a1, 0, 0, KIND.CONCRETE, shade - 14);
+        ck.v(x + rx[i] * a0, ya, z + rz[i] * a0, nx, 0, nz, a0, 0, 0, KIND.CONCRETE, shade - 14);
+        ck.quad(MID, v, v + 1, v + 2, v + 3);
+        ck.quad(MID, v + 3, v + 2, v + 1, v);
+      };
+      face(-outer(0, i), -inner(0, i), y0, y2, 110);
+      face(inner(1, i), outer(1, i), y0, y2, 110);
+      face(-inner(0, i), inner(1, i), y1, y2, 104);
+    }
+  }
   return [outer(0, 0), outer(1, 0)];
+}
+
+/** Is (x, z) on the carriageway of deck edge f (pad m beyond its edge counts too), at about height y? */
+function onCarriageway(f, x, y, z, pad) {
+  const q = f.pts, m = q.length / 3, hw = f.width / 2 + pad;
+  if (hw <= 0) return false;
+  for (let j = 0; j < m - 1; j++) {
+    const ax = q[j * 3], az = q[j * 3 + 2], dx = q[j * 3 + 3] - ax, dz = q[j * 3 + 5] - az;
+    const l2 = dx * dx + dz * dz;
+    if (l2 < 1e-6) continue;
+    const l = Math.sqrt(l2);
+    const al = ((x - ax) * dx + (z - az) * dz) / l;
+    if (al < (j === 0 ? DECK_END_INSET : 0) || al > l - (j === m - 2 ? DECK_END_INSET : 0)) continue;
+    const lat = ((z - az) * dx - (x - ax) * dz) / l;
+    if (lat > hw || lat < -hw) continue;
+    const fy = q[j * 3 + 1] + ((q[j * 3 + 4] - q[j * 3 + 1]) * al) / l;
+    if (Math.abs(fy - y) < DECK_SAME_LEVEL) return true;
+  }
+  return false;
+}
+
+const dkP = { x: 0, y: 0, z: 0, rx: 0, rz: 0 };
+/** Centreline point and unit right vector of the prepared edge e at arclength s (uses the scratch arrays). */
+function deckPoint(e, n, s) {
+  const p = e.pts;
+  let i = 0;
+  while (i < n - 2 && cum[i + 1] < s) i++;
+  const l = cum[i + 1] - cum[i];
+  const t = l > 1e-6 ? Math.max(0, Math.min(1, (s - cum[i]) / l)) : 0;
+  dkP.x = p[i * 3] + (p[i * 3 + 3] - p[i * 3]) * t;
+  dkP.y = p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * t;
+  dkP.z = p[i * 3 + 2] + (p[i * 3 + 5] - p[i * 3 + 2]) * t;
+  dkP.rx = -fz[i];
+  dkP.rz = fx[i];
+  return dkP;
+}
+
+/** Does edge e give way to deck f where their structures collide? (the narrower one, then the higher id) */
+const deckYields = (e, f) => e.width < f.width - 1e-3 || (Math.abs(e.width - f.width) <= 1e-3 && e.id > f.id);
+
+/**
+ * Ranges [s0, s1, ...] along the prepared deck edge e where something of its side (sgn) must not be drawn because
+ * the lateral offsets `offs` (m from the centreline) stand on the carriageway of one of the decks `nb`.
+ * yieldPad > 0: e also gives way where it reaches the side strip (yieldPad m) of a deck it yields to.
+ */
+function deckGaps(e, n, sgn, offs, nb, yieldPad) {
+  const L = cum[n - 1];
+  const hit = (s) => {
+    const c = deckPoint(e, n, s);
+    const cx = c.x, cy = c.y, cz = c.z, ux = c.rx * sgn, uz = c.rz * sgn;
+    for (let k = 0; k < nb.length; k++) {
+      const f = nb[k];
+      const pad = yieldPad > 0 && deckYields(e, f) ? yieldPad : 0;
+      for (let o = 0; o < offs.length; o++) if (onCarriageway(f, cx + ux * offs[o], cy, cz + uz * offs[o], o === offs.length - 1 ? pad : 0)) return true;
+    }
+    return false;
+  };
+  const edge = (a, b, ha) => { // bisect the change between a (state ha) and b
+    for (let it = 0; it < 6; it++) {
+      const m = (a + b) / 2;
+      if (hit(m) === ha) a = m;
+      else b = m;
+    }
+    return (a + b) / 2;
+  };
+  const out = [];
+  const steps = Math.max(1, Math.ceil(L / DECK_GAP_STEP));
+  let ps = 0, ph = hit(0), open = ph ? 0 : -1;
+  for (let k = 1; k <= steps; k++) {
+    const s = (L * k) / steps, h = hit(s);
+    if (h !== ph) {
+      const c = edge(ps, s, ph);
+      if (h) open = c;
+      else { out.push(open, c); open = -1; }
+    }
+    ps = s; ph = h;
+  }
+  if (open >= 0) out.push(open, L);
+  // drop short gaps, then short free stretches between gaps
+  let w = 0;
+  for (let k = 0; k < out.length; k += 2) if (out[k + 1] - out[k] >= DECK_GAP_MIN) { out[w++] = out[k]; out[w++] = out[k + 1]; }
+  out.length = w;
+  for (let k = 2; k < out.length; ) {
+    if (out[k] - out[k - 1] < DECK_GAP_MIN_FREE) out.splice(k - 1, 2);
+    else k += 2;
+  }
+  if (out.length && out[0] < DECK_GAP_MIN_FREE) out[0] = 0;
+  if (out.length && L - out[out.length - 1] < DECK_GAP_MIN_FREE) out[out.length - 1] = L;
+  return out;
+}
+
+/**
+ * Per point of the prepared deck edge e: 1 where its ribbon must be drawn RIBBON_DROP lower because it lies on the
+ * carriageway of a deck it yields to (anywhere along the two segments at that point), or null when it never does.
+ */
+function ribbonDrop(e, n, hw, nb) {
+  const dom = nb.filter((f) => deckYields(e, f));
+  if (!dom.length) return null;
+  const L = cum[n - 1], steps = Math.max(1, Math.ceil(L / DECK_GAP_STEP));
+  let any = false;
+  const drop = new Uint8Array(n);
+  for (let k = 0; k <= steps; k++) {
+    const s = (L * k) / steps, c = deckPoint(e, n, s);
+    const cx = c.x, cy = c.y, cz = c.z, ux = c.rx, uz = c.rz;
+    let h = false;
+    for (let j = 0; j < dom.length && !h; j++) {
+      h = onCarriageway(dom[j], cx - ux * (hw - 0.05), cy, cz - uz * (hw - 0.05), 0) || onCarriageway(dom[j], cx, cy, cz, 0) ||
+        onCarriageway(dom[j], cx + ux * (hw - 0.05), cy, cz + uz * (hw - 0.05), 0);
+    }
+    if (!h) continue;
+    any = true;
+    for (let i = 0; i < n; i++) if (s >= (i > 0 ? cum[i - 1] : 0) - 1e-6 && s <= (i < n - 1 ? cum[i + 1] : L) + 1e-6) drop[i] = 1;
+  }
+  return any ? drop : null;
+}
+
+/** Calls fn(s0, s1) for every stretch of [0, L] that is not in the gap list. */
+function forFree(gaps, L, fn) {
+  let s = 0;
+  for (let k = 0; k <= gaps.length; k += 2) {
+    const e = k < gaps.length ? gaps[k] : L;
+    if (e - s > 1e-3) fn(s, e);
+    if (k < gaps.length) s = gaps[k + 1];
+  }
+}
+
+/** One side of a deck along [s0, s1]: gutter shelf (no walkway), barrier (inner face, top, outer face / fascia). */
+function emitDeckWall(ck, e, n, hw, sgn, o, sw, bottom, s0, s1, faceA, faceB) {
+  const m = cutRange(e, n, s0, s1);
+  if (m < 2) return;
+  const oo = o + BARRIER_W;
+  let q = -1;
+  for (let k = 0; k < m; k++) {
+    const ux = cRx[k] * sgn, uz = cRz[k] * sgn;
+    const ul = Math.hypot(ux, uz) || 1;
+    const hx = ux / ul, hz = uz / ul;
+    const x = cX[k], y = cY[k], z = cZ[k], s = cS[k];
+    const top = y + BARRIER_H;
+    const xi = x + ux * o, zi = z + uz * o, xo = x + ux * oo, zo = z + uz * oo;
+    const v0 = ck.v(x + ux * hw, y, z + uz * hw, 0, 1, 0, 0, s, 0, KIND.CONCRETE, 105);
+    ck.v(xi, y, zi, 0, 1, 0, SHELF_W, s, 0, KIND.CONCRETE, 96);
+    ck.v(xi, y, zi, -hx, 0, -hz, s, 0, 0, KIND.CONCRETE, 92);
+    ck.v(xi, top, zi, -hx, 0, -hz, s, BARRIER_H, 0, KIND.CONCRETE, 122);
+    ck.v(xi, top, zi, 0, 1, 0, s, 0, 0, KIND.CONCRETE, 127);
+    ck.v(xo, top, zo, 0, 1, 0, s, BARRIER_W, 0, KIND.CONCRETE, 127);
+    ck.v(xo, top, zo, hx, 0, hz, s, BARRIER_H + bottom, 0, KIND.CONCRETE, 122);
+    ck.v(xo, y - bottom, zo, hx, 0, hz, s, 0, 0, KIND.CONCRETE, 84);
+    if (q >= 0) {
+      if (!sw) ck.quad(MID, q, q + 1, v0 + 1, v0);
+      ck.quad(MID, q + 2, q + 3, v0 + 3, v0 + 2);
+      ck.quad(MID, q + 4, q + 5, v0 + 5, v0 + 4);
+      ck.quad(MID, q + 6, q + 7, v0 + 7, v0 + 6);
+    }
+    q = v0;
+    if ((k === 0 && faceA) || (k === m - 1 && faceB)) {
+      // cut end of the barrier: close its section (deck surface to barrier top), facing away from the run
+      const dir = k === 0 ? -1 : 1;
+      const tx = hz * sgn * dir, tz = -hx * sgn * dir;
+      const a = ck.v(xi, top, zi, tx, 0, tz, 0, BARRIER_H, 0, KIND.CONCRETE, 116);
+      ck.v(xo, top, zo, tx, 0, tz, BARRIER_W, BARRIER_H, 0, KIND.CONCRETE, 116);
+      ck.v(xo, y - bottom, zo, tx, 0, tz, BARRIER_W, -bottom, 0, KIND.CONCRETE, 90);
+      ck.v(xi, y - bottom, zi, tx, 0, tz, 0, -bottom, 0, KIND.CONCRETE, 90);
+      ck.quad(MID, a, a + 1, a + 2, a + 3);
+    }
+  }
+}
+
+/** Lowest carriageway surface of the decks nb at (x, z) near height y, or y when none of them is there. */
+function deckFloor(nb, x, y, z) {
+  let best = y;
+  for (let k = 0; k < nb.length; k++) {
+    const q = nb[k].pts, m = q.length / 3, hw = nb[k].width / 2;
+    for (let j = 0; j < m - 1; j++) {
+      const ax = q[j * 3], az = q[j * 3 + 2], dx = q[j * 3 + 3] - ax, dz = q[j * 3 + 5] - az;
+      const l2 = dx * dx + dz * dz;
+      if (l2 < 1e-6) continue;
+      const l = Math.sqrt(l2);
+      const al = ((x - ax) * dx + (z - az) * dz) / l;
+      if (al < 0 || al > l) continue;
+      const lat = ((z - az) * dx - (x - ax) * dz) / l;
+      if (lat > hw || lat < -hw) continue;
+      const fy = q[j * 3 + 1] + ((q[j * 3 + 4] - q[j * 3 + 1]) * al) / l;
+      if (Math.abs(fy - y) < DECK_SAME_LEVEL && fy < best) best = fy;
+    }
+  }
+  return best;
+}
+
+/**
+ * Concrete strip that closes the deck top beside the carriageway where barrier / walkway are left out. Its outer
+ * edge goes down to the carriageway it runs onto (decks that overlap at slightly different heights), so it is
+ * always under that carriageway and never coplanar with it.
+ */
+function emitDeckGore(ck, e, n, hw, sgn, outer, s0, s1, nb) {
+  const m = cutRange(e, n, s0, s1);
+  let q = -1;
+  for (let k = 0; k < m; k++) {
+    const ux = cRx[k] * sgn, uz = cRz[k] * sgn;
+    const xo = cX[k] + ux * outer, zo = cZ[k] + uz * outer;
+    const xm = cX[k] + ux * (hw + 0.1), zm = cZ[k] + uz * (hw + 0.1);
+    const yi = Math.min(cY[k], deckFloor(nb, xm, cY[k], zm)) - GORE_DROP;
+    const yo = Math.min(cY[k], deckFloor(nb, xo, cY[k], zo)) - GORE_DROP;
+    const v0 = ck.v(cX[k] + ux * (hw - 0.05), Math.min(cY[k] - GORE_DROP, yi), cZ[k] + uz * (hw - 0.05), 0, 1, 0, 0, cS[k], 0, KIND.CONCRETE, 100);
+    ck.v(xo, Math.min(yi, yo), zo, 0, 1, 0, outer - hw, cS[k], 0, KIND.CONCRETE, 100);
+    if (q >= 0) ck.quad(MID, q, q + 1, v0 + 1, v0);
+    q = v0;
+  }
+}
+
+/**
+ * Deck structure of an edge that has other decks beside it (ramp merge / diverge): like emitDeck without a tube,
+ * but each side is drawn only where it does not stand on another deck's carriageway. gaps = [wallL, wallR, walkL, walkR]
+ * (range lists from deckGaps), nb = the decks beside it. Returns the slab half widths [left, right].
+ */
+function emitDeckClipped(ck, e, n, hw, deepFascia, gaps, nb) {
+  const p = e.pts, L = cum[n - 1];
+  const bottom = deepFascia ? 3.0 : e.flags & F_GLOBAL ? DECK_THICK : DECK_THICK_LOCAL;
+  const half = [0, 0];
+  for (let side = 0; side < 2; side++) {
+    const sgn = side ? 1 : -1;
+    const sw = (e.flags & (side ? F_SWR : F_SWL)) !== 0;
+    const o = hw + (sw ? SW_WIDTH : SHELF_W);
+    half[side] = o + BARRIER_W;
+    const wall = gaps[side], walk = gaps[2 + side];
+    forFree(wall, L, (s0, s1) => emitDeckWall(ck, e, n, hw, sgn, o, sw, bottom, s0, s1, s0 > 1e-3, s1 < L - 1e-3));
+    for (let k = 0; k < wall.length; k += 2) emitDeckGore(ck, e, n, hw, sgn, o + BARRIER_W, wall[k], wall[k + 1], nb);
+    if (sw) {
+      forFree(walk, L, (s0, s1) => emitSidewalk(ck, e, n, hw, sgn, s0, s1, false, true));
+      for (let k = 0; k < walk.length; k += 2) emitDeckGore(ck, e, n, hw, sgn, o + BARRIER_W, walk[k], walk[k + 1], nb);
+    }
+  }
+  // underside (left outer -> right outer), facing down
+  let prevU = -1;
+  for (let i = 0; i < n; i++) {
+    const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+    const u = ck.v(x - rx[i] * half[0], y - bottom, z - rz[i] * half[0], 0, -1, 0, -half[0], cum[i], 0, KIND.CONCRETE, 52);
+    ck.v(x + rx[i] * half[1], y - bottom, z + rz[i] * half[1], 0, -1, 0, half[1], cum[i], 0, KIND.CONCRETE, 52);
+    if (prevU >= 0) ck.quad(MID, prevU, prevU + 1, u + 1, u);
+    prevU = u;
+  }
+  return half;
 }
 
 /**
  * Wall across the whole tube section at arclength s, facing dir (+1 towards B, -1 towards A): it closes the
  * always-drawn stub behind a portal towards the hidden middle of the tube (KIND.BULKHEAD, see the header).
  */
-function emitBulkhead(ck, e, n, s, dir, limL, limR, hw) {
+function emitBulkhead(ck, e, n, s, dir, extL, extR) {
   const p = e.pts;
   let i = 0;
   while (i < n - 2 && cum[i + 1] < s) i++;
   const l = cum[i + 1] - cum[i];
   const t = l > 1e-6 ? Math.max(0, Math.min(1, (s - cum[i]) / l)) : 0;
-  // a shared (central) wall has no outer face: the bulkhead ends on it; elsewhere it covers the outer wall too
-  const ext = (lim) => { const o = lim[i] + (lim[i + 1] - lim[i]) * t; return o < hw + SHELF_W - 1e-3 ? o : o + BARRIER_W; };
-  const wl = ext(limL), wr = ext(limR);
+  // the whole section: out to the outer wall face, or to the mid line of a divider shared with the partner tube
+  const ext = (lim) => lim[i] + (lim[i + 1] - lim[i]) * t;
+  const wl = ext(extL), wr = ext(extR);
   const x = p[i * 3] + (p[i * 3 + 3] - p[i * 3]) * t;
   const y = p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * t;
   const z = p[i * 3 + 2] + (p[i * 3 + 5] - p[i * 3 + 2]) * t;
@@ -895,13 +1245,14 @@ function emitPier(ck, p) {
  * opts.skipGlobal    skip edges flagged renderGlobal (default true for block files)
  * opts.skipPierKeys  Set of pierKey() to leave out (piers already drawn from bridges.bin)
  * opts.pierKeysOut   Set that receives the pierKey() of every pier meshed here
+ * opts.hidden        result of hiddenEdges(data) when the caller already has it (default: computed here)
  */
 export function buildRoadMeshes(data, opts = {}) {
   const cell = opts.cellSize ?? (data.global ? 4096 : 1024);
   const skipGlobal = opts.skipGlobal ?? !data.global;
-  const drop = data.global ? null : DROP_EDGES.get(data.bx + '_' + data.bz);
   // dropped edges are removed before the node map is built, so their neighbours get ordinary caps
-  const edges = drop ? data.edges.filter((e) => !drop.has(e.id)) : data.edges;
+  const hidden = opts.hidden !== undefined ? opts.hidden : hiddenEdges(data);
+  const edges = hidden ? data.edges.filter((e, i) => !hidden[i]) : data.edges;
   const chunks = new Map();
   // block files: keep every edge inside the block's own chunk cells (bounded draw calls per block)
   const per = data.global ? 0 : Math.max(1, Math.round(2048 / cell));
@@ -978,7 +1329,8 @@ export function buildRoadMeshes(data, opts = {}) {
   };
   const isTube = (e) => (e.flags & F_WATER) !== 0 && (e.flags & F_TUNNEL) !== 0;
   const tubeEdges = edges.filter(isTube);
-  let tubeL = new Float64Array(64), tubeR = new Float64Array(64);
+  let tubeL = new Float64Array(64), tubeR = new Float64Array(64), tubeXL = new Float64Array(64), tubeXR = new Float64Array(64);
+  let tubeShared = 0;
   /** True when no other tube edge continues through the node at `end` of edge ei: that end is a portal. */
   const isPortal = (ei, end) => {
     const e = edges[ei];
@@ -988,6 +1340,39 @@ export function buildRoadMeshes(data, opts = {}) {
       if (isTube(edges[l[k]])) return false;
     }
     return true;
+  };
+
+  /** True when a tube edge starts at the node at `end` of the (ground) edge ei: that end is a tunnel mouth. */
+  const meetsTube = (ei, end) => {
+    const e = edges[ei];
+    const l = ends.get(end ? e.b : e.a);
+    for (let k = 0; k < l.length; k += 2) if (l[k] !== ei && isTube(edges[l[k]])) return true;
+    return false;
+  };
+
+  // Open decks (bridges, causeways) with their plan boxes: the decks that can stand in each other's way
+  const deckBoxes = [];
+  for (const e of edges) {
+    if (!(e.flags & (F_BRIDGE | F_WATER)) || isTube(e) || e.pts.length < 6) continue;
+    const q = e.pts, r = e.width / 2 + SW_WIDTH + BARRIER_W;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < q.length; i += 3) {
+      if (q[i] < x0) x0 = q[i];
+      if (q[i] > x1) x1 = q[i];
+      if (q[i + 2] < z0) z0 = q[i + 2];
+      if (q[i + 2] > z1) z1 = q[i + 2];
+    }
+    deckBoxes.push({ e, x0: x0 - r, z0: z0 - r, x1: x1 + r, z1: z1 + r });
+  }
+  const deckNear = [];
+  /** Other open decks whose plan box touches the box of deck edge e (shared array). */
+  const decksBeside = (e) => {
+    deckNear.length = 0;
+    let me = null;
+    for (const b of deckBoxes) if (b.e === e) { me = b; break; }
+    if (!me) return deckNear;
+    for (const b of deckBoxes) if (b.e !== e && b.x0 <= me.x1 && b.x1 >= me.x0 && b.z0 <= me.z1 && b.z1 >= me.z0) deckNear.push(b.e);
+    return deckNear;
   };
 
   // Median candidates: one-way / divided ground carriageways, grouped by road (name, or class when unnamed)
@@ -1037,10 +1422,16 @@ export function buildRoadMeshes(data, opts = {}) {
     const deck = (e.flags & F_BRIDGE) !== 0 || tube || causeway;
 
     if (tube) {
-      if (n > tubeL.length) { tubeL = new Float64Array(n * 2); tubeR = new Float64Array(n * 2); }
-      tubeLimits(e, tubeEdges, tubeL, tubeR);
+      if (n > tubeL.length) {
+        tubeL = new Float64Array(n * 2); tubeR = new Float64Array(n * 2);
+        tubeXL = new Float64Array(n * 2); tubeXR = new Float64Array(n * 2);
+      }
+      tubeShared = tubeLimits(e, tubeEdges, tubeL, tubeR, tubeXL, tubeXR);
       emitRibbon(ck, e, n, hw, tubeL, tubeR);
-    } else emitRibbon(ck, e, n, hw);
+    } else {
+      const beside = deck && deckBoxes.length > 1 ? decksBeside(e) : null;
+      emitRibbon(ck, e, n, hw, null, null, beside && beside.length ? ribbonDrop(e, n, hw, beside) : null);
+    }
     // caps are plain asphalt at junctions; elsewhere they continue the edge's surface variant
     // The skirt ring around a cap is only worth its triangles where the rim is exposed: dead ends
     // and roads without any sidewalk. Caps inside junctions are mostly covered, so they are coarser.
@@ -1055,11 +1446,31 @@ export function buildRoadMeshes(data, opts = {}) {
     ck.b3 = xb;
 
     if (deck) {
-      const [wl, wr] = emitDeck(ck, e, n, hw, tube, causeway, tube ? tubeL : null, tube ? tubeR : null);
+      let gaps = null, beside = null;
+      if (!tube && deckBoxes.length > 1) {
+        beside = decksBeside(e);
+        if (beside.length) {
+          const g = [null, null, null, null];
+          let any = false;
+          for (let side = 0; side < 2; side++) {
+            const sw = (e.flags & (side ? F_SWR : F_SWL)) !== 0;
+            const o = hw + (sw ? SW_WIDTH : SHELF_W);
+            g[side] = deckGaps(e, n, side ? 1 : -1, [o, o + BARRIER_W / 2, o + BARRIER_W], beside, SHELF_W + BARRIER_W);
+            g[2 + side] = sw ? deckGaps(e, n, side ? 1 : -1, [hw + 0.1, hw + SW_WIDTH / 2, hw + SW_WIDTH - 0.1], beside, 0) : [];
+            if (g[side].length || g[2 + side].length) any = true;
+          }
+          if (any) gaps = g;
+        }
+      }
+      const [wl, wr] = tube
+        ? emitDeck(ck, e, n, hw, true, false, tubeL, tubeR, tubeXL, tubeXR, tubeShared, isPortal(ei, 0), isPortal(ei, 1))
+        : gaps
+          ? emitDeckClipped(ck, e, n, hw, causeway, gaps, beside)
+          : emitDeck(ck, e, n, hw, false, causeway, null, null, null, null, 0, false, false);
       if (tube) {
         const sIn = TUBE_STUB - BULKHEAD_INSET;
-        if (L > sIn && isPortal(ei, 0)) emitBulkhead(ck, e, n, sIn, 1, tubeL, tubeR, hw);
-        if (L > sIn && isPortal(ei, 1)) emitBulkhead(ck, e, n, L - sIn, -1, tubeL, tubeR, hw);
+        if (L > sIn && isPortal(ei, 0)) emitBulkhead(ck, e, n, sIn, 1, tubeXL, tubeXR);
+        if (L > sIn && isPortal(ei, 1)) emitBulkhead(ck, e, n, L - sIn, -1, tubeXL, tubeXR);
       } else {
         for (let end = 0; end < 2; end++) {
           const { others, bridges } = hasOtherBridge(ei, end);
@@ -1091,7 +1502,9 @@ export function buildRoadMeshes(data, opts = {}) {
             if (c.e === e || c.x0 > x1 + R || c.x1 < x0 - R || c.z0 > z1 + R || c.z1 < z0 - R) continue;
             medCands.push(c);
           }
-          const free = medCands.length ? emitMedian(ck, e, n, hw, medCands, (e.flags & (F_JA | F_DA)) !== 0, (e.flags & (F_JB | F_DB)) !== 0) : [];
+          const free = medCands.length
+            ? emitMedian(ck, e, n, hw, medCands, (e.flags & (F_JA | F_DA)) !== 0, (e.flags & (F_JB | F_DB)) !== 0, meetsTube(ei, 0), meetsTube(ei, 1))
+            : [];
           let s = 0;
           for (let k = 0; k <= free.length; k += 2) {
             const sEnd = k < free.length ? free[k] : L;
@@ -1132,8 +1545,10 @@ export function buildRoadMeshes(data, opts = {}) {
  * Uniform grid (CSR) over all centreline segments of the given edges, for surfaceAt()/nearest().
  * A segment is listed in every cell it can influence (half width + sidewalk + cap reach).
  * segEdge[k] = index into `edges`, segPt[k] = index of the segment's first point.
+ * skip (optional, see hiddenEdges): Uint8Array over `edges`; the segments of an edge with skip[i] = 1 are listed
+ * in no cell, so surfaceAt() and nearest() never meet it (the indices of the other edges do not change).
  */
-export function buildRoadGrid(edges, cell = 32) {
+export function buildRoadGrid(edges, cell = 32, skip = null) {
   let segCount = 0;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const e of edges) {
@@ -1168,12 +1583,14 @@ export function buildRoadGrid(edges, cell = 32) {
       const e = edges[ei];
       const p = e.pts, n = p.length / 3;
       const reach = e.width / 2 + SW_WIDTH + 0.5;
+      const out = skip !== null && skip[ei] === 1;
       for (let i = 0; i < n - 1; i++, k++) {
         const ax = p[i * 3], az = p[i * 3 + 2], bx = p[i * 3 + 3], bz = p[i * 3 + 5];
         if (pass === 0) {
           segEdge[k] = ei;
           segPt[k] = i;
         }
+        if (out) continue;
         const c0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach - x0) / cell));
         const c1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx) + reach - x0) / cell));
         const r0 = Math.max(0, Math.floor((Math.min(az, bz) - reach - z0) / cell));

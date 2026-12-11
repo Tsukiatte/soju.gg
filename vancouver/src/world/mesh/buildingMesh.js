@@ -748,7 +748,7 @@ const ROOF_RINGS = [];
 // The right fix is in the data (pipeline/buildings.py); remove the entry then.
 //   George Massey Tunnel, north portal: a 27 x 6 m, 2.5 m high building lies across both tubes 0-6 m inside
 //   the mouth (in reality it stands above the tunnel). The car hit it at 125 km/h (tools/wf_tunnel_drive.mjs).
-const DROP_AT = [[-15183.0, 9558.2, 0.5]];
+const DROP_AT = [[-15183.0, 9558.2, 0.5], [-15178.9, 9584.8, 0.5]];
 
 function droppedAt(ring, h, ox, oz) {
   const n = ring.length >> 1;

@@ -24,7 +24,7 @@
 //                            {type: 'tour', state: 'start'|'stop'|'finish', id, ...} (tour.js)
 import * as THREE from 'three';
 import { dataUrl, fetchJSONOptional } from '../core/loader.js';
-import { worldMaterial } from '../render/shaderlib.js';
+import { worldMaterial, applyDecalLift } from '../render/shaderlib.js';
 import { radarPostGeometry, umbrellaGeometry, glowDiscGeometry, ringBandGeometry } from './models.js';
 import { createCards } from './cards.js';
 import { createCourier } from './courier.js';
@@ -286,10 +286,10 @@ export function create(game) {
     };
     mk('posts', radarPostGeometry(), worldMaterial({ vertexColors: true }));
     mk('umbrellas', umbrellaGeometry(), worldMaterial({ vertexColors: true, emissive: 0x4a1a14 })); // faint self-glow at night
-    const glowMat = new THREE.MeshBasicMaterial({
+    const glowMat = applyDecalLift(new THREE.MeshBasicMaterial({
       vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,
-      color: 0xff5a48, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    });
+      color: 0xff5a48,
+    }), 0.04);
     mk('glow', glowDiscGeometry(), glowMat);
     const ringMat = new THREE.MeshBasicMaterial({
       vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: true,

@@ -11,8 +11,11 @@
 //     nodeX/nodeZ/nodeY Float32Array, nodeFlags Uint16Array (bit0 signal, 1 stop, 2 junction, 3 dead end)
 //     edgeA/edgeB Uint32Array (node indices), edgeLen Float32Array (m), edgeCls/edgeSpeed/edgeLanesF/
 //     edgeLanesB Uint8Array, edgeFlags/edgeName Uint16Array, edgeId Uint32Array, edgeBx/edgeBz Uint8Array
+//     edgeClosed Uint8Array: 1 = closed to routing (bit 0 of the record's reserved field; the median
+//         crossovers of the George Massey Tunnel counterflow system, set by tools/hw99_patch.mjs and
+//         pipeline/roads_write.py). Such an edge is never part of a route and does not connect components.
 //     adj = { start: Uint32Array(n+1), node: Uint32Array, edge: Uint32Array, cost: Float32Array (s) }
-//         CSR of DIRECTED arcs (the B->A arc of a oneway edge is absent)
+//         CSR of DIRECTED arcs (the B->A arc of a oneway edge is absent; arcs of a closed edge cost Infinity)
 //     nearestNode(x, z, maxDist = Infinity, mainOnly = true) -> node index | -1
 //     nodeXZ(i, out = {}) -> {x, z, y}
 //     route(from, to, opts) -> { nodes: [idx], edges: [edgeIdx], length (m), time (s), points: [x, z, ...] } | null
@@ -24,6 +27,7 @@ import { dataUrl, fetchBin } from '../core/loader.js';
 
 const NAV_MAGIC = 0x56414e56; // 'VNAV'
 const F_ONEWAY = 1, F_NO_TRAFFIC = 64;
+const R_CLOSED = 1; // reserved field of the edge record (26-byte records only)
 const NODE_SIGNAL = 1, NODE_STOP = 2;
 const SIGNAL_COST = 5; // s added when arriving at a signalised node
 const STOP_COST = 3;
@@ -87,6 +91,7 @@ export class NavGraph {
     this.edgeId = new Uint32Array(m);
     this.edgeBx = new Uint8Array(m);
     this.edgeBz = new Uint8Array(m);
+    const closed = (this.edgeClosed = new Uint8Array(m));
     let vmax = 1;
     const deg = new Uint32Array(n + 1);
     for (let i = 0; i < m; i++, o += stride) {
@@ -101,6 +106,7 @@ export class NavGraph {
       this.edgeId[i] = dv.getUint32(o + 18, true);
       this.edgeBx[i] = u8[o + 22];
       this.edgeBz[i] = u8[o + 23];
+      if (stride >= 26 && dv.getUint16(o + 24, true) & R_CLOSED) closed[i] = 1;
       if (a >= n || b >= n) throw new Error('nav: edge refers to a missing node');
       if (es[i] > vmax) vmax = es[i];
       deg[a]++;
@@ -121,7 +127,7 @@ export class NavGraph {
       let c = el[e] / (es[e] / 3.6);
       if (nf[to] & NODE_SIGNAL) c += SIGNAL_COST;
       else if (nf[to] & NODE_STOP) c += STOP_COST;
-      ac[k] = c;
+      ac[k] = closed[e] ? Infinity : c; // kept in the CSR (arc count = 2 x edges - oneway), never taken
     };
     for (let i = 0; i < m; i++) {
       arc(ea[i], eb[i], i);
@@ -129,10 +135,12 @@ export class NavGraph {
     }
     this.adj = { start, node: an, edge: ae, cost: ac };
 
-    // weakly connected components (so snapping can avoid isolated fragments)
+    // weakly connected components (so snapping can avoid isolated fragments). Closed edges connect nothing:
+    // a node that hangs on closed edges only is its own fragment and is never snapped to.
     const comp = (this.component = new Int32Array(n).fill(-1));
     const und = new Uint32Array(n + 1);
     for (let i = 0; i < m; i++) {
+      if (closed[i]) continue;
       und[ea[i] + 1]++;
       und[eb[i] + 1]++;
     }
@@ -140,6 +148,7 @@ export class NavGraph {
     const un = new Uint32Array(m * 2);
     const uc = und.slice(0, n);
     for (let i = 0; i < m; i++) {
+      if (closed[i]) continue;
       un[uc[ea[i]]++] = eb[i];
       un[uc[eb[i]]++] = ea[i];
     }
@@ -305,6 +314,7 @@ export class NavGraph {
         if (closed[w] === gen) continue;
         const e = ae[k];
         const c = gv + (ef[e] & F_NO_TRAFFIC ? ac[k] * penal : ac[k]);
+        if (c === Infinity) continue; // closed edge
         if (seen[w] === gen && c >= g[w]) continue;
         seen[w] = gen;
         g[w] = c;

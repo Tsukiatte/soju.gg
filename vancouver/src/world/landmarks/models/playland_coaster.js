@@ -93,8 +93,10 @@ function lattice(b, ctx, pts, far) {
     const side = (sg, y, off) => [p[0] + f.rx * sg * off, y, p[2] + f.rz * sg * off];
     const bent = { top: [], base: [] };
     for (const sg of [-1, 1]) {
+      // each leg runs 0.6 m into the ground at its own foot (the site falls across the east run)
+      const gl = ctx.heightAt(p[0] + f.rx * sg * spread, p[2] + f.rz * sg * spread);
       const top = side(sg, p[1] - 0.35, HALF + 0.1);
-      const base = side(sg, g - 0.6, spread);
+      const base = side(sg, Math.min(g, gl) - 0.6, spread);
       b.tube(base, top, far ? 0.3 : 0.2, TIMBER, { n: 3 });
       bent.top.push(top);
       bent.base.push(base);

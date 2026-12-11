@@ -84,10 +84,10 @@ function construct(detailed) {
   // wharf on pilings along the river front
   const wz0 = 40.5;
   const wz1 = 49;
-  b.box(-3, 1.2, (wz0 + wz1) / 2, 62, 0.5, wz1 - wz0, DECK, { bottom: true });
+  b.box(-5.5, 1.2, (wz0 + wz1) / 2, 57, 0.5, wz1 - wz0, DECK, { bottom: true }); // x -34..23: the lane east of it curves past x 24..32
   if (detailed) {
-    for (let x = -32; x <= 26; x += 4.8) for (const z of [wz0 + 0.8, wz1 - 0.6]) b.cylinder(x, FOOT, z, 0.22, 0.22, 1.2 - FOOT + 1.1, PILE, { n: 5 });
-    const rail = [[-34, 1.7, wz1 - 0.3], [28, 1.7, wz1 - 0.3]];
+    for (let x = -32; x <= 22; x += 4.8) for (const z of [wz0 + 0.8, wz1 - 0.6]) b.cylinder(x, FOOT, z, 0.22, 0.22, 1.2 - FOOT + 1.1, PILE, { n: 5 });
+    const rail = [[-34, 1.7, wz1 - 0.3], [23, 1.7, wz1 - 0.3]];
     b.railing(rail, 1.0, TRIM, { post: 3, size: 0.1 });
   }
   b.bakeAO({ ground: 0, height: 5, base: 0.68 });

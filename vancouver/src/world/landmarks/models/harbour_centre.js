@@ -32,11 +32,16 @@ const CAB_GLOW = [0.9, 0.72, 0.35];
 const RIM_LIGHT = [1.0, 0.9, 0.7];
 const BEACON_RED = [1.0, 0.12, 0.08];
 
+const HASTINGS_X = 40.1; // local x of the Hastings face (sidewalk strip starts at 40.45)
+const SEYMOUR_Z = 40.6; // local z limit on the Seymour side (sidewalk strip starts at 41.4)
 // whole building (Overture outline, sheet coordinates)
 const OUTLINE = [[-6.1, -49.7], [-19, -37.1], [-37.4, -19.1], [-44.8, -11.9], [-40.2, -7.5], [-53.8, -7.5], [-54, 4.2],
   [-51.4, 4.2], [-52.4, 5.4], [-43, 14.6], [-36.6, 21], [-27.6, 29.8], [-26.7, 29], [-25, 28.9], [-23.1, 32.3],
   [-22.4, 32.9], [-9.2, 19.6], [25.5, -15.2], [32.8, -22.6], [28.9, -26.5], [29.7, -27.4], [5.8, -51.1], [4.5, -52.4],
-  [3.4, -51.4], [-0.4, -55.2], [-2.9, -52.8]].map(R);
+  [3.4, -51.4], [-0.4, -55.2], [-2.9, -52.8]].map(R)
+  // the Overture outline reaches into the 2 m sidewalk strips of W Hastings (0.3 m) and Seymour (a 2 m spike at
+  // the corner): its Hastings face stands 0.35 m behind the sidewalk, the Seymour corner 0.8 m behind it
+  .map(([x, z]) => [Math.min(x, HASTINGS_X), Math.min(z, SEYMOUR_Z)]);
 
 const LOW_TOP = 13; // Hastings-side podium and entrance
 const PODIUM_TOP = 27; // podium behind the tower (LiDAR 25-30 m)
@@ -130,6 +135,97 @@ function fin(b, detailed) {
   cab(z1, 1, 84);
 }
 
+/**
+ * Street-level storefront glazing that follows the slope (Hastings falls about 7 m to Cordova): every outer
+ * wall is cut into its 3.2 m glazing bays, each bay's sill sits 0.2 m over the highest pavement along it
+ * (bays within SILL_BAND of each other share one panel; a base course closes any gap under a raised sill) and the head stays at 5.2 m (at least 4.2 m of
+ * glass, never above 6.4 m: the podium office ribbons start at 7 m).
+ */
+const SILL_BAND = 1.0; // bays whose sills differ by less than this share one storefront panel
+function storefrontRuns(ctx) {
+  // pavement: the terrain, or a road / sidewalk surface drawn there once the roads are loaded (the higher)
+  const roads = ctx.roads && ctx.roads.surfaceAt ? ctx.roads : null;
+  const gy = ctx.groundY || 0;
+  const tmp = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null, t: 0, lateral: 0, sidewalk: false };
+  const pave = (x, z) => {
+    const h = ctx.heightAt(x, z);
+    if (!roads || !ctx.toWorld) return h;
+    const [wx, wz] = ctx.toWorld(x, z);
+    try {
+      if (roads.surfaceAt(wx, wz, h + gy + 0.5, tmp) && tmp.y - gy > h) return tmp.y - gy;
+    } catch {
+      /* roads not ready */
+    }
+    return h;
+  };
+  const n = OUTLINE.length;
+  const ccw = OUTLINE.reduce((a, p, i) => { const q = OUTLINE[(i + 1) % n]; return a + (p[0] * q[1] - q[0] * p[1]); }, 0) < 0;
+  const runs = [];
+  for (let i = 0; i < n; i++) {
+    const p = OUTLINE[i];
+    const q = OUTLINE[(i + 1) % n];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 6) continue;
+    const a = ccw ? p : q;
+    const c = ccw ? q : p;
+    const nx = -(c[1] - a[1]) / len;
+    const nz = (c[0] - a[0]) / len;
+    const cols = Math.max(1, Math.round(len / 3.2));
+    const sill = [];
+    const low = [];
+    for (let k = 0; k < cols; k++) {
+      let g = -Infinity;
+      let l = Infinity;
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        const u = (k + t) / cols;
+        const px = a[0] + (c[0] - a[0]) * u;
+        const pz = a[1] + (c[1] - a[1]) * u;
+        for (const d of [0.1, 0.5]) g = Math.max(g, pave(px + nx * d, pz + nz * d));
+        l = Math.min(l, ctx.heightAt(px, pz));
+      }
+      sill.push(g + 0.2);
+      low.push(l);
+    }
+    // neighbouring bays within SILL_BAND share one panel (at the highest of their sills)
+    for (let k0 = 0; k0 < cols;) {
+      let k1 = k0 + 1;
+      let lo = sill[k0];
+      let hi = sill[k0];
+      while (k1 < cols && Math.max(hi, sill[k1]) - Math.min(lo, sill[k1]) <= SILL_BAND) {
+        lo = Math.min(lo, sill[k1]);
+        hi = Math.max(hi, sill[k1]);
+        k1++;
+      }
+      const at = (k) => [a[0] + ((c[0] - a[0]) * k) / cols, a[1] + ((c[1] - a[1]) * k) / cols];
+      let l = Infinity;
+      for (let k = k0; k < k1; k++) l = Math.min(l, low[k]);
+      runs.push({ a: at(k0), c: at(k1), cols: k1 - k0, y0: Math.round(hi * 100) / 100, lo: l, nx, nz, seed: i + k0 / 17, whole: k0 === 0 && k1 === cols });
+      k0 = k1;
+    }
+  }
+  return runs;
+}
+
+function storefronts(b, ctx) {
+  for (const r of storefrontRuns(ctx)) {
+    const y1 = Math.min(6.4, Math.max(5.2, r.y0 + 4.2));
+    if (y1 - r.y0 < 1.5) continue;
+    b.windowWall(r.a, r.c, r.y0, y1, BRONZE, { style: 'curtain', cols: r.cols, rows: y1 - r.y0 > 7 ? 2 : 1, lit: 0.75, seed: r.seed });
+    // where a stepped sill stands clear of the ground (a raised sidewalk, a steep bay), a dark base course
+    // 0.12 m proud of the wall closes the gap from under the ground to just below the glass (a panel that
+    // spans its whole wall keeps the plain podium wall under it, as before)
+    if (!r.whole && r.y0 - r.lo > 0.4) {
+      const o = 0.12;
+      const yt = r.y0 - 0.1;
+      const yb = r.lo - 0.5;
+      const A = [r.a[0] + r.nx * o, r.a[1] + r.nz * o];
+      const C = [r.c[0] + r.nx * o, r.c[1] + r.nz * o];
+      b.quad([A[0], yb, A[1]], [C[0], yb, C[1]], [C[0], yt, C[1]], [A[0], yt, A[1]], CONCRETE_DARK, { out: [r.nx, 0, r.nz] });
+      b.quad([r.a[0], yt, r.a[1]], [r.c[0], yt, r.c[1]], [C[0], yt, C[1]], [A[0], yt, A[1]], CONCRETE_DARK, { out: [0, 1, 0] });
+    }
+  }
+}
+
 function podium(b, ctx, detailed) {
   const foot = footY(ctx);
   b.prism(OUTLINE, foot, LOW_TOP, CONCRETE, { top: CONCRETE_DARK });
@@ -138,14 +234,14 @@ function podium(b, ctx, detailed) {
   b.prism(back, LOW_TOP - 0.5, PODIUM_TOP, CONCRETE, { top: CONCRETE_DARK });
   if (detailed) {
     // storefront glazing at street level and the podium office floors
-    b.windowRing(OUTLINE, 0.6, 5.2, BRONZE, { style: 'curtain', bay: 3.2, rows: 1, lit: 0.75, minLen: 6 });
+    storefronts(b, ctx);
     b.windowRing(OUTLINE, 7, LOW_TOP - 1.2, CONCRETE, { style: 'ribbon', bay: 3.4, rows: 2, lit: 0.4, minLen: 6, seed: 3 });
     // only the outer walls of the back podium (the -x side and the two short ends)
     b.windowWall([p.x0, p.z1], [p.x0, p.z0], LOW_TOP + 1, PODIUM_TOP - 1.5, CONCRETE, { style: 'ribbon', cols: 14, rows: 4, lit: 0.4, seed: 5 });
     b.windowWall([p.x0, p.z0], [TOWER.x0, p.z0], LOW_TOP + 1, PODIUM_TOP - 1.5, CONCRETE, { style: 'ribbon', cols: 7, rows: 4, lit: 0.4, seed: 6 });
     b.windowWall([TOWER.x0, p.z1], [p.x0, p.z1], LOW_TOP + 1, PODIUM_TOP - 1.5, CONCRETE, { style: 'ribbon', cols: 7, rows: 4, lit: 0.4, seed: 7 });
     // entrance canopy on Hastings under the fin
-    b.box(38.2, 4.6, 15.9, 4.6, 0.5, 14, BRONZE, { bottom: shade(BRONZE, 0.7) });
+    b.box(38.15, 4.6, 15.9, 4.5, 0.5, 14, BRONZE, { bottom: shade(BRONZE, 0.7) });
   }
 }
 
@@ -178,7 +274,9 @@ export const lod = {
 
 /** rebuilt when the terrain under the slope arrives (the footing depth depends on it) */
 export function signature(ctx) {
-  return String(Math.round(footY(ctx)));
+  const lm = ctx.landmark;
+  const r = ctx.roads && ctx.roads.readyAround && lm ? (ctx.roads.readyAround(lm.x, lm.z, 160) ? 1 : 0) : 0;
+  return Math.round(footY(ctx)) + ':' + r + ':' + storefrontRuns(ctx).map((q) => Math.round(q.y0 * 4)).join(',');
 }
 
 export function colliders(ctx) {

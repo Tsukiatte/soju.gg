@@ -143,7 +143,7 @@ function construct(ctx, far) {
     const s = ns[i];
     const y = top(s);
     if (y - C(s).y < CLEAR) continue;
-    b.beam(P(s, -tt, y), P(s, tt, y), far ? 0.9 : 0.6, far ? 0.9 : 0.8, STEEL_DARK);
+    b.beam(P(s, -tt, y), P(s, tt, y), far ? 0.9 : 0.65, far ? 0.9 : 0.8, STEEL_DARK); // near: 5 cm beyond the 0.55 m posts
     if (!far && i < ns.length - 1 && top(ns[i + 1]) - C(ns[i + 1]).y >= CLEAR) {
       const s2 = ns[i + 1];
       b.beam(P(s, -tt, y), P(s2, tt, top(s2)), 0.35, 0.35, STEEL_DARK);
@@ -151,7 +151,7 @@ function construct(ctx, far) {
     }
   }
   // bottom lateral struts under the deck at the panel points
-  if (!far) for (const s of ns) b.beam(P(s, -tt, bottom(s)), P(s, tt, bottom(s)), 0.5, 0.5, STEEL_DARK);
+  if (!far) for (const s of ns) b.beam(P(s, -tt, bottom(s)), P(s, tt, bottom(s)), 0.45, 0.5, STEEL_DARK); // 5 cm inside the posts
 
   // main piers: concrete from the water to the truss bearings, red beacons on the peaks
   for (const s of [S_PIER_N, S_PIER_S]) {
@@ -167,7 +167,8 @@ function construct(ctx, far) {
     for (let s = -560; s <= 640; s += 50) {
       const c = C(s);
       for (const side of [-1, 1]) {
-        const x = c.x + side * (half + 0.25);
+        // pole inner face 5 cm inside the truss chords' inner faces (tt - cw / 2 = half + 0.1)
+        const x = c.x + side * (half + 0.2);
         b.box(x, c.y - 1.1, -s, 0.3, 10.6, 0.3, STEEL_DARK, { top: false });
         b.beam([x, c.y + 9.3, -s], [x - side * 2.2, c.y + 9.7, -s], 0.14, 0.14, STEEL_DARK);
         b.light(x - side * 2.4, c.y + 9.5, -s, LAMP, 3.4);

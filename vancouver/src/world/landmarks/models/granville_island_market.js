@@ -48,7 +48,9 @@ const SHEDS = [
   { name: 'main', r: [-35.3, -9.1, -15.2, 28.9], eave: 9.0, rise: 3.4, axis: 'z', wall: CREAM, trim: RED, clere: true, sky: true },
   { name: 'mainNE', r: [-35.0, -8.7, -35.6, -15.2], eave: 9.0, rise: 3.2, axis: 'z', wall: CREAM, trim: RED },
   { name: 'mainTip', r: [-27.8, -17.7, -51.1, -35.6], eave: 9.0, rise: 1.8, axis: 'z', wall: CREAM, trim: RED },
-  { name: 'mainSide', r: [-9.1, -5.8, -15.2, -2.3], eave: 9.0, rise: 0, axis: 'z', wall: CREAM, trim: RED },
+  // mainSide's west edge sits 0.2 m inside the main hall (hidden there), so its wall is not in the
+  // plane of the west shed's wall (both at -9.1 - OUT before)
+  { name: 'mainSide', r: [-8.9, -5.8, -15.2, -2.3], eave: 9.0, rise: 0, axis: 'z', wall: CREAM, trim: RED },
   { name: 'west', r: [-9.1, 14.4, -7.3, 29.0], eave: 8.0, rise: 3.0, axis: 'z', wall: TEAL, trim: AWN_B, roof: ROOF_BLUE, sky: true },
   { name: 'north', r: [10.8, 47.8, -22.3, -7.1], eave: 7.0, rise: 2.6, axis: 'x', wall: OCHRE, trim: RED, roof: ROOF_RED },
   { name: 'eastA', r: [14.4, 34.2, -7.1, 29.1], eave: 8.8, rise: 2.8, axis: 'z', wall: RUST, trim: AWN_B, roof: ROOF_DARK, sky: true },
@@ -57,6 +59,7 @@ const SHEDS = [
 /** covered walkway / stall row along Johnston Street (generic block 4.7 m high) */
 const WALK = [-16.7, 44.1, 28.9, 31.2];
 const WALK_TOP = 5.2;
+const CANOPY_OUT = 1.7; // canopy overhang past the stall row's front (was 3.2: it reached over Johnston Street)
 /** mini-ferry dock (named part `aquabus_dock`, rotated into this frame) */
 const DOCK_AT = [62.0, -62.7];
 
@@ -68,6 +71,59 @@ function groundUnder(ctx, r) {
 }
 
 const rect = (r, o = 0) => [[r[0] - o, r[2] - o], [r[1] + o, r[2] - o], [r[1] + o, r[3] + o], [r[0] - o, r[3] + o]];
+
+/**
+ * Builder.windowRing on a rect(), minus what is inside a neighbouring shed (or, for low glazing, inside
+ * the stall row) or within 10 cm of a neighbour's wall plane running across it. A wall wholly hidden is
+ * dropped; with `clip` the hidden parts of a partly hidden wall are cut away too (used for the high strip
+ * windows only: the low shopfronts keep whole walls, their hidden ends stay inside the neighbour).
+ * Walls with nothing hidden get exactly the panels windowRing gives them.
+ */
+function shedWindows(b, s, y0, y1, color, o, clip) {
+  const poly = rect(s.r, OUT + 0.08);
+  const hiders = SHEDS.filter((q) => q !== s).map((q) => rect(q.r, OUT));
+  if (y1 <= WALK_TOP - 0.4) hiders.push(rect(WALK, 0.4));
+  for (let i = 0; i < 4; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % 4];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < (o.minLen ?? 3)) continue;
+    const alongX = Math.abs(q[1] - p[1]) < 1e-6;
+    const w = alongX ? p[1] : p[0]; // the wall's fixed coordinate
+    const u0 = alongX ? p[0] : p[1];
+    const u1 = alongX ? q[0] : q[1];
+    // hidden spans of the wall in t (0 at p, 1 at q)
+    const cut = [];
+    for (const h of hiders) {
+      const [lo, hi] = alongX ? [h[0][1], h[2][1]] : [h[0][0], h[2][0]];
+      if (!(w > lo - 0.1 && w < hi + 0.1)) continue; // also panels a few cm behind or before its face
+      const [a, c] = alongX ? [h[0][0], h[2][0]] : [h[0][1], h[2][1]];
+      const ta = (a - u0) / (u1 - u0);
+      const tc = (c - u0) / (u1 - u0);
+      cut.push([Math.max(0, Math.min(ta, tc)), Math.min(1, Math.max(ta, tc))]);
+    }
+    cut.sort((m, n) => m[0] - n[0]);
+    const pieces = [];
+    let t = 0;
+    for (const [a, c] of cut) {
+      if (a > t) pieces.push([t, a]);
+      t = Math.max(t, c);
+    }
+    if (t < 1) pieces.push([t, 1]);
+    if (!pieces.length) continue;
+    if (!clip || (pieces.length === 1 && pieces[0][0] === 0 && pieces[0][1] === 1)) {
+      b.windowWall(q, p, y0, y1, color, { ...o, cols: Math.max(1, Math.round(len / (o.bay ?? 3.2))), seed: (o.seed ?? 0) + i });
+      continue;
+    }
+    const at = (k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+    for (const [ta, tb] of pieces) {
+      const plen = len * (tb - ta);
+      if (plen < 1.5) continue;
+      const cols = Math.max(1, Math.round(plen / (o.bay ?? 3.2)));
+      b.windowWall(at(tb), at(ta), y0, y1, color, { ...o, cols, seed: (o.seed ?? 0) + i });
+    }
+  }
+}
 
 function shed(b, s, detailed, ctx) {
   const [x0, x1, z0, z1] = s.r;
@@ -101,9 +157,9 @@ function shed(b, s, detailed, ctx) {
   }
 
   // shopfront glazing low on every wall, warm at night
-  b.windowRing(rect(s.r, OUT + 0.08), g + 1.2, g + 3.6, shade(s.trim, 0.8), { style: 'curtain', bay: 3.4, rows: 1, lit: 0.85, minLen: 6, seed: s.eave * 7 });
+  shedWindows(b, s, g + 1.2, g + 3.6, shade(s.trim, 0.8), { style: 'curtain', bay: 3.4, rows: 1, lit: 0.85, minLen: 6, seed: s.eave * 7 });
   // high strip windows under the eaves
-  b.windowRing(rect(s.r, OUT + 0.08), s.eave - 2.6, s.eave - 1.2, s.wall, { style: 'ribbon', bay: 4, rows: 1, lit: 0.5, minLen: 8, seed: 3 + s.eave });
+  shedWindows(b, s, s.eave - 2.6, s.eave - 1.2, s.wall, { style: 'ribbon', bay: 4, rows: 1, lit: 0.5, minLen: 8, seed: 3 + s.eave }, true);
 
   // big sliding doors on the gable ends (red frame, dark leaf)
   const ends = s.axis === 'z' ? [[cx, z0 - OUT, -1], [cx, z1 + OUT, 1]] : [[x0 - OUT, cz, -1], [x1 + OUT, cz, 1]];
@@ -114,10 +170,10 @@ function shed(b, s, detailed, ctx) {
     const dw = Math.min(7, span * 0.3);
     if (s.axis === 'z') {
       b.box(ex, gy - 0.3, ez + sg * 0.1, dw + 0.8, 5.6 + g - gy, 0.3, s.trim);
-      b.box(ex, gy, ez + sg * 0.22, dw, 4.9 + g - gy, 0.12, DOOR, { emissive: [0.5, 0.36, 0.18] });
+      b.box(ex, gy, ez + sg * 0.22, dw, 4.9 + g - gy, 0.18, DOOR, { emissive: [0.5, 0.36, 0.18] }); // 6 cm proud of the frame
     } else {
       b.box(ex + sg * 0.1, gy - 0.3, ez, 0.3, 5.6 + g - gy, dw + 0.8, s.trim);
-      b.box(ex + sg * 0.22, gy, ez, 0.12, 4.9 + g - gy, dw, DOOR, { emissive: [0.5, 0.36, 0.18] });
+      b.box(ex + sg * 0.22, gy, ez, 0.18, 4.9 + g - gy, dw, DOOR, { emissive: [0.5, 0.36, 0.18] }); // 6 cm proud of the frame
     }
   }
 
@@ -155,14 +211,18 @@ function walkway(b, detailed) {
   const [x0, x1, z0, z1] = WALK;
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
-  // stall row (hides the generic block) with an overhanging canopy towards the street (+Z)
+  // stall row (hides the generic block) with an overhanging canopy towards the street (+Z). Johnston
+  // Street's kerb runs at local z ~33.6 here: the canopy stops at z1 + CANOPY_OUT (0.7 m short of it) and
+  // its posts stand on the stall-row apron, not in the lane.
   b.box(cx, FOOT, cz, x1 - x0 + 0.8, WALK_TOP - 0.4 - FOOT, z1 - z0 + 0.8, CREAM, { top: false });
-  b.box(cx, WALK_TOP - 0.4, cz + 1.4, x1 - x0 + 1.2, 0.4, z1 - z0 + 3.6, RED, { bottom: shade(RED, 0.6), top: ROOF });
+  const cBack = z0 - 0.4;
+  const cFront = z1 + CANOPY_OUT;
+  b.box(cx, WALK_TOP - 0.4, (cBack + cFront) / 2, x1 - x0 + 1.2, 0.4, cFront - cBack, RED, { bottom: shade(RED, 0.6), top: ROOF });
   if (!detailed) return;
   b.windowWall([x0 - 0.4, z1 + 0.4], [x1 + 0.4, z1 + 0.4], 0.6, 3.4, shade(RED, 0.8), { style: 'curtain', cols: 18, rows: 1, lit: 0.85 });
   for (let x = x0 + 2; x < x1; x += 7.5) {
-    b.box(x, 0, z1 + 2.9, 0.22, WALK_TOP - 0.4, 0.22, RED, { top: false });
-    b.light(x, WALK_TOP - 0.8, z1 + 2.3, LAMP, 2.0);
+    b.box(x, 0, cFront - 0.3, 0.22, WALK_TOP - 0.4, 0.22, RED, { top: false });
+    b.light(x, WALK_TOP - 0.8, cFront - 0.8, LAMP, 2.0);
   }
 }
 

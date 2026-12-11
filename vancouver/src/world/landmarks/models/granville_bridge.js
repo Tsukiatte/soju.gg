@@ -71,7 +71,7 @@ function construct(ctx, far) {
       for (let i = 1; i < panelsPer; i++) {
         const s = a + ((e - a) * i) / panelsPer;
         const y = C(s).y - 1.05 - TRUSS_D;
-        b.beam(P(s, -tt, y), P(s, tt, y), 0.35, 0.35, STEEL_DARK);
+        b.beam(P(s, -tt + 0.35, y), P(s, tt - 0.35, y), 0.35, 0.35, STEEL_DARK); // ends at the chords' inner faces
       }
     }
   }

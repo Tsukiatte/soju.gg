@@ -55,10 +55,12 @@ const ONE = { top: 188, // tag 186.2 m + a 1.8 m parapet over the generic tower 
 const TWO = { top: 189, // tag 187.2 m + parapet
   poly: [[3.8, 33.3], [3, 34.1], [2.9, 55.2], [0.3, 55.2], [-0.5, 56], [-0.3, 63.8], [5, 64], [5, 66.3],
   [5.8, 67.1], [39.9, 67], [40.3, 52.9], [39.5, 52.1], [38.2, 52.1], [38, 33.6]] };
+// (the arm that ran north across Brentwood Boulevard, to sheet (2.4, -60.9) / (-1.5, -66.7), ends 5 m short of the
+// road's centreline: the boulevard is drivable through the site)
 const PODIUM = [[-122.6, 34.9], [-108.6, 48.2], [-106, 46.9], [-96.5, 48.9], [-92.4, 42.7], [-90.4, 42.7], [-83.8, 23.1],
   [-80.2, 17.2], [-69.2, 2.9], [-52.2, -15.4], [-49.9, -5.7], [-51.3, -5.1], [-50.7, 4.8], [-38.2, 10.2], [-36, 8.1],
   [-20.6, 14.8], [-12, 6.5], [-10.6, 7.8], [-7.3, 4.6], [-5, 5.9], [8.5, -7.6], [5.7, -11.4], [13.5, -19.3], [-13.3, -45.5],
-  [2.4, -60.9], [-1.5, -66.7], [-17.3, -53.2], [-21.1, -66.1], [-26.4, -65.4], [-34.5, -77.5], [-49.6, -71.7], [-50.1, -56.1],
+  [-8.15, -50.55], [-13.6, -56.36], [-17.3, -53.2], [-21.1, -66.1], [-26.4, -65.4], [-34.5, -77.5], [-49.6, -71.7], [-50.1, -56.1],
   [-62.2, -48.9], [-62.3, -67.1], [-63.8, -67.6], [-64.7, -75], [-103.1, -75.5], [-103.6, -77.6], [-121, -77.5],
   [-121.2, -66.5], [-119.1, -65.8], [-118.5, -56.6], [-118.6, -49], [-121.1, -48.4], [-121.2, 18.2], [-117.5, 18.8]];
 // open plaza in front of the podium (x0, z0, x1, z1) and the grand stair rising north from it to a terrace
@@ -196,11 +198,60 @@ function pavilionOffsets(ctx, fr) {
   return res;
 }
 
-function tower(b, t, base, far) {
+/**
+ * Terrain-following ground storey: every wall of poly is cut into pieces over which the ground varies by at most
+ * ~1.5 m; each piece is a wall quad from 0.5 m under the lowest ground along it up to yTop, and gets its window
+ * bands from bands[k].fn(highest ground along it) -> [y0, y1, rows] | null (walls at least bands[k].minLen long).
+ * The caller draws the rest of the wall from yTop up. skip(i): leave out edge i -> i + 1 entirely.
+ */
+function groundStorey(b, ctx, poly, yTop, color, bands, skip) {
+  const n = poly.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
+  const ccw = area < 0; // same rule as kit windowRing: a -> c seen from outside, a on the left
+  for (let i = 0; i < n; i++) {
+    if (skip && skip(i)) continue;
+    const p = ccw ? poly[i] : poly[(i + 1) % n];
+    const q = ccw ? poly[(i + 1) % n] : poly[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    const nx = -(q[1] - p[1]) / len;
+    const nz = (q[0] - p[0]) / len;
+    const ns = Math.max(2, Math.ceil(len / 2));
+    const g = [];
+    for (let j = 0; j <= ns; j++) g.push(ctx.heightAt(p[0] + ((q[0] - p[0]) * j) / ns, p[1] + ((q[1] - p[1]) * j) / ns));
+    const k = Math.min(8, Math.max(1, Math.ceil((Math.max(...g) - Math.min(...g)) / 1.5)));
+    for (let m = 0; m < k; m++) {
+      const gs = g.slice(Math.floor((ns * m) / k), Math.ceil((ns * (m + 1)) / k) + 1);
+      const a = [p[0] + ((q[0] - p[0]) * m) / k, p[1] + ((q[1] - p[1]) * m) / k];
+      const c = [p[0] + ((q[0] - p[0]) * (m + 1)) / k, p[1] + ((q[1] - p[1]) * (m + 1)) / k];
+      const yb = Math.min(...gs) - 0.5;
+      if (yTop > yb) b.quad([a[0], yb, a[1]], [c[0], yb, c[1]], [c[0], yTop, c[1]], [a[0], yTop, a[1]], color, { out: [nx, 0, nz] });
+      bands.forEach((bd, bi) => {
+        if (len < (bd.minLen ?? 3)) return;
+        const r = bd.fn(Math.max(...gs));
+        if (!r) return;
+        const cols = Math.max(1, Math.round(len / k / (bd.bay ?? 3.2)));
+        b.windowWall(a, c, r[0], r[1], bd.color, { ...bd, cols, rows: r[2], seed: (bd.seed ?? 0) + i * 7 + m + bi });
+      });
+    }
+  }
+}
+
+function tower(b, t, base, far, ctx) {
   const crown = t.top - 9;
-  b.prism(t.poly, base, crown, GLASS, { top: false });
+  // Brentwood Two stands on the slope: near, its lobby storey is built per wall piece on the ground there
+  // (glazing from just above it) and the curtain wall runs on from one level
+  let split = base + 1;
+  if (!far && base < PODIUM_TOP - 1) {
+    split = -1e9;
+    for (const [x, z] of t.poly) split = Math.max(split, ctx.heightAt(x, z) + 5.5);
+    groundStorey(b, ctx, t.poly, split, GLASS, [{ color: 0xb4c6cf, style: 'curtain', bay: 3.6, lit: 0.42, minLen: 4, seed: Math.round(t.top) + 5,
+      fn: (gm) => (split - gm - 0.4 >= 2 ? [gm + 0.4, split, Math.max(1, Math.round((split - gm - 0.4) / 3.3))] : null) }]);
+    b.prism(t.poly, split, crown, GLASS, { top: false });
+  } else b.prism(t.poly, base, crown, GLASS, { top: false });
   if (!far) {
-    b.windowRing(t.poly, base + 1, crown - 0.5, 0xb4c6cf, { style: 'curtain', bay: 3.6, lit: 0.42, minLen: 4, seed: Math.round(t.top) });
+    b.windowRing(t.poly, split, crown - 0.5, 0xb4c6cf, { style: 'curtain', bay: 3.6, lit: 0.42, minLen: 4, seed: Math.round(t.top) });
     // continuous white balcony bands with rounded corners
     const ring = grow(t.poly, BAND_OUT);
     for (let y = Math.max(base, PODIUM_TOP) + BAND_STEP; y < crown - 4; y += BAND_STEP) {
@@ -323,17 +374,27 @@ function construct(ctx, far) {
   const b = new Builder();
   const foot = footY(ctx);
   // podium mall
-  b.prism(PODIUM, foot, PODIUM_TOP - 1.2, PODIUM_C, { top: false });
+  if (far) b.prism(PODIUM, foot, PODIUM_TOP - 1.2, PODIUM_C, { top: false });
+  else {
+    // the site rises ~11 m from the east corner to the west wall: walls per piece from under the ground there,
+    // shopfronts and the upper ribbon from just above it
+    groundStorey(b, ctx, PODIUM, PODIUM_TOP - 1.2, PODIUM_C, [
+      { color: PODIUM_C, style: 'curtain', bay: 4, lit: 0.75, minLen: 8, fn: (gm) => [gm + 0.4, gm + 5.4, 1] },
+      { color: PODIUM_C, style: 'ribbon', bay: 4, lit: 0.5, minLen: 10, seed: 3, fn: (gm) => {
+        const y0 = Math.max(7.5, gm + 7.4);
+        const y1 = PODIUM_TOP - 2.5;
+        return y1 - y0 >= 2.5 ? [y0, y1, y1 - y0 > 5 ? 2 : 1] : null;
+      } },
+    ]);
+  }
   b.prism(PODIUM, PODIUM_TOP - 1.2, PODIUM_TOP, WHITE, { top: ROOF });
   if (!far) {
-    b.windowRing(PODIUM, 0.5, 5.5, PODIUM_C, { style: 'curtain', bay: 4, rows: 1, lit: 0.75, minLen: 8 });
-    b.windowRing(PODIUM, 7.5, PODIUM_TOP - 2.5, PODIUM_C, { style: 'ribbon', bay: 4, rows: 2, lit: 0.5, minLen: 10, seed: 3 });
     // roof gardens on the podium decks
     b.box(-70, PODIUM_TOP, -25, 30, 0.6, 30, GREEN, { rotY: 0.75 });
     b.box(-105, PODIUM_TOP, 0, 18, 0.6, 26, GREEN);
   }
-  tower(b, ONE, PODIUM_TOP - 0.5, far);
-  tower(b, TWO, foot, far);
+  tower(b, ONE, PODIUM_TOP - 0.5, far, ctx);
+  tower(b, TWO, foot, far, ctx);
   plaza(b, ctx, foot);
   b.bakeAO({ ground: 0, height: 10, base: 0.72 });
   b.ao = false;

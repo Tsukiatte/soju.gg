@@ -459,7 +459,12 @@ export function create(game) {
           const sg = cs[k];
           if ((sg.x1 < minX && sg.x2 < minX) || (sg.x1 > maxX && sg.x2 > maxX)) continue;
           if ((sg.z1 < minZ && sg.z2 < minZ) || (sg.z1 > maxZ && sg.z2 > maxZ)) continue;
-          out[count++] = sg;
+          // copy into the caller's scratch slot: the other providers reuse and overwrite those objects, so
+          // handing out our own segment would let the next query scribble over a landmark's wall
+          let s = out[count];
+          if (!s) s = out[count] = { x1: 0, z1: 0, x2: 0, z2: 0, y0: 0, y1: 0 };
+          s.x1 = sg.x1; s.z1 = sg.z1; s.x2 = sg.x2; s.z2 = sg.z2; s.y0 = sg.y0; s.y1 = sg.y1;
+          count++;
         }
       }
       return count;

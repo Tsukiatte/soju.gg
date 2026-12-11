@@ -114,7 +114,8 @@ function gallery(b, L, s, far) {
   b.extrudeXY(poly, -PYLON_D / 2 + 0.6, PYLON_D / 2 - 0.6, CONCRETE);
   if (!far) {
     // cornice and a band of small lit openings on both faces
-    b.box(0, yTop - 0.1, 0, 2 * w, 0.7, PYLON_D - 0.4, CONCRETE_DARK);
+    // top 5 cm under the pylon shaft tops, ends 5 cm short of the gallery ends (all inside the pylons)
+    b.box(0, yTop - 0.15, 0, 2 * w - 0.1, 0.7, PYLON_D - 0.4, CONCRETE_DARK);
     for (const e of [-1, 1]) {
       const zf = e * (PYLON_D / 2 - 0.6);
       const a = [-w + 1.5, zf];
@@ -152,7 +153,7 @@ function construct(ctx, far) {
     for (let i = 0; i <= panels; i += 2) {
       const s = t0 + ((t1 - t0) * i) / panels;
       const y = C(s).y + TRUSS_H;
-      b.beam(P(s, -tt, y), P(s, tt, y), 0.36, 0.5, STEEL_DARK);
+      b.beam(P(s, -tt + 0.31, y), P(s, tt - 0.31, y), 0.36, 0.5, STEEL_DARK); // ends at the chords' inner faces
       if (i < panels) {
         const s2 = t0 + ((t1 - t0) * (i + 2)) / panels;
         const y2 = C(s2).y + TRUSS_H;

@@ -50,6 +50,35 @@ function levels(ctx) {
   };
 }
 
+/**
+ * The annex walls on the track side stand on ground that falls well below its ribbon windows: where the
+ * ground in front of a wall lies more than 3.4 m under them, ribbon rows continue down the same wall to
+ * 0.6 m over that ground (one row per 3.75 m, the same pitch, in the plane of the windows above).
+ */
+function annexLowWindows(b, ctx, L) {
+  const ccw = ANNEX.reduce((a, p, i) => { const q = ANNEX[(i + 1) % ANNEX.length]; return a + (p[0] * q[1] - q[0] * p[1]); }, 0) < 0;
+  const n = ANNEX.length;
+  const top = L.annexTop - 9;
+  for (let i = 0; i < n; i++) {
+    const p = ANNEX[i];
+    const q = ANNEX[(i + 1) % n];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 8) continue;
+    const a = ccw ? p : q;
+    const c = ccw ? q : p;
+    const nx = -(c[1] - a[1]) / len;
+    const nz = (c[0] - a[0]) / len;
+    let g = -Infinity;
+    for (let k = 0; k <= 8; k++) {
+      const u = k / 8;
+      for (const d of [0.3, 1.5]) g = Math.max(g, ctx.heightAt(a[0] + (c[0] - a[0]) * u + nx * d, a[1] + (c[1] - a[1]) * u + nz * d));
+    }
+    const rows = Math.floor((top - (g + 0.6)) / 3.75);
+    if (rows < 1) continue;
+    b.windowWall(a, c, top - rows * 3.75, top, ANNEX_C, { style: 'ribbon', cols: Math.max(1, Math.round(len / 3.5)), rows, lit: 0.4, seed: 31 + i });
+  }
+}
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const L = levels(ctx);
@@ -67,7 +96,8 @@ function construct(ctx, detailed) {
   }
   // pavilions: stone corner quoins full height and a raised parapet block
   for (const [x0, x1, zw] of PAVILIONS) {
-    for (const x of [x0 + 0.9, x1 - 0.9]) b.box(x, s0 + BASE_H, zw + 0.25, 1.8, L.roof - s0 - BASE_H - 1.6, 0.8, STONE, { top: false });
+    // quoins wrap the pavilion corners, 6 cm proud of the side walls
+    for (const x of [x0 + 0.84, x1 - 0.84]) b.box(x, s0 + BASE_H, zw + 0.25, 1.8, L.roof - s0 - BASE_H - 1.6, 0.8, STONE, { top: false });
     b.box((x0 + x1) / 2, L.roof, 17.4, x1 - x0, 2.2, 3.4, STONE, { top: STONE_DARK });
   }
 
@@ -87,6 +117,7 @@ function construct(ctx, detailed) {
     // punched windows on every face above the stone base (behind the columns too)
     b.windowRing(STATION, s0 + BASE_H + 0.6, L.roof - 3.0, BRICK, { style: 'punched', bay: 3.0, rows: 4, lit: 0.35, minLen: 9, seed: 7 });
     b.windowRing(ANNEX, L.annexTop - 9, L.annexTop - 1.5, ANNEX_C, { style: 'ribbon', bay: 3.5, rows: 2, lit: 0.4, minLen: 8, seed: 11 });
+    annexLowWindows(b, ctx, L);
     // main doors at the centre of the colonnade, lit
     b.box(-2.2, s0 - 0.5, 18.15, 8, 4.6, 0.3, DOOR, { emissive: DOOR_GLOW });
     for (const [x0, x1, zw] of PAVILIONS) b.box((x0 + x1) / 2, s0 - 0.5, zw + 0.62, 3.6, 4.0, 0.3, DOOR, { emissive: DOOR_GLOW });

@@ -30,7 +30,7 @@ const MAX_VISIBLE = 9; // chunk meshes drawn at once (+ glow + decals <= 12 draw
 const READY_TIMEOUT = 2.5; // s a chunk waits for the buildings around it (they only veto decoration)
 const ROADS_TIMEOUT = 15; // s a chunk waits for road data before it is built on terrain heights
 const ROAD_OVER_TERRAIN = 0.25; // ribbons sit this far above the burned terrain (ARCHITECTURE 2.4)
-const PAINT_LIFT = 0.02; // decals above the asphalt (plus polygonOffset)
+const PAINT_LIFT = 0.02; // decals above the asphalt (plus the depth bias of GLSL.decal in the paint shader)
 const WALL_CELL = 32;
 const GREEN_SECONDS = 4;
 
@@ -194,10 +194,10 @@ function makeDecalMaterial(atlas) {
   return new THREE.ShaderMaterial({
     name: 'trackDecal',
     uniforms: { ...sharedUniforms, uMap: { value: atlas } },
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: /* glsl */ `
 ${GLSL.uniforms}
 ${GLSL.light}
+${GLSL.decal}
 attribute vec4 color;
 varying vec3 vLight; varying vec4 vCol; varying vec2 vUv; varying vec3 vWorldPos;
 void main() {
@@ -205,7 +205,7 @@ void main() {
   vLight = vsLight(normalize(mat3(modelMatrix) * normal));
   vCol = vec4(pow(color.rgb, vec3(2.2)), color.a);
   vUv = uv;
-  gl_Position = projectionMatrix * (modelViewMatrix * vec4(position, 1.0));
+  gl_Position = projectionMatrix * vsDecalLift(modelViewMatrix * vec4(position, 1.0), 0.03);
 }`,
     fragmentShader: /* glsl */ `
 ${GLSL.uniforms}
