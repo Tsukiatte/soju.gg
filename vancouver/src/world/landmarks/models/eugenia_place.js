@@ -28,6 +28,49 @@ const PODIUM = [[19, -2.2], [-0.6, -20.6], [-20.1, 0.1], [-13.7, 6], [-3.4, -4.6
 const PODIUM_TOP = 3;
 const BASE = [[19, -2.2], [-0.6, -20.6], [-20.1, 0.1], [-16.4, 8.8], [-12.8, 15.4], [-9.6, 17.7], [-3.2, 21.1], [0.9, 17], [10, 7.8], [13.1, 4]];
 
+/** point-in-polygon for an [x, z] ring */
+function insidePoly(poly, x, z) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+
+/**
+ * Terrain-following plinth: on every edge of poly, wall pieces (at most `seg` m long) from `depth` m under the
+ * ground up to yTop, so the base meets the sloping street everywhere. hAt(x, z) = terrain height in the
+ * builder's frame. Returns the pieces {a, b, ha, hb, len}, a -> b as seen from outside (windowWall order).
+ */
+function plinth(b, poly, hAt, yTop, color, seg = 6, depth = 1.45) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    let p = poly[i];
+    let q = poly[(i + 1) % poly.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    let nx = -(q[1] - p[1]) / len;
+    let nz = (q[0] - p[0]) / len;
+    if (insidePoly(poly, (p[0] + q[0]) / 2 + nx * 0.05, (p[1] + q[1]) / 2 + nz * 0.05)) {
+      [p, q] = [q, p];
+      nx = -nx;
+      nz = -nz;
+    }
+    const k = Math.max(1, Math.ceil(len / seg));
+    for (let j = 0; j < k; j++) {
+      const a = [p[0] + ((q[0] - p[0]) * j) / k, p[1] + ((q[1] - p[1]) * j) / k];
+      const c = [p[0] + ((q[0] - p[0]) * (j + 1)) / k, p[1] + ((q[1] - p[1]) * (j + 1)) / k];
+      const ha = hAt(a[0], a[1]);
+      const hc = hAt(c[0], c[1]);
+      b.quad([a[0], ha - depth, a[1]], [c[0], hc - depth, c[1]], [c[0], yTop, c[1]], [a[0], yTop, a[1]], color, { out: [nx, 0, nz] });
+      out.push({ a, b: c, ha, hb: hc, len: len / k });
+    }
+  }
+  return out;
+}
+
 function footY(ctx) {
   let m = 0;
   for (const p of BASE) m = Math.min(m, ctx.heightAt(p[0], p[1]));
@@ -49,8 +92,15 @@ function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
 
-  // podium: stone garden walls with a planted top
-  b.prism(PODIUM, foot, PODIUM_TOP, STONE, { top: 0x5d7a3e });
+  // podium: stone garden walls with a planted top, on a plinth that follows the slope of Beach Ave
+  let pieces = [];
+  if (detailed) {
+    const yP = Math.min(PODIUM_TOP - 0.4, Math.max(...PODIUM.map(([x, z]) => ctx.heightAt(x, z))) + 0.6);
+    pieces = plinth(b, PODIUM, (x, z) => ctx.heightAt(x, z), yP, STONE);
+    b.prism(PODIUM, yP, PODIUM_TOP, STONE, { top: 0x5d7a3e, bottom: false });
+  } else {
+    b.prism(PODIUM, foot, PODIUM_TOP, STONE, { top: 0x5d7a3e });
+  }
 
   // main slab: concrete with horizontal slab edges, sea-green glass between
   b.prism(SLAB, foot, SLAB_TOP - 1.2, GLASS, { top: false });
@@ -71,7 +121,14 @@ function construct(ctx, detailed) {
     }
     b.windowRing(SLAB, 4, SLAB_TOP - 1.4, GLASS, { style: 'curtain', bay: 2.2, rows: 18, lit: 0.45, seed: 2 });
     b.windowRing(WING, 4, WING_TOP - 1.2, GLASS_DARK, { style: 'curtain', bay: 2.2, rows: 17, lit: 0.45, seed: 9, minLen: 2.5 });
-    b.windowRing(PODIUM, 0.4, PODIUM_TOP - 0.6, STONE, { style: 'ribbon', bay: 4, rows: 1, lit: 0.6, seed: 5, minLen: 6 });
+    pieces.forEach((p, i) => {
+      const y0 = Math.max(p.ha, p.hb) + 0.3;
+      // midpoint 0.6 m out from the wall: skip the walls the slab and the wing stand against
+      const mx = (p.a[0] + p.b[0]) / 2 - ((p.b[1] - p.a[1]) / p.len) * 0.6;
+      const mz = (p.a[1] + p.b[1]) / 2 + ((p.b[0] - p.a[0]) / p.len) * 0.6;
+      if (PODIUM_TOP - 0.5 - y0 < 1 || p.len < 3 || insidePoly(SLAB, mx, mz) || insidePoly(WING, mx, mz)) return;
+      b.windowWall(p.a, p.b, y0, PODIUM_TOP - 0.5, STONE, { style: 'ribbon', cols: Math.max(1, Math.round(p.len / 4)), rows: 1, lit: 0.6, seed: 5 + i });
+    });
   }
 
   // the roof planter on the wing corner and the pin oak growing out of it

@@ -35,8 +35,11 @@ const LANE = [[13.9, -15.7], [10.6, -19.1], [-3.9, -4.6], [-25.7, -26.1], [-30.4
 const COURT = [[17.6, -5.6], [10.7, -12.6], [-0.6, -1.4], [11.1, 10], [17.8, 3.5]];
 const BLOCK = [[-60.8, -1.2], [-5.8, 53.8], [49.2, 0.1], [-8.2, -53.7]];
 const TOWER = { x: -5.6, z: 48.05, s: 8.6 };
-const T_SHAFT = 30.5;
-const T_CORN = 31.7;
+const T_SHAFT = 33.0; // the clock stage stands a full storey clear of the Post Office mansard (25.6 m)
+const T_CORN = 34.2;
+const DIAL_Y = 29.6;
+const DIAL_R = 2.3;
+const UPPER = 6.2; // first upper-floor window row; the ground floor glazing steps with the street
 
 /** frame along a rectangle edge: local x from p0 to p1, centred at c */
 function frame(b, c, p0, p1, fn) {
@@ -54,17 +57,66 @@ function footY(ctx) {
   return m - 2;
 }
 
-function block(b, poly, y0, y1, color, trim, detailed, seed, rows) {
+function block(b, ctx, poly, y0, y1, color, trim, detailed, seed, rows) {
   if (!detailed) {
     b.prism(poly, y0, y1, color, { top: shadeTop(color) });
     return;
   }
   b.prism(poly, y0, y1 - 1.3, color, { top: false });
   b.prism(poly, y1 - 1.3, y1, trim, { top: shadeTop(color) });
-  if (detailed) {
-    const ya = 1.2;
-    const yb = y1 - 2.4;
-    b.windowRing(poly, ya, yb, color, { style: 'punched', bay: 3.0, rows: rows ?? Math.max(2, Math.round((yb - ya) / 3.8)), lit: 0.35, minLen: 4, seed });
+  const yb = y1 - 2.4;
+  b.windowRing(poly, UPPER, yb, color, { style: 'punched', bay: 3.0, rows: rows ?? Math.max(2, Math.round((yb - UPPER) / 3.8)), lit: 0.35, minLen: 4, seed });
+  streetWindows(b, ctx, poly, UPPER - 1.0, GRANITE_D, { style: 'ribbon', bay: 3.4, lit: 0.8, minLen: 4, seed: seed + 50, night: WARM, base: GRANITE_D, foot: y0 });
+}
+
+/**
+ * Ground-floor glazing that steps with the street: every wall of `poly` is cut into runs of about
+ * `run` metres; each run's sill sits `sill` above the highest ground under it and its head stays at
+ * `head` (at least `minH` of glass), so no shopfront sinks into an uphill pavement. With `o.base`
+ * (a colour) and `o.foot`, a stone base course 0.12 m proud of the wall runs from the footing up to
+ * just under each run's sill and steps with it.
+ */
+function streetWindows(b, ctx, poly, head, color, o = {}) {
+  let a2 = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    a2 += p[0] * q[1] - q[0] * p[1];
+  }
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    const p = a2 < 0 ? poly[i] : poly[(i + 1) % n];
+    const q = a2 < 0 ? poly[(i + 1) % n] : poly[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < (o.minLen ?? 3)) continue;
+    const runs = Math.max(1, Math.round(len / (o.run ?? 8)));
+    const at = (t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    for (let r = 0; r < runs; r++) {
+      let g = -Infinity;
+      for (const t of [0, 0.5, 1]) {
+        const m = at((r + t) / runs);
+        g = Math.max(g, ctx.heightAt(m[0], m[1]));
+      }
+      const y0 = g + (o.sill ?? 0.4);
+      const y1 = Math.max(head, y0 + (o.minH ?? 2.2));
+      const cols = Math.max(1, Math.round(len / runs / (o.bay ?? 3.2)));
+      const A = at(r / runs);
+      const C = at((r + 1) / runs);
+      b.windowWall(A, C, y0, y1, color, { ...o, cols, rows: y1 - y0 > 6 ? 2 : 1, seed: (o.seed ?? 0) + i * 7 + r });
+      if (o.base != null) {
+        const ux = (q[0] - p[0]) / len;
+        const uz = (q[1] - p[1]) / len;
+        const off = 0.12;
+        const Ao = [A[0] - uz * off, A[1] + ux * off]; // outward normal of windowWall(A, C) is (-uz, ux)
+        const Co = [C[0] - uz * off, C[1] + ux * off];
+        const yb = y0 - 0.12;
+        const f = o.foot;
+        b.quad([Ao[0], f, Ao[1]], [Co[0], f, Co[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [-uz, 0, ux] });
+        b.quad([A[0], yb, A[1]], [C[0], yb, C[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [0, 1, 0] });
+        b.quad([A[0], f, A[1]], [Ao[0], f, Ao[1]], [Ao[0], yb, Ao[1]], [A[0], yb, A[1]], o.base, { out: [-ux, 0, -uz] });
+        b.quad([C[0], f, C[1]], [Co[0], f, Co[1]], [Co[0], yb, Co[1]], [C[0], yb, C[1]], o.base, { out: [ux, 0, uz] });
+      }
+    }
   }
 }
 const shadeTop = (c) => (c === BRICK ? 0x7d6a5c : GRANITE_D);
@@ -73,7 +125,7 @@ function clockTower(b, foot, detailed) {
   const { x, z, s } = TOWER;
   b.save().translate(x, 0, z).rotateY(Math.PI / 4);
   b.box(0, foot, 0, s, T_SHAFT - foot, s, GRANITE, { top: false });
-  b.box(0, 24.2, 0, s + 0.4, 0.8, s + 0.4, TRIM); // belt course under the clock stage
+  b.box(0, 26.0, 0, s + 0.4, 0.8, s + 0.4, TRIM); // belt course under the clock stage
   b.box(0, T_SHAFT, 0, s + 0.6, T_CORN - T_SHAFT, s + 0.6, TRIM, { top: GRANITE_D });
   // copper bell cap (four-sided ogee) and lantern
   const k = Math.SQRT2;
@@ -82,28 +134,26 @@ function clockTower(b, foot, detailed) {
   b.restore();
   b.cylinder(0, T_CORN + 5.2, 0, 1.2, 1.0, 2.1, COPPER_D, { n: 6 });
   b.cylinder(0, T_CORN + 7.3, 0, 1.25, 0, 1.6, COPPER, { n: 6 });
-  b.cylinder(0, T_CORN + 8.9, 0, 0.12, 0.05, 1.8, COPPER_D, { n: 4 });
+  if (detailed) b.cylinder(0, T_CORN + 8.9, 0, 0.12, 0.05, 1.8, COPPER_D, { n: 4 });
   // four clock faces
   for (let i = 0; i < 4 && !detailed; i++) {
     b.save().rotateY((i * Math.PI) / 2);
-    b.box(0, 25.6, s / 2 + 0.05, 3.4, 3.6, 0.2, DIAL, { emissive: DIAL_GLOW });
+    b.box(0, DIAL_Y - DIAL_R, s / 2 + 0.05, DIAL_R * 1.8, DIAL_R * 2, 0.2, DIAL, { emissive: DIAL_GLOW, top: false });
     b.restore();
   }
   for (let i = 0; i < 4 && detailed; i++) {
-    b.save().rotateY((i * Math.PI) / 2).translate(0, 27.4, s / 2 + 0.02).rotateX(Math.PI / 2);
-    b.cylinder(0, 0, 0, 2.0, 2.0, 0.22, TRIM, { n: detailed ? 12 : 6, smooth: false });
-    b.cylinder(0, 0.22, 0, 1.7, 1.7, 0.12, DIAL, { n: detailed ? 12 : 6, smooth: false, emissive: DIAL_GLOW });
-    if (detailed) {
-      b.box(0, 0.34, -0.5, 0.18, 0.08, 1.2, 0x2a2620); // hands
-      b.box(0.45, 0.34, 0, 0.9, 0.08, 0.16, 0x2a2620);
-    }
+    b.save().rotateY((i * Math.PI) / 2).translate(0, DIAL_Y, s / 2 + 0.02).rotateX(Math.PI / 2);
+    b.cylinder(0, 0, 0, DIAL_R + 0.35, DIAL_R + 0.35, 0.22, TRIM, { n: 12, smooth: false });
+    b.cylinder(0, 0.22, 0, DIAL_R, DIAL_R, 0.12, DIAL, { n: 12, smooth: false, emissive: DIAL_GLOW });
+    b.box(0, 0.34, -0.6, 0.2, 0.08, 1.4, 0x2a2620); // hands
+    b.box(0.55, 0.34, 0, 1.1, 0.08, 0.18, 0x2a2620);
     b.restore();
   }
   if (detailed) {
     // arched corner entrance and stone quoins
     b.box(0, foot, s / 2 + 0.05, 3.2, 6.2 - foot, 0.12, 0x3a3226, { emissive: WARM, top: false });
-    b.windowWall([-s / 2 + 0.6, s / 2], [s / 2 - 0.6, s / 2], 8, 19, GRANITE, { cols: 2, rows: 3, lit: 0.3, seed: 41 });
-    b.windowWall([s / 2, s / 2 - 0.6], [s / 2, -s / 2 + 0.6], 8, 19, GRANITE, { cols: 2, rows: 3, lit: 0.3, seed: 42 });
+    b.windowWall([-s / 2 + 0.6, s / 2], [s / 2 - 0.6, s / 2], 8, 22, GRANITE, { cols: 2, rows: 4, lit: 0.3, seed: 41 });
+    b.windowWall([s / 2, s / 2 - 0.6], [s / 2, -s / 2 + 0.6], 8, 22, GRANITE, { cols: 2, rows: 4, lit: 0.3, seed: 42 });
   }
   b.restore();
 }
@@ -112,11 +162,11 @@ function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
 
-  block(b, PO, foot, 23.7, GRANITE, TRIM, detailed, 1, 5);
-  block(b, WINCH_P, foot, 28.1, WINCH, TRIM, detailed, 5, 6);
-  block(b, CUSTOMS, foot, 27, BRICK, SAND, detailed, 9, 6);
+  block(b, ctx, PO, foot, 23.7, GRANITE, TRIM, detailed, 1, 4);
+  block(b, ctx, WINCH_P, foot, 28.1, WINCH, TRIM, detailed, 5, 5);
+  block(b, ctx, CUSTOMS, foot, 27, BRICK, SAND, detailed, 9, 5);
   b.prism(CUSTOMS_TOP, 27, 30, SAND, { top: false });
-  block(b, FEDERAL, foot, 36, SAND, TRIM, detailed, 13, 8);
+  block(b, ctx, FEDERAL, foot, 36, SAND, TRIM, detailed, 13, 7);
   b.prism(FED_INNER, foot, 30, SAND, { top: GRANITE_D });
   if (detailed) {
     b.prism(FED_PH[0], 36, 40, SAND, { top: GRANITE_D });
@@ -125,11 +175,6 @@ function construct(ctx, detailed) {
   // atrium lane and court: low walls (hidden between the buildings, open at the street ends)
   b.prism(LANE, foot, 17.2, GLASS, { top: false, emissive: detailed ? ATRIUM_GLOW : undefined });
   clockTower(b, foot, detailed);
-  if (detailed) {
-    // Hastings / Granville ground floor: warm shopfronts under the granite
-    b.windowWall(PO[0], [-12.5, 47.2], 1.0, 5.0, GRANITE_D, { cols: 7, rows: 1, style: 'ribbon', lit: 0.8, seed: 3 });
-    b.windowWall([1.2, 46.6], PO[2], 1.0, 5.0, GRANITE_D, { cols: 5, rows: 1, style: 'ribbon', lit: 0.8, seed: 4 });
-  }
   b.bakeAO({ ground: foot, height: 10, base: 0.78 });
 
   b.ao = false;
@@ -147,6 +192,7 @@ function construct(ctx, detailed) {
   frame(b, [9.2, -0.8], COURT[2], COURT[3], () => b.hip(0, 17.25, 0, 16.4, 4.1, 16.4, GLASS, { ridge: 0 }));
   if (detailed) {
     b.light(TOWER.x, T_CORN + 1, TOWER.z, [0.75, 0.95, 0.8], 5);
+    for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1]]) b.light(TOWER.x + dx * 4.4, 25.4, TOWER.z + dz * 4.4, [1.0, 0.93, 0.75], 4); // floods on the clock stage
     b.light(TOWER.x + 3.4, 3, TOWER.z + 3.4, WARM, 5);
     for (const p of [[-14, 30], [6, 40], [30, 10], [-40, 4]]) b.light(p[0], 9, p[1], [1.0, 0.85, 0.6], 3);
   }
@@ -170,4 +216,4 @@ export function colliders(ctx) {
   return polyCollider(BLOCK, footY(ctx), 6);
 }
 
-export const beacon = { x: TOWER.x, y: 46, z: TOWER.z };
+export const beacon = { x: TOWER.x, y: 49, z: TOWER.z };

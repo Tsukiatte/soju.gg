@@ -94,8 +94,9 @@ function construct(ctx, detailed) {
     b.windowRing(BODY, Math.max(foot + 0.5, 0.3), BASE_TOP - 1, GRANITE, { style: 'punched', bay: 4.2, rows: 2, lit: 0.7, minLen: 4, seed: 2 });
     b.windowRing(BODY, BASE_TOP + 2, BODY_TOP - 1, STONE, { style: 'punched', bay: 2.6, rows: 16, lit: 0.4, minLen: 4, seed: 5 });
     b.windowRing(TIER_POLY, MANSARD_TOP + 0.5, TIER_TOP - 2, STONE, { style: 'punched', bay: 2.6, rows: 4, lit: 0.45, minLen: 3, seed: 9 });
-    // entrance canopy on Georgia (over the sidewalk, 5 m up, no collider)
-    b.box(0.7, 5.2, Z1 + 1.8, 10, 0.5, 3.6, 0x3e3a34, { emissive: [0.25, 0.2, 0.12] });
+    // entrance canopy on Georgia: over the sidewalk only, at least 5.6 m above it (no collider)
+    const cy = Math.max(5.2, ...[-4.3, 0.7, 5.7].map((x) => ctx.heightAt(x, Z1 + 2.25) + 5.6));
+    b.box(0.7, cy, Z1 + 1.15, 10, 0.5, 2.2, 0x3e3a34, { emissive: [0.25, 0.2, 0.12] });
   }
   b.bakeAO({ ground: 0, height: 12, base: 0.75 });
 
@@ -125,7 +126,7 @@ function construct(ctx, detailed) {
     dormer(b, '+z', rz + zAt(TIER_TOP + 3) + 0.3, rx, TIER_TOP + 3);
     dormer(b, '-z', rz - zAt(TIER_TOP + 3) - 0.3, rx, TIER_TOP + 3);
     for (const [x, z] of TIER_POLY.filter((_, i) => i % 2 === 0)) b.light(x, TIER_TOP + 3, z, [0.75, 0.95, 0.8], 4);
-    b.light(0.7, 4.5, Z1 + 2.5, WARM, 5);
+    b.light(0.7, 4.5, Z1 + 1.5, WARM, 5);
   }
   b.light(rx, TIER_TOP + ROOF_H + FINIAL + 0.3, rz, [1.0, 0.15, 0.1], detailed ? 2.2 : 4.5, { kind: 'blink', period: 2.9 });
   return b.toObject(detailed ? id : id + ':far');

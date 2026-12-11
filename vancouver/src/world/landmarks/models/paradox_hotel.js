@@ -50,6 +50,8 @@ const PODIUM_W = [LOT_S, LOT_W, LOT_N, SPLIT_B, [CX, CZ], SPLIT_A];
 const PODIUM_E = [LOT_S, SPLIT_A, [CX, CZ], SPLIT_B, LOT_E];
 const PODIUM_W_TOP = 14;
 const PODIUM_E_TOP = 10;
+const STREET_TOP = 6; // street storey (shopfronts, lobby)
+const CANOPY_D = 2.2; // canopy depth out from the wall (the sidewalk here is about 2.4 m)
 
 /** rounded-triangle plan at height y, grown by `grow` metres */
 function plan(y, grow = 0) {
@@ -91,20 +93,60 @@ function footY(ctx) {
   return m - 2;
 }
 
+/**
+ * Street storey on a slope: the walls of `poly` run from 1.2 m under the terrain at each corner (sampled
+ * every <= 10 m) up to y1, and the shopfront glazing of each piece starts at its own pavement, so the
+ * doors step down the hill instead of sinking into it. g: windowWall options + { h, bay, minLen, skip: [edge] }
+ * (null: no glazing, one wall piece per edge, for the far LOD).
+ */
+function streetStorey(b, ctx, poly, y1, color, g) {
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  for (let i = 0; i < poly.length; i++) {
+    let a = poly[i];
+    let c = poly[(i + 1) % poly.length];
+    if (area > 0) [a, c] = [c, a]; // a -> c now runs left to right seen from outside
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (len < 0.05) continue;
+    const nx = -(c[1] - a[1]) / len;
+    const nz = (c[0] - a[0]) / len;
+    const n = g ? Math.max(1, Math.ceil(len / 10)) : 1;
+    for (let k = 0; k < n; k++) {
+      const p = [a[0] + ((c[0] - a[0]) * k) / n, a[1] + ((c[1] - a[1]) * k) / n];
+      const q = [a[0] + ((c[0] - a[0]) * (k + 1)) / n, a[1] + ((c[1] - a[1]) * (k + 1)) / n];
+      const hp = ctx.heightAt(p[0], p[1]);
+      const hq = ctx.heightAt(q[0], q[1]);
+      b.quad([p[0], hp - 1.2, p[1]], [q[0], hq - 1.2, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], color, { out: [nx, 0, nz] });
+      if (!g || len / n < (g.minLen ?? 3) || (g.skip && g.skip.includes(i))) continue;
+      const gy0 = Math.max(hp, hq) + 0.3;
+      const gy1 = Math.min(y1 - 0.3, gy0 + g.h);
+      if (gy1 - gy0 > 1.2) b.windowWall(p, q, gy0, gy1, g.color ?? color, { ...g, cols: Math.max(1, Math.round(len / n / (g.bay ?? 3))), seed: (g.seed ?? 0) + i * 7 + k });
+    }
+  }
+}
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
 
-  // podium: dark glass and granite, a trim band, entrance canopy on the Georgia side
-  b.prism(PODIUM_W, foot, PODIUM_W_TOP - 1, PODIUM, { top: false });
+  // podium: a street storey of shopfronts that steps with the slope, then dark glass and granite, a trim
+  // band, and the entrance canopy on the Georgia side
+  streetStorey(b, ctx, LOT, STREET_TOP, PODIUM, detailed ? { h: 4.6, color: PODIUM, style: 'curtain', bay: 3, lit: 0.75, minLen: 4, seed: 2 } : null);
+  b.prism(PODIUM_W, STREET_TOP, PODIUM_W_TOP - 1, PODIUM, { top: false });
   b.prism(PODIUM_W, PODIUM_W_TOP - 1, PODIUM_W_TOP, PODIUM_TRIM, { top: ROOF });
-  b.prism(PODIUM_E, foot, PODIUM_E_TOP - 1, PODIUM, { top: false });
+  b.prism(PODIUM_E, STREET_TOP, PODIUM_E_TOP - 1, PODIUM, { top: false });
   b.prism(PODIUM_E, PODIUM_E_TOP - 1, PODIUM_E_TOP, PODIUM_TRIM, { top: ROOF });
   if (detailed) {
-    b.windowRing(PODIUM_W, Math.max(foot + 1, 0.5), PODIUM_W_TOP - 1.5, PODIUM, { style: 'curtain', bay: 3, rows: 3, lit: 0.6, minLen: 6, seed: 3 });
-    b.windowRing(PODIUM_E, Math.max(foot + 1, 0.5), PODIUM_E_TOP - 1.5, PODIUM, { style: 'curtain', bay: 3, rows: 2, lit: 0.6, minLen: 6, seed: 9 });
-    // canopy along the SW (W Georgia) face, 5.5 m up, 3.5 m deep over the sidewalk (no collider)
-    b.prism(outset(LOT_W, LOT_S2, 0.3, 3.8, 0.25), 5.4, 5.9, CANOPY, { emissive: [0.2, 0.18, 0.15] });
+    b.windowRing(PODIUM_W, STREET_TOP + 0.5, PODIUM_W_TOP - 1.5, PODIUM, { style: 'curtain', bay: 3, rows: 2, lit: 0.6, minLen: 6, seed: 3 });
+    b.windowRing(PODIUM_E, STREET_TOP + 0.5, PODIUM_E_TOP - 1.5, PODIUM, { style: 'curtain', bay: 3, rows: 1, lit: 0.6, minLen: 6, seed: 9 });
+    // canopy along the SW (W Georgia) face over the sidewalk only, at least 5.6 m above it (no collider)
+    const can = outset(LOT_W, LOT_S2, 0.3, CANOPY_D, 0.25);
+    const cy = Math.max(5.4, ...can.map(([x, z]) => ctx.heightAt(x, z) + 5.6));
+    b.prism(can, cy, cy + 0.5, CANOPY, { emissive: [0.2, 0.18, 0.15] });
   }
 
   // the twisting tower: stacked slices, each turned a little further

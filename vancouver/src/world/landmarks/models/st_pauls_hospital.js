@@ -54,7 +54,8 @@ function block(b, bl, foot, detailed, seed) {
   b.prism(g, t - 1.2, t - 0.5, CREAM, { top: CREAM, bottom: true }); // projecting cornice
   if (detailed) {
     b.windowRing(poly, BASE_H + 0.8, t - 2.2, BRICK, { style: 'punched', bay: 3.1, rows: Math.max(2, Math.round((t - BASE_H - 3) / 3.6)), lit: 0.6, minLen: 5, seed });
-    b.windowRing(poly, 1.0, BASE_H - 0.6, CREAM, { style: 'punched', bay: 3.1, rows: 1, lit: 0.6, minLen: 5, seed: seed + 50 });
+    // raised ground floor: sills above the high side of the slope (the wall runs down to the footing)
+    b.windowRing(poly, 1.6, BASE_H - 0.5, CREAM, { style: 'punched', bay: 3.1, rows: 1, lit: 0.6, minLen: 5, seed: seed + 50 });
     // cream quoins at the corners
     for (const [u, w] of poly) {
       b.box(u, BASE_H, w, 1.1, t - 1.6 - BASE_H, 1.1, CREAM, { top: false });
@@ -76,8 +77,13 @@ function construct(ctx, detailed) {
   // pediment parapet on the pavilion roof line
   b.gable(pu, front.top, pw - 0.6, front.r[1] - front.r[0] + 0.7, 3.2, 1.6, CREAM, { axis: 'z', end: CREAM });
   if (detailed) {
-    for (const du of [-4.8, -1.6, 1.6, 4.8]) b.cylinder(pu + du, 0, pw + 2.8, 0.5, 0.45, 9.4, CREAM, { n: 8 });
-    b.box(pu, 0, pw + 0.7, 3.2, 4.0, 0.2, GLASS, { emissive: WARM });
+    const hAt = (u, w) => ctx.heightAt(...toWorld([u, w]));
+    for (const du of [-4.8, -1.6, 1.6, 4.8]) {
+      const g = hAt(pu + du, pw + 2.8) - 0.3;
+      b.cylinder(pu + du, g, pw + 2.8, 0.5, 0.45, 9.4 - g, CREAM, { n: 8 });
+    }
+    const gd = hAt(pu, pw + 0.7) - 0.1;
+    b.box(pu, gd, pw + 0.7, 3.2, 4.1 - gd, 0.2, GLASS, { emissive: WARM });
     b.light(pu, 8.6, pw + 2.4, WARM, 4);
     for (const du of [-4, 4]) b.light(pu + du, 3.2, pw + 3.6, WARM, 2.2);
   }

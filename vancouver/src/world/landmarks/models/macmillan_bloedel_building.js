@@ -11,10 +11,11 @@ import { Builder, polyCollider } from '../kit.js';
 export const id = 'macmillan_bloedel_building';
 export const yaw = Math.PI / 4;
 
-const CONCRETE = 0xb2ab9f;
-const CONCRETE_DARK = 0x958e82;
-const ROOF = 0x77736c;
-const GLASS = 0x3b4247;
+// pale grey-beige board-formed concrete (it must not read as the dark brown towers around it)
+const CONCRETE = 0xd0c9b9;
+const CONCRETE_DARK = 0xb6af9f;
+const ROOF = 0xa8a295;
+const GLASS = 0x2e3438;
 
 const FRONT = { x0: -17.7, x1: 32.8, z0: 3.1, z1: 16.2 }; // W Georgia slab
 const REAR = { x0: -29.9, x1: 13.3, z0: -17.7, z1: -5.1 };

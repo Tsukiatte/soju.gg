@@ -83,18 +83,18 @@ function construct(ctx, detailed) {
     }
     b.windowWall([TRANSEPT.x0 - 0.01, TRANSEPT.z0 + 2], [TRANSEPT.x0 - 0.01, TRANSEPT.z1 - 2], 4.0, 10.5, STONE, { cols: 2, rows: 1, lit: 0.9, night: STAINED, seed: 55 });
     b.windowWall([TRANSEPT.x1 + 0.01, TRANSEPT.z1 - 2], [TRANSEPT.x1 + 0.01, TRANSEPT.z0 + 2], 4.0, 10.5, STONE, { cols: 2, rows: 1, lit: 0.9, night: STAINED, seed: 56 });
-    // rose windows on the front and the transept ends
+    // rose window over the portal: the disc's cap faces out of the front (-z); trim ring, then the glass
     const rose = (r, y, z) => {
-      b.save().translate(PORTAL_X, y, z).rotateX(Math.PI / 2);
-      b.cylinder(0, -0.25, 0, r + 0.45, r + 0.45, 0.4, TRIM, { n: 12 });
-      b.cylinder(0, -0.4, 0, r, r, 0.4, GLASS, { n: 12, emissive: STAINED });
+      b.save().translate(PORTAL_X, y, z).rotateX(-Math.PI / 2);
+      b.cylinder(0, -0.15, 0, r + 0.45, r + 0.45, 0.4, TRIM, { n: 12 });
+      b.cylinder(0, 0, 0, r, r, 0.4, GLASS, { n: 12, emissive: STAINED });
       b.restore();
     };
-    rose(2.2, 11.0, 0);
+    rose(2.2, 11.8, 0); // clear of the portal gable (apex 9.2 m)
     // pointed portal with a stone surround
     b.box(PORTAL_X, foot, -0.25, 4.4, 6.8 - foot, 0.8, TRIM, { top: false });
     b.gable(PORTAL_X, 6.8, -0.25, 4.4, 2.4, 0.8, TRIM);
-    b.box(PORTAL_X, Math.max(foot, -0.5), -0.5, 2.8, 5.6 - Math.max(foot, -0.5), 0.6, GLASS, { emissive: WARM });
+    b.box(PORTAL_X, foot, -0.5, 2.8, 5.6 - foot, 0.6, GLASS, { emissive: WARM });
     // belfry louvres on the tower, small windows on the turret
     b.windowWall([TOWER.x + TOWER.w / 2 - 1.2, TOWER.z - TOWER.d / 2 - 0.01], [TOWER.x - TOWER.w / 2 + 1.2, TOWER.z - TOWER.d / 2 - 0.01], 25.5, 31.5, STONE, { cols: 2, rows: 1, lit: 0.2, seed: 57 });
     b.windowWall([TOWER.x + TOWER.w / 2 + 0.01, TOWER.z + TOWER.d / 2 - 1.2], [TOWER.x + TOWER.w / 2 + 0.01, TOWER.z - TOWER.d / 2 + 1.2], 25.5, 31.5, STONE, { cols: 2, rows: 1, lit: 0.2, seed: 58 });

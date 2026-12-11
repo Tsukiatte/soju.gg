@@ -37,6 +37,42 @@ function footY(ctx) {
   return m - 2;
 }
 
+/**
+ * Street storey on a slope: the walls of `poly` run from 1.2 m under the terrain at each corner (sampled
+ * every <= 10 m) up to y1, and the shopfront glazing of each piece starts at its own pavement, so the
+ * doors step down the hill instead of sinking into it. g: windowWall options + { h, bay, minLen, skip: [edge] }
+ * (null: no glazing, one wall piece per edge, for the far LOD).
+ */
+function streetStorey(b, ctx, poly, y1, color, g) {
+  let area = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    area += p[0] * q[1] - q[0] * p[1];
+  }
+  for (let i = 0; i < poly.length; i++) {
+    let a = poly[i];
+    let c = poly[(i + 1) % poly.length];
+    if (area > 0) [a, c] = [c, a]; // a -> c now runs left to right seen from outside
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (len < 0.05) continue;
+    const nx = -(c[1] - a[1]) / len;
+    const nz = (c[0] - a[0]) / len;
+    const n = g ? Math.max(1, Math.ceil(len / 10)) : 1;
+    for (let k = 0; k < n; k++) {
+      const p = [a[0] + ((c[0] - a[0]) * k) / n, a[1] + ((c[1] - a[1]) * k) / n];
+      const q = [a[0] + ((c[0] - a[0]) * (k + 1)) / n, a[1] + ((c[1] - a[1]) * (k + 1)) / n];
+      const hp = ctx.heightAt(p[0], p[1]);
+      const hq = ctx.heightAt(q[0], q[1]);
+      b.quad([p[0], hp - 1.2, p[1]], [q[0], hq - 1.2, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], color, { out: [nx, 0, nz] });
+      if (!g || len / n < (g.minLen ?? 3) || (g.skip && g.skip.includes(i))) continue;
+      const gy0 = Math.max(hp, hq) + 0.3;
+      const gy1 = Math.min(y1 - 0.3, gy0 + g.h);
+      if (gy1 - gy0 > 1.2) b.windowWall(p, q, gy0, gy1, g.color ?? color, { ...g, cols: Math.max(1, Math.round(len / n / (g.bay ?? 3))), seed: (g.seed ?? 0) + i * 7 + k });
+    }
+  }
+}
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
@@ -44,8 +80,12 @@ function construct(ctx, detailed) {
   // base: precast panels behind, the glazed lobby box at the plaza end, a thin roof slab over the lobby
   const solid = [[24.1, -72.3], [-27.1, -71.8], [-27.15, LOBBY_Z], [24.4, LOBBY_Z]];
   const lobby = [[-26.6, LOBBY_Z - 0.5], [24.0, LOBBY_Z - 0.5], [24.1, 22.3], [-26.6, 22.8]];
-  b.prism(solid, foot, BASE_TOP, PANEL, { top: ROOF });
-  b.prism(lobby, foot, BASE_TOP - 0.8, GLASS, { top: false });
+  // precast walls of the base follow the slope (Hamilton St climbs towards Dunsmuir), tall slot windows
+  // start at the pavement of each bay; the wall behind the lobby glass gets none
+  streetStorey(b, ctx, solid, BASE_TOP - 0.6, PANEL, detailed ? { h: 10, style: 'ribbon', bay: 5, rows: 1, lit: 0.25, minLen: 3, seed: 5, skip: [2] } : null);
+  b.prism(solid, BASE_TOP - 0.6, BASE_TOP, PANEL_DARK, { top: ROOF });
+  // glazed lobby: its glass also starts at the pavement of each bay (skip the wall hidden in the base)
+  streetStorey(b, ctx, lobby, BASE_TOP - 0.8, GLASS, detailed ? { h: 12, style: 'curtain', bay: 2.6, rows: 2, lit: 0.95, minLen: 3, seed: 3, skip: [0] } : null);
   b.prism([[-28.2, LOBBY_Z], [25.4, LOBBY_Z], [25.6, 25.8], [-28.2, 25.8]], BASE_TOP - 0.8, BASE_TOP, PANEL_DARK, { top: ROOF, bottom: PANEL });
 
   // auditorium, fly tower, backstage
@@ -56,20 +96,22 @@ function construct(ctx, detailed) {
   b.prism(BACK, BASE_TOP, BACK_TOP, PANEL, { top: ROOF });
 
   if (detailed) {
-    // lobby glazing: tall mullioned panes, lit warm at night
-    b.windowRing(lobby, 0.3, BASE_TOP - 1.1, GLASS, { style: 'curtain', bay: 2.6, rows: 2, lit: 0.95, minLen: 4, seed: 3 });
-    // thin vertical fins on the precast walls
-    b.windowRing(solid, 1, BASE_TOP - 1, PANEL, { style: 'ribbon', bay: 5, rows: 1, lit: 0.25, minLen: 30, seed: 5 });
+    // thin vertical fins on the precast walls, each standing just under the pavement at its own spot
     for (let z = -66; z <= -2; z += 4) {
-      b.box(-27.4, foot, z, 0.5, BASE_TOP - foot - 0.2, 0.35, PANEL_DARK, { top: false });
-      b.box(24.1 + (0.3 * (z + 72.3)) / 76.3 + 0.2, foot, z, 0.5, BASE_TOP - foot - 0.2, 0.35, PANEL_DARK, { top: false });
+      for (const x of [-27.4, 24.1 + (0.3 * (z + 72.3)) / 76.3 + 0.2]) {
+        const y0 = ctx.heightAt(x, z) - 1;
+        b.box(x, y0, z, 0.5, BASE_TOP - 0.2 - y0, 0.35, PANEL_DARK, { top: false });
+      }
     }
     // fly tower ribs
     for (let x = -16; x <= 13; x += 4.5) {
       b.box(x, BASE_TOP, -45.4, 0.5, FLY_TOP - BASE_TOP - 0.2, 0.6, CONC, { top: false });
     }
     // lobby columns behind the glass and roof plant
-    for (let x = -22; x <= 20; x += 7) b.cylinder(x, foot, 24.2, 0.3, 0.3, BASE_TOP - 0.8 - foot, FRAME, { n: 6 });
+    for (let x = -22; x <= 20; x += 7) {
+      const y0 = ctx.heightAt(x, 24.2) - 1;
+      b.cylinder(x, y0, 24.2, 0.3, 0.3, BASE_TOP - 0.8 - y0, FRAME, { n: 6 });
+    }
     b.box(0, BACK_TOP, -58, 10, 2.2, 6, CONC, { top: ROOF });
     for (const x of [-18, -6, 6, 18]) b.light(x, 9, 24.5, WARM, 6);
   }

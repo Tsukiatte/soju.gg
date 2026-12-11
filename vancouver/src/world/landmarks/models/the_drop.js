@@ -1,6 +1,7 @@
 // The Drop (Inges Idee, 2009): a 20 m bright blue raindrop on the Convention Centre's waterfront walk,
 // a slim stem rising from a small base and swelling into a round drop head, the whole thing curving
-// and leaning out towards the water.
+// and leaning out towards the water. The ground here falls steeply towards the harbour, so the drop
+// stands on a level round concrete base sunk into the bank.
 // Frame: yaw 0 (world axes); the lean is towards -z (north, Coal Harbour). Origin = the base.
 import { Builder, circleCollider } from '../kit.js';
 
@@ -24,11 +25,26 @@ const radius = (t) => {
   const k = (t - 0.93) / 0.07; // round top
   return 2.48 * Math.sqrt(Math.max(0, 1 - k * k));
 };
+const BASE_R = 1.25;
 const T_STEPS = [0, 0.05, 0.15, 0.3, 0.45, 0.55, 0.63, 0.7, 0.76, 0.82, 0.87, 0.91, 0.94, 0.965, 0.985, 1];
 
-function construct(detailed) {
+/** level base: top just above the highest ground under it, footing below the lowest */
+function levels(ctx) {
+  let lo = ctx.heightAt(0, 0);
+  let hi = lo;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const h = ctx.heightAt(Math.cos(a) * BASE_R, Math.sin(a) * BASE_R);
+    lo = Math.min(lo, h);
+    hi = Math.max(hi, h);
+  }
+  return { foot: lo - 0.5, top: hi + 0.15 };
+}
+
+function construct(ctx, detailed) {
   const b = new Builder();
-  b.cylinder(0, 0, 0, 1.6, 1.5, 0.4, BASE, { n: 10 });
+  const { foot, top } = levels(ctx);
+  b.cylinder(0, foot, 0, BASE_R, BASE_R - 0.1, top - foot, BASE, { n: 10 });
   const n = detailed ? SIDES : 8;
   const steps = detailed ? T_STEPS : [0, 0.15, 0.45, 0.63, 0.76, 0.87, 0.94, 1];
   const rings = steps.map((t) => {
@@ -47,9 +63,9 @@ function construct(detailed) {
       const ang = (i / n) * Math.PI * 2;
       const cx = Math.cos(ang) * r;
       const cs = Math.sin(ang) * r;
-      pts.push([c[0] + cx, 0.4 + c[1] + cs * nY, c[2] + cs * nZ]);
+      pts.push([c[0] + cx, top + c[1] + cs * nY, c[2] + cs * nZ]);
     }
-    return { c: [c[0], 0.4 + c[1], c[2]], pts };
+    return { c: [c[0], top + c[1], c[2]], pts };
   });
   for (let k = 0; k < rings.length - 1; k++) {
     const A = rings[k].pts;
@@ -61,24 +77,32 @@ function construct(detailed) {
       b.quad(A[i], A[j], B[j], B[i], BLUE, { out: m, emissive: detailed ? GLOW : undefined });
     }
   }
-  b.bakeAO({ ground: 0, height: 3, base: 0.85 });
+  b.bakeAO({ ground: top, height: 3, base: 0.85 });
   b.ao = false;
   if (detailed) {
-    b.light(1.8, 0.6, 1.2, [0.7, 0.85, 1.0], 3);
-    b.light(-1.8, 0.6, 1.2, [0.7, 0.85, 1.0], 3);
+    b.light(1.8, top + 0.3, 1.2, [0.7, 0.85, 1.0], 3);
+    b.light(-1.8, top + 0.3, 1.2, [0.7, 0.85, 1.0], 3);
   }
   return b.toObject(detailed ? id : id + ':far');
 }
 
-export function build() {
-  return construct(true);
+export function build(ctx) {
+  return construct(ctx, true);
 }
 
 export const lod = {
   distance: 500,
-  far: () => construct(false),
+  far: (ctx) => construct(ctx, false),
 };
 
-export const colliders = circleCollider(0, 0, 1.6, 0, 4);
+export function signature(ctx) {
+  const l = levels(ctx);
+  return `${Math.round(l.foot * 4)}/${Math.round(l.top * 4)}`;
+}
+
+export function colliders(ctx) {
+  const l = levels(ctx);
+  return circleCollider(0, 0, BASE_R, l.foot, l.top + 3);
+}
 
 export const beacon = { x: 0, y: 24, z: -6 };

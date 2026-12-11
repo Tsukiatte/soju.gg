@@ -47,31 +47,41 @@ function construct(ctx, detailed) {
   b.box(FX + 2.5, TOP, PY.z, 5, 2.6, 7, WHITE, { top: WHITE_DARK });
   if (detailed) {
     // horizontal speed lines either side of the pylon
-    for (const y of [10, 12, 14, 16]) {
+    for (const y of [10, 11.4, 12.8, 14.2, 15.6, 17]) {
       for (const s of [-1, 1]) b.box(FX - 0.12, y, PY.z + s * 7.2, 0.3, 0.35, 8.6, WHITE_DARK);
     }
     // a blue stripe along the parapet and a band of windows in the upper front
     b.box(FX - 0.1, TOP - 1.6, 0.05, 0.3, 0.5, 24.4, TRIM_BLUE, { emissive: [0.1, 0.25, 0.45] });
     b.windowWall([FX, -11.6], [FX, -4.0], 8.4, 9.4, WHITE, { style: 'ribbon', cols: 3, rows: 1, lit: 0.6, seed: 3 });
     b.windowWall([FX, 4.0], [FX, 11.8], 8.4, 9.4, WHITE, { style: 'ribbon', cols: 3, rows: 1, lit: 0.6, seed: 4 });
+    // sills under the upper windows, a projecting cornice lip and corner piers above the marquee level
+    for (const [z0, z1] of [[-11.6, -4.0], [4.0, 11.8]]) b.box(FX - 0.12, 8.05, (z0 + z1) / 2, 0.3, 0.3, z1 - z0 + 0.4, WHITE_DARK);
+    b.box(FX + FRONT_D / 2 - 0.1, TOP - 0.35, 0.05, FRONT_D + 0.8, 0.5, 25.0, WHITE_DARK);
+    for (const z of [-11.95, 12.05]) {
+      const y0 = Math.max(6, ctx.heightAt(FX - 0.5, z) + 5.8);
+      b.box(FX - 0.1, y0, z, 0.7, TOP + 0.4 - y0, 0.7, WHITE, { top: WHITE_DARK });
+    }
     // glazed lobby doors and shop fronts
-    b.windowWall([FX, -11.8], [FX, 11.9], 0.3, 4.6, DARK, { style: 'curtain', cols: 8, rows: 1, lit: 0.95, seed: 5 });
+    b.windowWall([FX, -11.8], [FX, 11.9], 0.3, 5.0, DARK, { style: 'curtain', cols: 8, rows: 1, lit: 0.95, seed: 5 });
     b.windowRing(hall, 2, TOP - 3, HALL, { style: 'punched', bay: 6, rows: 2, lit: 0.2, minLen: 20, seed: 8 });
   }
   b.bakeAO({ ground: foot, height: 7, base: 0.78 });
   b.ao = false;
 
-  // marquee over the sidewalk (underside above 5 m)
+  // marquee over the sidewalk, its underside at least 5.5 m above the pavement
   const mx = FX - MARQ.d / 2 + 0.1;
-  b.box(mx, MARQ.y0, PY.z, MARQ.d, MARQ.h, MARQ.w, DARK, { bottom: DARK });
-  b.box(mx - 0.15, MARQ.y0 + 0.35, PY.z, MARQ.d + 0.3, MARQ.h - 0.7, MARQ.w + 0.3, SIGN, { emissive: BULB, top: false });
+  const my = Math.max(MARQ.y0, ...[-MARQ.w / 2, 0, MARQ.w / 2].map((z) => ctx.heightAt(FX - MARQ.d, PY.z + z) + 5.5));
+  b.box(mx, my, PY.z, MARQ.d, MARQ.h, MARQ.w, DARK, { bottom: DARK });
+  b.box(mx - 0.15, my + 0.35, PY.z, MARQ.d + 0.3, MARQ.h - 0.7, MARQ.w + 0.3, SIGN, { emissive: BULB, top: false });
 
-  // pylon: white fin with red letter panels on both faces and blue neon edging, Diana on top
-  const ph = PY.y1 - PY.y0;
+  // pylon (starting just above the marquee): white fin with red letter panels on both faces and blue neon
+  // edging, Diana on top
+  const py0 = Math.max(PY.y0, my + MARQ.h + 0.4);
+  const ph = PY.y1 - py0;
   const pcx = (PY.x0 + FX + 0.3) / 2;
   const pd = FX + 0.3 - PY.x0;
-  b.box(pcx, PY.y0, PY.z, pd, ph, PY.t, SIGN);
-  b.box(PY.x0 - 0.15, PY.y0, PY.z, 0.3, ph, PY.t + 0.2, TRIM_BLUE, { emissive: NEON_BLUE });
+  b.box(pcx, py0, PY.z, pd, ph, PY.t, SIGN);
+  b.box(PY.x0 - 0.15, py0, PY.z, 0.3, ph, PY.t + 0.2, TRIM_BLUE, { emissive: NEON_BLUE });
   b.box(pcx - 0.1, PY.y1, PY.z, pd + 0.4, 0.5, PY.t + 0.4, TRIM_BLUE, { emissive: NEON_BLUE });
   const letters = detailed ? 5 : 1;
   const step = (ph - 2.6) / letters;
@@ -91,10 +101,10 @@ function construct(ctx, detailed) {
   }
   b.light(sx, sy + 2, PY.z, BULB, detailed ? 3 : 5);
   b.light(pcx, PY.y1 - 4, PY.z, NEON_RED, detailed ? 7 : 12);
-  b.light(pcx, PY.y0 + 5, PY.z, NEON_RED, detailed ? 6 : 10);
+  b.light(pcx, py0 + 5, PY.z, NEON_RED, detailed ? 6 : 10);
   if (detailed) {
-    b.light(mx - 1.5, MARQ.y0 - 0.3, PY.z, BULB, 7);
-    b.light(pcx, (PY.y0 + PY.y1) / 2, PY.z, NEON_BLUE, 5);
+    b.light(mx - 1.5, my - 0.3, PY.z, BULB, 7);
+    b.light(pcx, (py0 + PY.y1) / 2, PY.z, NEON_BLUE, 5);
   }
   return b.toObject(detailed ? id : id + ':far');
 }

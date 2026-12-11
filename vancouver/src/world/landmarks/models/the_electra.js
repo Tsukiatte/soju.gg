@@ -36,6 +36,44 @@ function lozenge(k = 1, g = 0, kl = 1) {
 }
 const toWorld = ([u, w]) => [(u + w) * Math.SQRT1_2, (w - u) * Math.SQRT1_2];
 
+/** point-in-polygon for a [u, w] ring */
+function insidePoly(poly, x, z) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+
+/**
+ * Terrain-following plinth: on every edge of poly, wall pieces (at most `seg` m long) from `depth` m under the
+ * ground up to yTop, so the base meets the sloping street everywhere. hAt(u, w) = terrain height in the
+ * builder's frame.
+ */
+function plinth(b, poly, hAt, yTop, color, seg = 6, depth = 1.45) {
+  for (let i = 0; i < poly.length; i++) {
+    let p = poly[i];
+    let q = poly[(i + 1) % poly.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    let nx = -(q[1] - p[1]) / len;
+    let nz = (q[0] - p[0]) / len;
+    if (insidePoly(poly, (p[0] + q[0]) / 2 + nx * 0.05, (p[1] + q[1]) / 2 + nz * 0.05)) {
+      [p, q] = [q, p];
+      nx = -nx;
+      nz = -nz;
+    }
+    const k = Math.max(1, Math.ceil(len / seg));
+    for (let j = 0; j < k; j++) {
+      const a = [p[0] + ((q[0] - p[0]) * j) / k, p[1] + ((q[1] - p[1]) * j) / k];
+      const c = [p[0] + ((q[0] - p[0]) * (j + 1)) / k, p[1] + ((q[1] - p[1]) * (j + 1)) / k];
+      b.quad([a[0], hAt(a[0], a[1]) - depth, a[1]], [c[0], hAt(c[0], c[1]) - depth, c[1]], [c[0], yTop, c[1]], [a[0], yTop, a[1]], color, { out: [nx, 0, nz] });
+    }
+  }
+}
+
 function footY(ctx) {
   let m = 0;
   for (const p of lozenge()) {
@@ -52,8 +90,15 @@ function construct(ctx, detailed) {
   const base = lozenge(1, -1.6, 1);
   b.save().rotateY(Math.PI / 4);
 
-  // recessed ground floor with the mosaic walls, then the curtain-wall slab
-  b.prism(base, foot, BASE_TOP, BASE, { top: false });
+  // recessed ground floor with the mosaic walls (on a plinth that follows the slope), then the slab
+  const hAt = (u, w) => ctx.heightAt(...toWorld([u, w]));
+  if (detailed) {
+    const yB = Math.max(...base.map(([u, w]) => hAt(u, w))) + 0.6;
+    plinth(b, base, hAt, yB, BASE);
+    b.prism(base, yB, BASE_TOP, BASE, { top: false, bottom: false });
+  } else {
+    b.prism(base, foot, BASE_TOP, BASE, { top: false });
+  }
   b.prism(body, BASE_TOP, ROOF_Y, GLASS, { top: ROOF, bottom: SPANDREL });
   // slim cornice and the mechanical floors
   b.prism(lozenge(1, 0.3), ROOF_Y - 0.2, ROOF_Y + 1.1, FRAME, { top: ROOF, bottom: true });
@@ -75,11 +120,17 @@ function construct(ctx, detailed) {
       }
       const tiles = Math.max(2, Math.round(len / 2.2));
       const rot = Math.atan2(-(c[1] - a[1]), c[0] - a[0]);
+      const tw = len / tiles - 0.15;
       for (let k = 0; k < tiles; k++) {
         const f = (k + 0.5) / tiles;
         const x = a[0] + (c[0] - a[0]) * f + nx * 0.12;
         const z = a[1] + (c[1] - a[1]) * f + nz * 0.12;
-        b.box(x, 0.6 + (k % 2) * 0.4, z, len / tiles - 0.15, 4.2, 0.1, MOSAIC[(k + i * 2) % MOSAIC.length], { rotY: rot });
+        // each tile panel runs from the pavement (its lower end) to a staggered top
+        const ux = (c[0] - a[0]) / len;
+        const uz = (c[1] - a[1]) / len;
+        const g = Math.min(hAt(x - ux * tw / 2, z - uz * tw / 2), hAt(x + ux * tw / 2, z + uz * tw / 2)) - 0.25;
+        const top = Math.max(g + 2.5, 4.6 + (k % 2) * 0.4);
+        b.box(x, g, z, tw, top - g, 0.1, MOSAIC[(k + i * 2) % MOSAIC.length], { rotY: rot, bottom: false });
       }
     }
     // lobby glow under the overhang

@@ -2,8 +2,10 @@
 // Office, a full-block seven-storey International Style building in pale precast with long window
 // bands, converted to offices with two glass office towers standing on its roof and a planted roof
 // park between them.
-// Massing from the generic buildings it replaces (Overture group 30): podium part 97 to 27.2 m,
-// the Dunsmuir-side tower part 98 to 70.4 m, the Georgia-side tower part 99 to 39.8 m (LiDAR heights).
+// Massing from the generic buildings it replaces (Overture group 30): podium part 97 to 27.2 m and the
+// plans of the two towers (parts 98, 99). The LiDAR caught the towers mid-construction (70.4 m and
+// 39.8 m); here they are finished, 22 and 21 storeys above the podium: about 106 m (Dunsmuir side) and
+// 100 m (Georgia side). Which of the two is the taller one is an assumption.
 // Frame: yaw 45 deg (downtown grid). Local +z points south-west to W Georgia St, -z north-east to
 // Dunsmuir St, -x north-west to Homer St, +x south-east to Hamilton St.
 import { Builder, polyCollider } from '../kit.js';
@@ -28,10 +30,10 @@ const POD_TOP = 27.2;
 const NORTH = [[-39.1, -66.8], [-39.2, -31], [-37.5, -31], [-37.8, -26.4], [-33.3, -26.5], [-33.4, -21.8], [32.9, -22.6],
   [32.4, -27.3], [36.7, -28.2], [36.4, -31.6], [38.6, -31.7], [38.8, -59.8], [36.4, -59.6], [36.8, -63.8], [34.9, -63.6],
   [34.9, -66.6]]; // part 98
-const NORTH_TOP = 70.4;
+const NORTH_TOP = 106;
 const SOUTH = [[-33.7, 33.2], [-33.7, 37.8], [-36.8, 38], [-37.4, 62.7], [-34.9, 62.6], [-34.9, 66.1], [37.5, 65.9],
   [36.2, 33.1]]; // part 99
-const SOUTH_TOP = 39.8;
+const SOUTH_TOP = 100;
 const PLINTH = 4.8; // recessed ground floor height
 
 function footY(ctx) {
@@ -74,7 +76,7 @@ function construct(ctx, detailed) {
   const tower = (poly, top, glass, seed) => {
     b.prism(poly, POD_TOP, top - 1.2, glass, { top: false });
     b.prism(poly, top - 1.2, top, FRAME, { top: ROOF });
-    if (detailed) b.windowRing(poly, POD_TOP + 0.6, top - 1.5, glass, { style: 'curtain', bay: 3.0, rows: Math.round((top - POD_TOP) / 4.1), lit: 0.45, minLen: 1.5, seed });
+    if (detailed) b.windowRing(poly, POD_TOP + 0.6, top - 1.5, glass, { style: 'curtain', bay: 3.0, rows: Math.round((top - POD_TOP) / 3.6), lit: 0.45, minLen: 1.5, seed });
   };
   tower(NORTH, NORTH_TOP, GLASS, 11);
   tower(SOUTH, SOUTH_TOP, GLASS_B, 21);

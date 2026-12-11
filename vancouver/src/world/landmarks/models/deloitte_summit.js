@@ -1,7 +1,7 @@
 // Deloitte Summit (2022), 410 W Georgia St at Homer: a 24-storey office tower built as a stack of six
 // four-storey steel-and-glass blocks, each turned and shifted a little against its neighbours.
-// Massing from the generic building it replaces (part 96, one jagged footprint about 37 x 52 m, 91.7 m in
-// the LiDAR): six blocks of 15.3 m, a rooftop plant screen above.
+// Massing from the generic building it replaces (part 96, one jagged footprint about 37 x 52 m; the LiDAR
+// has 91.7 m, the finished tower is about 105 m): six blocks of 17 m, a rooftop plant screen above.
 // Frame: yaw 45 deg (downtown grid). The lot is on the south-west side of W Georgia, so local -z
 // (north-east) faces W Georgia St; +x points south-east towards Homer St.
 import { Builder, polyCollider } from '../kit.js';
@@ -25,7 +25,7 @@ const CX = 0.6;
 const CZ = -1.3;
 const W = 31.5; // block width (x)
 const D = 44; // block depth (z)
-const LEVEL = 15.28; // four storeys
+const LEVEL = 17; // four storeys
 // per block: [dx, dz, rotation rad]
 const BLOCKS = [
   [0, 0.5, 0],

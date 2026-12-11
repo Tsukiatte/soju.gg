@@ -7872,7 +7872,7 @@
   "z": -7842.3,
   "yaw": 0.0,
   "hasYaw": false,
-  "heightM": 96,
+  "heightM": 107,
   "footprint": [
    37,
    52
@@ -7880,7 +7880,7 @@
   "priority": 2,
   "replace": false,
   "discoverRadius": 66,
-  "viewRange": 6000,
+  "viewRange": 8000,
   "reward": 1200,
   "blurb": "A 24-storey office tower on West Georgia, finished in 2022. It is built as a stack of four-storey glass blocks, each one turned slightly against the next.",
   "parts": [],
@@ -8086,7 +8086,7 @@
   "z": -7884.8,
   "yaw": 0.0,
   "hasYaw": false,
-  "heightM": 74,
+  "heightM": 110,
   "footprint": [
    80,
    137
@@ -8094,7 +8094,7 @@
   "priority": 2,
   "replace": false,
   "discoverRadius": 108,
-  "viewRange": 6000,
+  "viewRange": 8000,
   "reward": 1200,
   "blurb": "Vancouver's 1958 Main Post Office fills a whole block of West Georgia. It was converted into offices with two glass towers and a roof park built on top of the old building.",
   "parts": [],
@@ -8652,7 +8652,7 @@
   "z": -8786.5,
   "yaw": 0.0,
   "hasYaw": false,
-  "heightM": 56,
+  "heightM": 71,
   "footprint": [
    34,
    34
@@ -8660,7 +8660,7 @@
   "priority": 2,
   "replace": false,
   "discoverRadius": 57,
-  "viewRange": 3500,
+  "viewRange": 6000,
   "reward": 1200,
   "blurb": "Built in 1969 as the Westcoast Transmission Building, this dark glass box of offices hangs on steel cables from the top of a single concrete core, leaving the ground floor open. It was converted to condos as The Qube in the 2000s.",
   "parts": [],
@@ -8965,6 +8965,22 @@
      -7835.9
     ],
     [
+     -18859.5,
+     -7847.9
+    ],
+    [
+     -18839.7,
+     -7828.2
+    ],
+    [
+     -18824.9,
+     -7843
+    ],
+    [
+     -18844.7,
+     -7862.8
+    ],
+    [
      -18805.8,
      -7901.7
     ],
@@ -9163,5 +9179,213 @@
   "reward": 500,
   "blurb": "A 20 metre bright blue raindrop by the Berlin collective Inges Idee, installed in 2009 on the Convention Centre's waterfront walk and leaning out over Coal Harbour.",
   "parts": []
+ },
+ {
+  "id": "spinning_chandelier",
+  "name": "Spinning Chandelier",
+  "city": "Vancouver",
+  "category": "monument",
+  "lat": 49.27412,
+  "lon": -123.13084,
+  "x": -19006.0,
+  "z": -7130.5,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 17,
+  "footprint": [
+   4,
+   4
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 50,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "Rodney Graham's 2018 crystal chandelier, 7.6 metres tall, hangs under the Granville Street Bridge where Beach Avenue ends. Every day it slowly lowers and spins, glittering over the traffic.",
+  "parts": []
+ },
+ {
+  "id": "the_stack",
+  "name": "The Stack",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.28734,
+  "lon": -123.12282,
+  "x": -18421.7,
+  "z": -8601.5,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 156,
+  "footprint": [
+   60,
+   34
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 70,
+  "viewRange": 8000,
+  "reward": 500,
+  "blurb": "A 36-storey office tower on Melville Street, finished in 2022: four glass boxes stacked on top of each other, each shifted and turned a little against the one below, with planted terraces on the steps between them.",
+  "parts": [],
+  "clear": [
+   [
+    -18421.6,
+    -8601.5,
+    8
+   ]
+  ]
+ },
+ {
+  "id": "westin_bayshore",
+  "name": "Westin Bayshore",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.29306,
+  "lon": -123.12949,
+  "x": -18907.6,
+  "z": -9237.1,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 59.7,
+  "footprint": [
+   35,
+   35
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 57,
+  "viewRange": 3500,
+  "reward": 500,
+  "blurb": "The Bayshore Inn opened on Coal Harbour in 1961 and added its white balconied tower in 1970. Howard Hughes famously holed up here for months in 1972, blinds drawn on one of the best harbour views in the city.",
+  "parts": [],
+  "clear": [
+   [
+    -18907.6,
+    -9237.1,
+    6
+   ],
+   [
+    -18911.5,
+    -9197.2,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "the_arc",
+  "name": "The Arc",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.27428,
+  "lon": -123.11619,
+  "x": -17938.5,
+  "z": -7148.5,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 93,
+  "footprint": [
+   64,
+   22
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 72,
+  "viewRange": 6000,
+  "reward": 500,
+  "blurb": "Two slim glass residential towers by the north end of the Cambie Bridge, joined across their top three floors so the pair forms a squared arch. The bridging floors hold a glass-bottomed pool.",
+  "parts": []
+ },
+ {
+  "id": "evergreen_building",
+  "name": "Evergreen Building",
+  "city": "Vancouver",
+  "category": "building",
+  "lat": 49.28906,
+  "lon": -123.12474,
+  "x": -18561.4,
+  "z": -8792.8,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 44,
+  "footprint": [
+   65,
+   43
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 72,
+  "viewRange": 3500,
+  "reward": 500,
+  "blurb": "Arthur Erickson's 1980 office block on West Pender Street. Its harbour side steps back floor by floor in zigzag terraces, each one lined with planters so the greenery spills down the concrete and dark glass.",
+  "parts": [],
+  "clear": [
+   [
+    -18553.0,
+    -8789.0,
+    12
+   ]
+  ]
+ },
+ {
+  "id": "burrard_place",
+  "name": "One Burrard Place",
+  "city": "Vancouver",
+  "category": "tower",
+  "lat": 49.27773,
+  "lon": -123.12973,
+  "x": -18924.7,
+  "z": -7532.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 167.6,
+  "footprint": [
+   36,
+   32
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 58,
+  "viewRange": 8000,
+  "reward": 500,
+  "blurb": "A 54-storey glass residential tower at Hornby and Drake, finished in 2021. Its corners are softly rounded and white balcony bands wrap all the way around it, up to a darker glass crown.",
+  "parts": [],
+  "clear": [
+   [
+    -18919.6,
+    -7537.6,
+    9
+   ]
+  ]
+ },
+ {
+  "id": "vancouver_rowing_club",
+  "name": "Vancouver Rowing Club",
+  "city": "Vancouver",
+  "category": "civic",
+  "lat": 49.29664,
+  "lon": -123.13421,
+  "x": -19251.5,
+  "z": -9635.1,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 14.1,
+  "footprint": [
+   31,
+   18
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 55,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "The rowing club's half-timbered 1911 boathouse stands on piles at the Stanley Park end of Coal Harbour. Crews have launched their shells from its floats for more than a century.",
+  "parts": [],
+  "clear": [
+   [
+    -19251.5,
+    -9635.1,
+    4
+   ]
+  ]
  }
 ]

@@ -28,6 +28,29 @@ const TIERS = [[T0, 90], [T1, 106], [T2, 122], [T3, 137.5]];
 const BASE_TOP = 9;
 const MECH_POLY = [[-1.7, -2.5], [14.7, 13.4], [23.2, 4.9], [6.9, -11.2]];
 const MECH_TOP = 142;
+const PIER = 1.1; // granite corner pier width
+
+/** outward offset of a simple polygon (mitred) */
+function grow(poly, d) {
+  let a = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    a += p[0] * q[1] - q[0] * p[1];
+  }
+  const s = Math.sign(a) || 1;
+  const nrm = (p, q) => {
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    return [(s * (q[1] - p[1])) / l, (-s * (q[0] - p[0])) / l];
+  };
+  const n = poly.length;
+  return poly.map((p, i) => {
+    const n1 = nrm(poly[(i - 1 + n) % n], p);
+    const n2 = nrm(p, poly[(i + 1) % n]);
+    const k = 1 + n1[0] * n2[0] + n1[1] * n2[1];
+    return [p[0] + ((n1[0] + n2[0]) / k) * d, p[1] + ((n1[1] + n2[1]) / k) * d];
+  });
+}
 
 function footY(ctx) {
   let m = 0;
@@ -35,9 +58,9 @@ function footY(ctx) {
   return m - 2;
 }
 
-/** windows only on the long glass faces (>= minLen); chamfers and notch returns stay granite */
+/** windows on the glass faces and the chamfers (>= minLen); the 3 m notch returns stay granite */
 function glassFaces(b, poly, y0, y1, seed) {
-  b.windowRing(poly, y0, y1, GLASS, { style: 'curtain', bay: 3, rows: Math.max(1, Math.round((y1 - y0) / 3.9)), lit: 0.4, minLen: 13, seed, night: NIGHT });
+  b.windowRing(poly, y0, y1, GLASS, { style: 'curtain', bay: 3, rows: Math.max(1, Math.round((y1 - y0) / 3.9)), lit: 0.4, minLen: 8, seed, night: NIGHT });
 }
 
 function construct(ctx, detailed) {
@@ -50,7 +73,11 @@ function construct(ctx, detailed) {
   TIERS.forEach(([poly, top], i) => {
     b.prism(poly, y0, top - 0.8, GRANITE, { top: false });
     b.prism(poly, top - 0.8, top, GRANITE_DARK, { top: ROOF });
-    if (detailed) glassFaces(b, poly, i === 0 ? BASE_TOP + 0.5 : y0 + 0.3, top - 1.0, 10 + i);
+    if (detailed) {
+      glassFaces(b, poly, i === 0 ? BASE_TOP + 0.5 : y0 + 0.3, top - 1.0, 10 + i);
+      // pink granite piers up every corner of the tier (the corners and notches read as stone edges)
+      for (const [x, z] of poly) b.box(x, y0, z, PIER, top - 0.8 - y0, PIER, GRANITE_DARK, { top: false });
+    }
     y0 = top;
   });
   if (!detailed) {
@@ -59,11 +86,17 @@ function construct(ctx, detailed) {
     b.prism([[3, 22.25], [29, 22.15], [29, 22.45], [3, 22.55]], BASE_TOP, 135, GLASS_DARK, { top: false });
   }
   if (detailed) {
-    // base: tall glass entrance bays, granite piers
-    b.windowRing(T0, Math.max(foot + 0.5, 0.3), BASE_TOP - 1, GRANITE_DARK, { style: 'ribbon', bay: 4, rows: 2, lit: 0.7, minLen: 8, seed: 3 });
+    // base: tall glass entrance bays, a projecting granite band over them
+    b.windowRing(T0, Math.max(foot + 0.5, 0.3), BASE_TOP - 1.4, GRANITE_DARK, { style: 'ribbon', bay: 4, rows: 2, lit: 0.7, minLen: 8, seed: 3 });
+    b.prism(grow(T0, 0.35), BASE_TOP - 1.1, BASE_TOP - 0.3, GRANITE, { top: GRANITE_DARK, bottom: true });
+    // Burrard St entrance canopy (over the sidewalk only, at least 5.6 m above it, no collider)
+    const cy = Math.max(5.2, ...[-16, -10, -4].map((z) => ctx.heightAt(-22.6, z) + 5.6));
+    b.box(-21.6, cy, -10, 2.0, 0.45, 12, ROOF, { emissive: [0.3, 0.22, 0.15] });
+    b.light(-21.8, cy - 0.6, -10, NIGHT, 5);
   }
-  // rooftop: diagonal mechanical penthouse, lifted parapet ring
+  // rooftop: diagonal mechanical penthouse with louvres
   b.prism(MECH_POLY, 137.5 - 0.3, MECH_TOP, MECH, { top: ROOF });
+  if (detailed) b.windowRing(MECH_POLY, 137.6, MECH_TOP - 0.6, MECH, { style: 'ribbon', bay: 2, rows: 2, lit: 0, minLen: 4, seed: 41 });
   b.bakeAO({ ground: 0, height: 12, base: 0.75 });
   if (detailed) {
     b.light(0, MECH_TOP + 1.5, 0, [1.0, 0.15, 0.1], 2.5, { kind: 'blink', period: 2.7 });

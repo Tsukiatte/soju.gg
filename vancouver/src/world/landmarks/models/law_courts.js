@@ -39,6 +39,49 @@ const RU1 = 56.5;
 
 const toWorld = ([u, w]) => [(u + w) * Math.SQRT1_2, (w - u) * Math.SQRT1_2];
 
+/** point-in-polygon for a [u, w] ring */
+function insidePoly(poly, x, z) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+
+/**
+ * Terrain-following plinth: on every edge of poly, wall pieces (at most `seg` m long) from `depth` m under the
+ * ground up to yTop, so the base meets the sloping street everywhere. hAt(u, w) = terrain height in the
+ * builder's frame. Returns the pieces {a, b, ha, hb, len, n}, a -> b as seen from outside (windowWall order).
+ */
+function plinth(b, poly, hAt, yTop, color, seg = 6, depth = 1.45) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    let p = poly[i];
+    let q = poly[(i + 1) % poly.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    let nx = -(q[1] - p[1]) / len;
+    let nz = (q[0] - p[0]) / len;
+    if (insidePoly(poly, (p[0] + q[0]) / 2 + nx * 0.05, (p[1] + q[1]) / 2 + nz * 0.05)) {
+      [p, q] = [q, p];
+      nx = -nx;
+      nz = -nz;
+    }
+    const k = Math.max(1, Math.ceil(len / seg));
+    for (let j = 0; j < k; j++) {
+      const a = [p[0] + ((q[0] - p[0]) * j) / k, p[1] + ((q[1] - p[1]) * j) / k];
+      const c = [p[0] + ((q[0] - p[0]) * (j + 1)) / k, p[1] + ((q[1] - p[1]) * (j + 1)) / k];
+      const ha = hAt(a[0], a[1]);
+      const hc = hAt(c[0], c[1]);
+      b.quad([a[0], ha - depth, a[1]], [c[0], hc - depth, c[1]], [c[0], yTop, c[1]], [a[0], yTop, a[1]], color, { out: [nx, 0, nz] });
+      out.push({ a, b: c, ha, hb: hc, len: len / k, n: [nx, nz] });
+    }
+  }
+  return out;
+}
+
 function footY(ctx) {
   let m = 0;
   for (const p of [...PODIUM, ...END_SW, ...END_NE]) {
@@ -53,10 +96,31 @@ function construct(ctx, detailed) {
   const foot = footY(ctx);
   b.save().rotateY(Math.PI / 4);
 
-  // concrete podium and the two end blocks
-  b.prism(PODIUM, foot, PODIUM_TOP, CONCRETE, { top: ROOFC });
-  b.prism(END_SW, foot, 10, CONCRETE, { top: LAWN });
-  b.prism(END_NE, foot, 16, CONCRETE, { top: LAWN });
+  // concrete podium and the two end blocks, on plinths that follow the sloping streets, ribbon windows
+  // with their sills above the local ground
+  const BLOCKS = [[PODIUM, PODIUM_TOP, ROOFC, 1], [END_SW, 10, LAWN, 2], [END_NE, 16, LAWN, 3]];
+  if (detailed) {
+    const hAt = (u, w) => ctx.heightAt(...toWorld([u, w]));
+    let yP = -Infinity;
+    for (const [poly] of BLOCKS) for (const p of poly) yP = Math.max(yP, hAt(p[0], p[1]) + 0.6);
+    for (const [poly, top, cap, rows] of BLOCKS) {
+      const pieces = plinth(b, poly, hAt, yP, CONCRETE);
+      b.prism(poly, yP, top, CONCRETE, { top: cap, bottom: false });
+      pieces.forEach((p, i) => {
+        const mx = (p.a[0] + p.b[0]) / 2 + p.n[0] * 0.6;
+        const mz = (p.a[1] + p.b[1]) / 2 + p.n[1] * 0.6;
+        if (BLOCKS.some(([q]) => q !== poly && insidePoly(q, mx, mz))) return; // a wall hidden inside its neighbour
+        const y0 = Math.max(p.ha, p.hb) + 0.7;
+        const y1 = top - 1;
+        if (y1 - y0 < 1.5) return;
+        b.windowWall(p.a, p.b, y0, y1, CONCRETE, { style: 'ribbon', cols: Math.max(1, Math.round(p.len / 4)), rows: Math.max(1, Math.min(rows, Math.round((y1 - y0) / 3.4))), lit: 0.55, seed: rows * 40 + i });
+      });
+    }
+  } else {
+    b.prism(PODIUM, foot, PODIUM_TOP, CONCRETE, { top: ROOFC });
+    b.prism(END_SW, foot, 10, CONCRETE, { top: LAWN });
+    b.prism(END_NE, foot, 16, CONCRETE, { top: LAWN });
+  }
   // the courtroom backbone along Howe, stepped, with roof gardens
   const hi = rect(U0, U1, BACK_HI.w0, BACK_HI.w1);
   const lo = rect(U0 + 0.4, U1 - 0.4, BACK_LO.w0, BACK_LO.w1);
@@ -85,8 +149,17 @@ function construct(ctx, detailed) {
   const slope = Math.hypot(R_HI.w - R_LO.w, R_HI.y - R_LO.y);
   const out = [0, R_HI.w - R_LO.w, -(R_HI.y - R_LO.y)];
   b.quad(A, B, C, D, detailed ? GLASS_FRAME : GLASS_FAR, detailed
-    ? { out, uv: [[0, 0], [24, 0], [24, Math.round(slope / 4)], [0, Math.round(slope / 4)]], win: { style: 'curtain', lit: 0.6 }, emissive: HALL_GLOW }
+    ? { out, uv: [[0, 0], [24, 0], [24, Math.round(slope / 4)], [0, Math.round(slope / 4)]], win: { style: 'curtain', lit: 0.85 }, emissive: HALL_GLOW }
     : { out, shade: 0.75 });
+  // glazed gable walls closing the two ends of the Great Hall under the sloping roof (glazing bars from the
+  // window grid, an affine uv so the grid stays square on the trapezoid); lit from inside at night
+  for (const [u, sx] of [[RU0, -1], [RU1, 1]]) {
+    const P = [[u, PODIUM_TOP, R_LO.w], [u, PODIUM_TOP, R_HI.w], [u, R_HI.y, R_HI.w], [u, R_LO.y, R_LO.w]];
+    const uv = P.map(([, y, w]) => [(sx * (w - R_LO.w)) / 3.2, (y - PODIUM_TOP) / 3.6]);
+    b.quad(P[0], P[1], P[2], P[3], detailed ? GLASS_FRAME : GLASS_FAR, detailed
+      ? { out: [sx, 0, 0], uv, win: { style: 'curtain', lit: 0.8 }, emissive: HALL_GLOW }
+      : { out: [sx, 0, 0], shade: 0.8 });
+  }
   // white space-frame ribs standing on the glass and a fascia along the top edge
   const ribs = detailed ? 13 : 5;
   for (let i = 0; i < ribs; i++) {
@@ -100,11 +173,12 @@ function construct(ctx, detailed) {
     for (const u of [RU0, RU1]) {
       for (let w = R_LO.w + 6; w < R_HI.w; w += 6.5) b.box(u, PODIUM_TOP, w, 0.4, roofY(w) - PODIUM_TOP, 0.4, FRAME);
     }
-    // ribbon windows round the podium, the backbone (Howe side) and the end blocks
-    b.windowRing(PODIUM, 1, PODIUM_TOP - 1, CONCRETE, { style: 'ribbon', bay: 4, rows: 1, lit: 0.55, minLen: 6, seed: 1 });
+    // ribbon windows on the backbone (Howe side) and on its stepped ends
     b.windowWall([U0 + 0.4, BACK_LO.w1], [U1 - 0.4, BACK_LO.w1], PODIUM_TOP + 1, BACK_LO.top - 2, CONCRETE_DARK, { cols: 30, rows: 5, style: 'ribbon', lit: 0.5, seed: 4 });
-    b.windowRing(END_NE, 1, 14.5, CONCRETE, { style: 'ribbon', bay: 4, rows: 3, lit: 0.5, minLen: 6, seed: 7 });
-    b.windowRing(END_SW, 1, 8.5, CONCRETE, { style: 'ribbon', bay: 4, rows: 2, lit: 0.5, minLen: 6, seed: 9 });
+    b.windowWall([U0, BACK_HI.w0], [U0, BACK_HI.w1], PODIUM_TOP + 1, BACK_HI.top - 2, CONCRETE, { cols: 4, rows: 7, style: 'ribbon', lit: 0.5, seed: 5 });
+    b.windowWall([U1, BACK_HI.w1], [U1, BACK_HI.w0], PODIUM_TOP + 1, BACK_HI.top - 2, CONCRETE, { cols: 4, rows: 7, style: 'ribbon', lit: 0.5, seed: 6 });
+    b.windowWall([U0 + 0.4, BACK_LO.w0], [U0 + 0.4, BACK_LO.w1], PODIUM_TOP + 1, BACK_LO.top - 2, CONCRETE_DARK, { cols: 3, rows: 5, style: 'ribbon', lit: 0.5, seed: 7 });
+    b.windowWall([U1 - 0.4, BACK_LO.w1], [U1 - 0.4, BACK_LO.w0], PODIUM_TOP + 1, BACK_LO.top - 2, CONCRETE_DARK, { cols: 3, rows: 5, style: 'ribbon', lit: 0.5, seed: 8 });
     // trees in the roof gardens of the backbone
     for (let u = U0 + 6; u < U1 - 4; u += 11) b.cylinder(u, BACK_LO.top, (BACK_LO.w0 + BACK_LO.w1) / 2, 2.2, 0, 4.5, GREEN_DARK, { n: 5 });
     for (let u = -40; u <= 40; u += 20) b.light(u, roofY(-8), -8, HALL_GLOW, 8);

@@ -69,6 +69,57 @@ function footY(ctx) {
   return m - 2;
 }
 
+/**
+ * Ground-floor glazing that steps with the street: every wall of `poly` is cut into runs of about
+ * `run` metres; each run's sill sits `sill` above the highest ground under it and its head stays at
+ * `head` (at least `minH` of glass), so no shopfront sinks into an uphill pavement. With `o.base`
+ * (a colour) and `o.foot`, a stone base course 0.12 m proud of the wall runs from the footing up to
+ * just under each run's sill and steps with it.
+ */
+function streetWindows(b, ctx, poly, head, color, o = {}) {
+  let a2 = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    a2 += p[0] * q[1] - q[0] * p[1];
+  }
+  const n = poly.length;
+  for (let i = 0; i < n; i++) {
+    const p = a2 < 0 ? poly[i] : poly[(i + 1) % n];
+    const q = a2 < 0 ? poly[(i + 1) % n] : poly[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < (o.minLen ?? 3)) continue;
+    const runs = Math.max(1, Math.round(len / (o.run ?? 8)));
+    const at = (t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    for (let r = 0; r < runs; r++) {
+      let g = -Infinity;
+      for (const t of [0, 0.5, 1]) {
+        const m = at((r + t) / runs);
+        g = Math.max(g, ctx.heightAt(m[0], m[1]));
+      }
+      const y0 = g + (o.sill ?? 0.4);
+      const y1 = Math.max(head, y0 + (o.minH ?? 2.2));
+      const cols = Math.max(1, Math.round(len / runs / (o.bay ?? 3.2)));
+      const A = at(r / runs);
+      const C = at((r + 1) / runs);
+      b.windowWall(A, C, y0, y1, color, { ...o, cols, rows: y1 - y0 > 6 ? 2 : 1, seed: (o.seed ?? 0) + i * 7 + r });
+      if (o.base != null) {
+        const ux = (q[0] - p[0]) / len;
+        const uz = (q[1] - p[1]) / len;
+        const off = 0.12;
+        const Ao = [A[0] - uz * off, A[1] + ux * off]; // outward normal of windowWall(A, C) is (-uz, ux)
+        const Co = [C[0] - uz * off, C[1] + ux * off];
+        const yb = y0 - 0.12;
+        const f = o.foot;
+        b.quad([Ao[0], f, Ao[1]], [Co[0], f, Co[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [-uz, 0, ux] });
+        b.quad([A[0], yb, A[1]], [C[0], yb, C[1]], [Co[0], yb, Co[1]], [Ao[0], yb, Ao[1]], o.base, { out: [0, 1, 0] });
+        b.quad([A[0], f, A[1]], [Ao[0], f, Ao[1]], [Ao[0], yb, Ao[1]], [A[0], yb, A[1]], o.base, { out: [-ux, 0, -uz] });
+        b.quad([C[0], f, C[1]], [Co[0], f, Co[1]], [Co[0], yb, Co[1]], [C[0], yb, C[1]], o.base, { out: [ux, 0, uz] });
+      }
+    }
+  }
+}
+
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
@@ -84,7 +135,7 @@ function construct(ctx, detailed) {
   b.cylinder(RC[0], foot, RC[1], 3.2, 3.2, ENT_TOP - foot, STONE_DARK, { n: detailed ? 14 : 8, top: false });
   if (detailed) {
     b.prism(offset(BODY, 0.2), 4.6, 5.2, TRIM, { top: false });
-    b.windowRing(BODY, 2.2, 4.2, STONE, { style: 'punched', bay: 2.6, rows: 1, lit: 0.55, minLen: 4, seed: 61 });
+    streetWindows(b, ctx, BODY, 4.2, STONE, { style: 'punched', bay: 2.6, sill: 1.8, minH: 1.6, lit: 0.55, minLen: 4, seed: 61, base: STONE_DARK, foot });
     b.windowRing(BODY, 5.8, WALL_TOP - 0.6, STONE, { style: 'punched', bay: 2.6, rows: 2, lit: 0.45, minLen: 4, seed: 63 });
     // Ionic colonnade on the corner
     for (let i = 0; i < 6; i++) {

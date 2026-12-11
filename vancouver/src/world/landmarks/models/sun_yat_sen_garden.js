@@ -171,22 +171,31 @@ function construct(ctx, detailed) {
         const dx = p[0] - q[0];
         const dz = p[1] - q[1];
         const l = Math.hypot(dx, dz) || 1;
-        for (const s of [-1, 1]) b.box(x - (dz / l) * s * (WALK_W / 2 - 0.15), g, z + (dx / l) * s * (WALK_W / 2 - 0.15), 0.22, 2.3, 0.22, TIMBER, { top: false });
+        for (const s of [-1, 1]) {
+          const px = x - (dz / l) * s * (WALK_W / 2 - 0.15);
+          const pz = z + (dx / l) * s * (WALK_W / 2 - 0.15);
+          const py = Math.min(g, ctx.heightAt(px, pz)) - 0.3; // posts reach down to the ground
+          b.box(px, py, pz, 0.22, g + 2.3 - py, 0.22, TIMBER, { top: false });
+        }
       }
       b.light(path[1][0], g + 2.3, path[1][1], LANTERN, 1.8);
     }
   }
-  // moon gate: a white wall with a round opening and a grey tile cap
+  // moon gate: a white wall with a round opening (threshold just above the lowest path level) and a tile cap
   if (detailed) {
-  b.save().translate(MOON.x, 0, MOON.z);
-  const ring = [];
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    ring.push([Math.cos(a) * MOON.r, g + 1.45 + Math.sin(a) * MOON.r]);
-  }
-  b.extrudeXY([[-MOON.w / 2, foot], [MOON.w / 2, foot], [MOON.w / 2, g + MOON.h], [-MOON.w / 2, g + MOON.h]], -0.2, 0.2, WALL, { holes: detailed ? [ring] : [] });
-  b.box(0, g + MOON.h, 0, MOON.w + 0.5, 0.35, 0.8, TILE, { taper: [1, 0.4] });
-  b.restore();
+    let gm = Infinity;
+    for (const dx of [-1.4, -0.7, 0, 0.7, 1.4]) for (const dz of [-0.6, 0.6]) gm = Math.min(gm, ctx.heightAt(MOON.x + dx, MOON.z + dz));
+    b.save().translate(MOON.x, 0, MOON.z);
+    const ring = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      ring.push([Math.cos(a) * MOON.r, gm + 0.12 + MOON.r + Math.sin(a) * MOON.r]);
+    }
+    const top = Math.max(g, gm) + MOON.h;
+    const sill = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((x) => [x, foot]); // footing vertices under the opening
+    b.extrudeXY([[-MOON.w / 2, foot], ...sill, [MOON.w / 2, foot], [MOON.w / 2, top], [-MOON.w / 2, top]], -0.2, 0.2, WALL, { holes: [ring] });
+    b.box(0, top, 0, MOON.w + 0.5, 0.35, 0.8, TILE, { taper: [1, 0.4] });
+    b.restore();
   }
   return b.toObject(detailed ? id : id + ':far');
 }

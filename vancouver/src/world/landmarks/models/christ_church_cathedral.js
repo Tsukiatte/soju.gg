@@ -18,8 +18,8 @@ const TRIM = 0xcbb894;
 const ZINC = 0x737b80;
 const ZINC_DARK = 0x60676c;
 const STEEL = 0x3c4044;
-const GLASS_COLS = [0x6f8fb8, 0xb88a4a, 0x8a5a86, 0x5f9a86];
-const GLASS_GLOW = [[0.35, 0.5, 0.9], [0.95, 0.65, 0.25], [0.7, 0.35, 0.7], [0.35, 0.8, 0.6]];
+const GLASS_COLS = [0x5f86b8, 0xc0903e, 0x8a4f86, 0x4f9a82];
+const GLASS_GLOW = [[0.3, 0.45, 0.95], [1.0, 0.62, 0.18], [0.72, 0.3, 0.72], [0.28, 0.82, 0.58]];
 const WINDOW = 0x3a3436;
 const WIN_GLOW = [0.85, 0.6, 0.3];
 
@@ -108,19 +108,21 @@ function construct(ctx, detailed) {
   }
 
   if (detailed) {
-    // aisle lancets between the buttresses, clerestory above the aisle roofs
+    // aisle lancets between the buttresses (sills follow the ground, never under 1.55 m), clerestory above
+    const sill = (x, z, d) => Math.max(1.55, ctx.heightAt(x, z) + d);
     for (let i = 0; i < bays.length - 1; i++) {
       const z = mid(bays[i], bays[i + 1]);
-      lancetX(b, AISLE_W.x0, z, -1, 1.4, 1.3, 2.0, WINDOW, WIN_GLOW);
+      lancetX(b, AISLE_W.x0, z, -1, sill(AISLE_W.x0, z, 1.6), 1.3, 2.0, WINDOW, WIN_GLOW);
       lancetX(b, NAVE.x0, z, -1, AISLE_W.top + 0.2, 1.0, 0.6, WINDOW, WIN_GLOW);
       lancetX(b, NAVE.x1, z, 1, AISLE_E.top + 0.3, 1.0, 1.0, WINDOW, WIN_GLOW);
     }
     // great west window over the porch and the east window of the chancel
     lancetZ(b, mid(NAVE.x0, NAVE.x1), NAVE.z1, 1, PORCH.wall + PORCH.ridge - 0.6, 3.6, 2.2, WINDOW, WIN_GLOW);
-    lancetZ(b, mid(CHANCEL.x0, CHANCEL.x1), CHANCEL.z0, -1, 2.0, 3.2, 4.0, WINDOW, WIN_GLOW);
-    lancetX(b, CHAPEL.x1, mid(CHAPEL.z0, CHAPEL.z1), 1, 1.5, 2.2, 2.6, WINDOW, WIN_GLOW);
-    // pointed doorway in the Georgia porch, lancets on the tower stump
-    lancetZ(b, mid(PORCH.x0, PORCH.x1), PORCH.z1, 1, 0, 2.4, 2.4, 0x4a3426, [0.55, 0.4, 0.22]);
+    lancetZ(b, mid(CHANCEL.x0, CHANCEL.x1), CHANCEL.z0, -1, sill(mid(CHANCEL.x0, CHANCEL.x1), CHANCEL.z0, 2.0), 3.2, 4.0, WINDOW, WIN_GLOW);
+    lancetX(b, CHAPEL.x1, mid(CHAPEL.z0, CHAPEL.z1), 1, sill(CHAPEL.x1, mid(CHAPEL.z0, CHAPEL.z1), 1.5), 2.2, 2.6, WINDOW, WIN_GLOW);
+    // pointed doorway in the Georgia porch (standing on the pavement), lancets on the tower stump
+    const dx = mid(PORCH.x0, PORCH.x1);
+    lancetZ(b, dx, PORCH.z1 + 0.2, 1, ctx.heightAt(dx, PORCH.z1 + 0.5) - 0.05, 2.4, 2.4, 0x4a3426, [0.55, 0.4, 0.22]);
     lancetX(b, TOWER.x0, mid(TOWER.z0, TOWER.z1), -1, 6.5, 1.0, 2.0, WINDOW, WIN_GLOW);
     lancetZ(b, mid(TOWER.x0, TOWER.x1), TOWER.z1, 1, 6.5, 1.0, 2.0, WINDOW, WIN_GLOW);
   }
@@ -138,27 +140,33 @@ function construct(ctx, detailed) {
   b.box(mid(NAVE.x0, NAVE.x1), NAVE.wall + NAVE.ridge, NAVE.z1 + 0.1, 0.3, 1.8, 0.3, TRIM);
   b.box(mid(NAVE.x0, NAVE.x1), NAVE.wall + NAVE.ridge + 1.0, NAVE.z1 + 0.1, 1.1, 0.3, 0.3, TRIM);
 
-  // bell spire on the corner tower: four steel legs tapering to a point, coloured glass panels between
+  // bell spire on the corner tower: a slender square steel frame (four corner legs, a ring at every tier)
+  // tapering to a cross, with coloured glass panels set just inside the frame, lit from within at night
   const sx = mid(TOWER.x0, TOWER.x1);
   const sz = mid(TOWER.z0, TOWER.z1) + 2.0;
   const h = SPIRE_TOP - SPIRE_BASE;
   const r0 = 1.7;
   const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  const at = (k, t) => [sx + legs[k][0] * r0 * (1 - t), SPIRE_BASE + h * t, sz + legs[k][1] * r0 * (1 - t)];
-  for (let k = 0; k < 4; k++) b.beam(at(k, 0), at(k, 1), 0.22, 0.22, STEEL);
-  const tiers = detailed ? 5 : 3;
+  const at = (k, t, inset = 0) => [sx + legs[k][0] * (r0 * (1 - t) - inset), SPIRE_BASE + h * t, sz + legs[k][1] * (r0 * (1 - t) - inset)];
+  // steel collar on the tower top that carries the legs
+  b.box(sx, TOWER.top, sz, 2 * r0 + 0.2, SPIRE_BASE - TOWER.top + 0.35, 2 * r0 + 0.2, STEEL, { top: STEEL });
+  for (let k = 0; k < 4; k++) b.beam(at(k, 0), at(k, 1), 0.24, 0.24, STEEL);
+  const tiers = detailed ? 6 : 2;
   for (let i = 0; i < tiers; i++) {
     const t0 = i / tiers;
-    const t1 = (i + 0.8) / tiers;
+    const t1 = (i + 1) / tiers;
     for (let k = 0; k < 4; k++) {
       const n = (k + 1) % 4;
+      if (i > 0 && detailed) b.beam(at(k, t0), at(n, t0), 0.16, 0.16, STEEL);
       const ox = (legs[k][0] + legs[n][0]) / 2;
       const oz = (legs[k][1] + legs[n][1]) / 2;
-      const c = (i + k) % GLASS_COLS.length;
-      b.quad(at(k, t0), at(n, t0), at(n, t1), at(k, t1), GLASS_COLS[c], { out: [ox, 0.3, oz], emissive: detailed ? GLASS_GLOW[c] : undefined });
+      const c = (i + 2 * k) % GLASS_COLS.length;
+      b.quad(at(k, t0 + 0.012, 0.09), at(n, t0 + 0.012, 0.09), at(n, t1 - 0.012, 0.09), at(k, t1 - 0.012, 0.09), GLASS_COLS[c], { out: [ox, 0.25, oz], emissive: GLASS_GLOW[c] });
     }
   }
-  b.cylinder(sx, SPIRE_TOP - 0.2, sz, 0.08, 0.02, 2.5, STEEL, { n: 4 });
+  // cross on the tip
+  b.box(sx, SPIRE_TOP - 0.1, sz, 0.16, 2.2, 0.16, STEEL);
+  if (detailed) b.box(sx, SPIRE_TOP + 1.25, sz, 1.0, 0.16, 0.16, STEEL);
   if (detailed) {
     b.light(sx, SPIRE_BASE + h * 0.35, sz, [0.9, 0.75, 0.55], 4);
     b.light(mid(PORCH.x0, PORCH.x1), 3, PORCH.z1 + 1.5, [1.0, 0.8, 0.5], 4);

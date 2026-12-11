@@ -53,6 +53,78 @@ function footY(ctx) {
   return m - 3;
 }
 
+/** point-in-polygon for an [x, z] ring */
+function insidePoly(poly, x, z) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+
+/**
+ * Terrain-following plinth: on every edge of poly, wall pieces (at most `seg` m long) from `depth` m under the
+ * ground up to yTop, so the base meets the sloping street everywhere. hAt(x, z) = terrain height in the
+ * builder's frame. Returns the pieces {a, b, ha, hb, len}, a -> b as seen from outside (windowWall order).
+ */
+function plinth(b, poly, hAt, yTop, color, seg = 6, depth = 1.45) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    let p = poly[i];
+    let q = poly[(i + 1) % poly.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 0.05) continue;
+    let nx = -(q[1] - p[1]) / len;
+    let nz = (q[0] - p[0]) / len;
+    if (insidePoly(poly, (p[0] + q[0]) / 2 + nx * 0.05, (p[1] + q[1]) / 2 + nz * 0.05)) {
+      [p, q] = [q, p];
+      nx = -nx;
+      nz = -nz;
+    }
+    const k = Math.max(1, Math.ceil(len / seg));
+    for (let j = 0; j < k; j++) {
+      const a = [p[0] + ((q[0] - p[0]) * j) / k, p[1] + ((q[1] - p[1]) * j) / k];
+      const c = [p[0] + ((q[0] - p[0]) * (j + 1)) / k, p[1] + ((q[1] - p[1]) * (j + 1)) / k];
+      const ha = hAt(a[0], a[1]);
+      const hc = hAt(c[0], c[1]);
+      b.quad([a[0], ha - depth, a[1]], [c[0], hc - depth, c[1]], [c[0], yTop, c[1]], [a[0], yTop, a[1]], color, { out: [nx, 0, nz] });
+      out.push({ a, b: c, ha, hb: hc, len: len / k });
+    }
+  }
+  return out;
+}
+
+/** pointed (lancet) windows along every wall of poly: dark glass 0.1 m proud of the wall, glowing at night */
+function lancets(b, poly, o) {
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i];
+    const q = poly[(i + 1) % poly.length];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 4) continue;
+    const ux = (q[0] - p[0]) / len;
+    const uz = (q[1] - p[1]) / len;
+    let nx = -uz;
+    let nz = ux;
+    if (insidePoly(poly, (p[0] + q[0]) / 2 + nx * 0.05, (p[1] + q[1]) / 2 + nz * 0.05)) {
+      nx = -nx;
+      nz = -nz;
+    }
+    const n = Math.max(1, Math.floor((len - 2) / o.bay));
+    const s0 = (len - (n - 1) * o.bay) / 2;
+    for (let k = 0; k < n; k++) {
+      const s = s0 + k * o.bay;
+      if (o.skip(p[0] + ux * s, p[1] + uz * s)) continue;
+      const P = (ds, y) => [p[0] + ux * (s + ds) + nx * 0.1, y, p[1] + uz * (s + ds) + nz * 0.1];
+      const hw = o.w / 2;
+      const out = [nx, 0, nz];
+      b.quad(P(-hw, o.y0), P(hw, o.y0), P(hw, o.y1), P(-hw, o.y1), GLASS, { out, emissive: o.glow });
+      b.tri(P(-hw, o.y1), P(hw, o.y1), P(0, o.y1 + hw * 1.6), GLASS, { out, emissive: o.glow });
+    }
+  }
+}
+
 function circle(cx, cz, r, n) {
   const out = [];
   for (let i = 0; i < n; i++) {
@@ -62,15 +134,28 @@ function circle(cx, cz, r, n) {
   return out;
 }
 
-function butterfly(b, foot, detailed) {
+function butterfly(b, ctx, foot, detailed) {
   const n = detailed ? 12 : 8;
-  // recessed glass spine joining the two wings (its middle shows in the slots between the lobes)
+  const hAt = (x, z) => ctx.heightAt(x, z);
+  // recessed glass spine joining the two wings (its middle shows in the slots between the lobes); at street
+  // level the spine and the glass lobbies stand on plinths that follow the slope
   const spine = LOBES.map(([x, z]) => [x, z]);
-  b.prism(spine, foot, SPINE_TOP, SPINE, { top: ROOFC });
-  if (detailed) b.windowRing(spine, 1, SPINE_TOP - 2, SPINE_FRAME, { style: 'curtain', bay: 3.2, rows: 50, lit: 0.4, minLen: 4, seed: 7 });
+  if (detailed) {
+    plinth(b, spine, hAt, 7, SPINE);
+    b.prism(spine, 7, SPINE_TOP, SPINE, { top: ROOFC, bottom: false });
+    b.windowRing(spine, 7.5, SPINE_TOP - 2, SPINE_FRAME, { style: 'curtain', bay: 3.2, rows: 48, lit: 0.4, minLen: 4, seed: 7 });
+  } else {
+    b.prism(spine, foot, SPINE_TOP, SPINE, { top: ROOFC });
+  }
   LOBES.forEach(([x, z], i) => {
-    // glass lobby, then the white lobe with ribbon glazing
-    if (detailed) b.cylinder(x, foot, z, LOBE_R - 0.4, LOBE_R - 0.4, 7 - foot, LOBBY, { n, top: false });
+    // glass lobby (lit at night), then the white lobe with ribbon glazing
+    if (detailed) {
+      const pieces = plinth(b, circle(x, z, LOBE_R - 0.4, n), hAt, 7, LOBBY);
+      pieces.forEach((p, k) => {
+        const g = Math.max(p.ha, p.hb) + 0.2;
+        if (k % 2 === 0 && 6.6 - g > 1.5) b.windowWall(p.a, p.b, g, 6.6, LOBBY, { style: 'curtain', cols: 2, rows: 1, lit: 0.85, seed: 30 + i * 12 + k });
+      });
+    }
     const y0 = detailed ? 7 : foot;
     b.cylinder(x, y0, z, LOBE_R, LOBE_R, LOBE_TOP - y0, WHITE, { n, top: false, bottom: detailed });
     if (detailed) b.windowRing(circle(x, z, LOBE_R, n), 7.5, LOBE_TOP - 1, WHITE, { style: 'ribbon', bay: 4, rows: 51, lit: 0.38, minLen: 2, seed: 20 + i * 9 });
@@ -87,7 +172,7 @@ function butterfly(b, foot, detailed) {
   });
 }
 
-function church(b, foot, detailed) {
+function church(b, ctx, foot, detailed) {
   b.save().rotateY(Math.PI / 4);
   if (detailed) {
     b.prism(CHURCH, foot, WALL_TOP - 1, GRANITE, { top: false });
@@ -95,7 +180,10 @@ function church(b, foot, detailed) {
   } else {
     b.prism(CHURCH, foot, WALL_TOP, GRANITE, { top: SLATE });
   }
-  if (detailed) b.windowRing(CHURCH, 2.5, WALL_TOP - 2.5, GRANITE, { style: 'punched', bay: 5, rows: 1, lit: 0.5, minLen: 4, seed: 3 });
+  if (detailed) {
+    const nearTower = (u, w) => Math.abs(u - TOWER.u) < TOWER.s / 2 + 1.6 && Math.abs(w - TOWER.w) < TOWER.s / 2 + 1.6;
+    lancets(b, CHURCH, { bay: 4.6, w: 1.6, y0: 2.6, y1: 6.8, glow: [0.5, 0.32, 0.18], skip: nearTower });
+  }
   // steep slate roof over the nave (ridge runs back from Burrard), granite gable ends
   b.gable(NAVE.u, WALL_TOP, NAVE.w, NAVE.width, NAVE.h, NAVE.len, SLATE, { axis: 'z', end: GRANITE });
   // corner tower with battlements and corner pinnacles
@@ -134,8 +222,9 @@ function church(b, foot, detailed) {
     b.extrudeXY(big, wEnd + 0.45, wEnd + 0.65, GLASS, { emissive: STAINED });
     b.restore();
     // entrance doors under the tower (Nelson side) and on Burrard
-    b.box(t.u - hs - 0.2, 0, t.w, 0.3, 3.4, 2.6, GLASS, { emissive: WARM });
-    b.light(t.u - hs - 1.2, 3.6, t.w, WARM, 2.5);
+    const gDoor = ctx.heightAt(...toWorld([t.u - hs - 0.2, t.w])) - 0.2;
+    b.box(t.u - hs - 0.2, gDoor, t.w, 0.3, 3.6, 2.6, GLASS, { emissive: WARM });
+    b.light(t.u - hs - 1.2, gDoor + 3.8, t.w, WARM, 2.5);
     b.light(t.u, t.top + 1, t.w, [0.9, 0.85, 0.7], 6);
   }
   b.restore();
@@ -144,8 +233,8 @@ function church(b, foot, detailed) {
 function construct(ctx, detailed) {
   const b = new Builder();
   const foot = footY(ctx);
-  butterfly(b, foot, detailed);
-  church(b, foot, detailed);
+  butterfly(b, ctx, foot, detailed);
+  church(b, ctx, foot, detailed);
   b.bakeAO({ ground: 0, height: 9, base: 0.75 });
   if (detailed) for (const [x, z] of LOBES) b.light(x, TOP - 2, z, [0.95, 0.95, 1.0], 7);
   b.light(-18.2, TOP + 1, -26, [1.0, 0.15, 0.1], detailed ? 2.5 : 6, { kind: 'blink', period: 2.4 });

@@ -38,6 +38,7 @@ const PODIUM_TOP = 9;
 const TOWER_TOP = 141;
 const CROWN1_TOP = 151;
 const CROWN2_TOP = 157;
+const BAND_STEP = 12.6; // four floors
 
 function footY(ctx) {
   let m = 0;
@@ -75,8 +76,15 @@ function construct(ctx, detailed) {
     b.windowRing(HOTEL, Math.max(foot + 0.4, 0.3), HOTEL_BASE - 1, STONE, { style: 'punched', bay: 3.6, rows: 2, lit: 0.7, minLen: 4, seed: 1, night: WARM });
     b.windowRing(HOTEL, HOTEL_BASE + 1.6, HOTEL_TOP - 4.4, BRICK, { style: 'punched', bay: 2.4, rows: 9, lit: 0.45, minLen: 4, seed: 4, night: WARM });
     b.windowRing(HOTEL, HOTEL_TOP - 3.4, HOTEL_TOP - 0.6, STONE, { style: 'punched', bay: 2.4, rows: 1, lit: 0.5, minLen: 4, seed: 7, night: WARM });
-    // entrance canopy on Georgia (5 m up, over the sidewalk, no collider)
-    b.box(10, 5.2, 8.0, 9, 0.5, 4.0, 0x2f2a26, { emissive: [0.3, 0.22, 0.12] });
+    // entrance canopy on Georgia: over the sidewalk only, at least 5.5 m above it (no collider)
+    const cy = Math.max(5.2, ...[[5.5, 8.2], [14.5, 8.2], [10, 8.2]].map(([x, z]) => ctx.heightAt(x, z) + 6.2)); // the pavement sits ~0.6 m over the terrain here
+    b.box(10, cy, 7.05, 9, 0.5, 2.2, 0x2f2a26, { emissive: [0.3, 0.22, 0.12] });
+    // stone portal under it: two pilasters and a lintel framing the lit doors
+    for (const x of [6, 14]) b.box(x, foot, 6.05, 1.0, cy - foot, 0.6, STONE_DARK, { top: false });
+    b.box(10, cy - 1.2, 6.1, 9, 1.2, 0.7, STONE_DARK, { top: false, bottom: true });
+    // brick pilasters dividing the Georgia front into bays, and a belt course under the stone top storey
+    for (const x of [-0.6, 6.6, 13.8, 21]) b.box(x, HOTEL_BASE + 0.8, 5.75 - (x + 7.8) * 0.0113 + 0.3, 1.1, HOTEL_TOP - HOTEL_BASE - 4.8, 0.6, BRICK_DARK, { top: false });
+    b.prism(grow(HOTEL, 0.25), HOTEL_TOP - 4.3, HOTEL_TOP - 3.8, STONE_DARK, { top: false, bottom: true });
   }
 
   // ---- residences tower: low glass podium, glass shaft with mullion bands
@@ -86,6 +94,9 @@ function construct(ctx, detailed) {
   if (detailed) {
     b.windowRing(TOWER, Math.max(foot + 0.4, 0.3), PODIUM_TOP - 0.5, GLASS, { style: 'curtain', bay: 3, rows: 2, lit: 0.6, minLen: 4, seed: 11 });
     b.windowRing(TOWER, PODIUM_TOP + 1.5, TOWER_TOP - 0.5, GLASS_FRAME, { style: 'curtain', bay: 2.8, rows: 40, lit: 0.4, minLen: 4, seed: 13 });
+    // pale slab-edge bands every four floors and mullion fins up the corners
+    for (let y = PODIUM_TOP + 1 + BAND_STEP; y < TOWER_TOP - 4; y += BAND_STEP) b.prism(grow(TOWER, 0.22), y, y + 0.45, MULLION, { top: false, bottom: true });
+    for (const [x, z] of TOWER) b.box(x, PODIUM_TOP + 1, z, 0.7, TOWER_TOP - PODIUM_TOP - 1, 0.7, MULLION, { top: false });
   }
   b.bakeAO({ ground: 0, height: 12, base: 0.75 });
 
@@ -97,7 +108,7 @@ function construct(ctx, detailed) {
   b.prism(inner, CROWN1_TOP - 0.4, CROWN2_TOP, GLASS_LIGHT, { taper: 0.25, top: MULLION, emissive: CROWN_GLOW.map((c) => c * 0.45) });
   if (detailed) {
     for (const [x, z] of TOWER.filter((_, i) => i % 2 === 0)) b.light(x, TOWER_TOP + 0.5, z, CROWN_GLOW, 3);
-    b.light(10, 4.3, 8.5, WARM, 5);
+    b.light(10, 4.3, 7.2, WARM, 5);
   }
   b.light(TC[0] + 1.2, CROWN2_TOP + 0.6, TC[1] + 0.8, [1.0, 0.15, 0.1], detailed ? 2.3 : 4.5, { kind: 'blink', period: 2.5 });
   return b.toObject(detailed ? id : id + ':far');
