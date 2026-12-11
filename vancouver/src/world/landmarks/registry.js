@@ -158,7 +158,6 @@ export const MODELS = {
   tsawwassen_mills: () => import('./models/tsawwassen_mills.js'),
   ubc_clock_tower: () => import('./models/ubc_clock_tower.js'),
   ubc_gage_towers: () => import('./models/ubc_gage_towers.js'),
-  ubc_gate_chancellor: () => import('./models/ubc_gate_chancellor.js'),
   ubc_gateway: () => import('./models/ubc_gateway.js'),
   ubc_hospital: () => import('./models/ubc_hospital.js'),
   ubc_nest: () => import('./models/ubc_nest.js'),

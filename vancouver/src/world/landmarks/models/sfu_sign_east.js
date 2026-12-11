@@ -11,7 +11,7 @@ export const id = 'sfu_sign_east';
 const DEG = Math.PI / 180;
 const FACING = 200;
 const LEN = 14;
-const H = 2.0;
+const H = 2.8; // 2.0 was hidden behind the verge of University Drive East from the lanes (driver eye, 45-70 m)
 const OPTS = { cx: 0, cz: 0, facing: FACING, len: LEN, h: H, text: 'SIMON FRASER UNIVERSITY', cap: 0.68 };
 
 function construct(ctx, far) {

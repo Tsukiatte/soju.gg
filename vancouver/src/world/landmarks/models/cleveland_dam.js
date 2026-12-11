@@ -146,17 +146,26 @@ function construct(ctx, far) {
     // towards the east abutment the terrain under the crest walkway falls away: a solid concrete wall under
     // the downstream parapet down to 0.5 m below the ground, and end walls that close the dam body
     const low = (sv, t0, t1) => Math.min(ground(ctx, sv, t0), ground(ctx, sv, t1));
-    for (let i = 0; i < cols.length - 1; i++) {
-      const a = cols[i];
-      const c = cols[i + 1];
-      const ga = low(a.s, T_MIN - 0.5, T_MIN) - 0.5;
-      const gc = low(c.s, T_MIN - 0.5, T_MIN) - 0.5;
+    // stations: the columns plus the parapet end, so the wall top steps down to the trail level exactly where
+    // the parapet stops (a column span reaching past PARA_E would leave the last parapet piece hanging over a slot)
+    const ws = cols.map((c) => c.s);
+    if (!ws.includes(PARA_E)) ws.push(PARA_E);
+    ws.sort((p, q) => p - q);
+    for (let i = 0; i < ws.length - 1; i++) {
+      const as = ws[i];
+      const cs = ws[i + 1];
+      const ga = low(as, T_MIN - 0.5, T_MIN) - 0.5;
+      const gc = low(cs, T_MIN - 0.5, T_MIN) - 0.5;
       if (Math.min(ga, gc) > -0.8) continue;
       const ba = Math.min(ga, -0.5);
       const bc = Math.min(gc, -0.5);
-      const top = c.s > PARA_E ? -0.35 : 0; // no parapet on it there: stays under the trail
-      b.quad([T_MIN - 0.5, top, -c.s], [T_MIN - 0.5, top, -a.s], [T_MIN - 0.5, Math.min(ba, top), -a.s], [T_MIN - 0.5, Math.min(bc, top), -c.s], CONCRETE, { out: [-1, 0, 0] });
-      b.quad([T_MIN, top, -a.s], [T_MIN, top, -c.s], [T_MIN, Math.min(bc, top), -c.s], [T_MIN, Math.min(ba, top), -a.s], CONCRETE, { out: [1, 0, 0] });
+      const top = cs > PARA_E ? -0.35 : 0; // no parapet on it there: stays under the trail
+      b.quad([T_MIN - 0.5, top, -cs], [T_MIN - 0.5, top, -as], [T_MIN - 0.5, Math.min(ba, top), -as], [T_MIN - 0.5, Math.min(bc, top), -cs], CONCRETE, { out: [-1, 0, 0] });
+      b.quad([T_MIN, top, -as], [T_MIN, top, -cs], [T_MIN, Math.min(bc, top), -cs], [T_MIN, Math.min(ba, top), -as], CONCRETE, { out: [1, 0, 0] });
+      // the 0.35 m step face where the wall top drops under the trail
+      // past the parapet nothing stands on the wall: close its top
+      if (top < 0) b.quad([T_MIN - 0.5, top, -as], [T_MIN - 0.5, top, -cs], [T_MIN, top, -cs], [T_MIN, top, -as], CONCRETE, { out: [0, 1, 0] });
+      if (as === PARA_E) b.quad([T_MIN - 0.5, -0.35, -as], [T_MIN, -0.35, -as], [T_MIN, 0, -as], [T_MIN - 0.5, 0, -as], CONCRETE, { out: [0, 0, -1] });
     }
     for (const [col, dir] of [[cols[0], 1], [cols[cols.length - 1], -1]]) {
       if (!col.face) continue;

@@ -759,6 +759,9 @@ function isBackLane(e, ctx) {
   return (a === null || a) && (b === null || b);
 }
 function poleSide(e) {
+  // a one-way street keeps its poles on the driver's right: the left of a one-way edge is the median of a divided
+  // road wherever the street is one half of a pair (University Boulevard at UBC had a pole row on its centre line)
+  if (e.flags & F.ONEWAY) return 1;
   return h32(strHash(e.name || String(e.id)), 62) & 1 ? 1 : -1;
 }
 /** Arclengths of the poles along an edge (first at trimA + 3, last at len - trimB - 3). */

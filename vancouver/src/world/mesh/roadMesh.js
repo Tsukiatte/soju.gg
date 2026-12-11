@@ -113,6 +113,11 @@ const CAP_LEVEL = 0.6; // m: ribbons further below the cap than this are another
 const SW_CLIP_LEVEL = 0.03; // m: a sidewalk is left out where another carriageway lies within this of the sidewalk top
 const SW_CLIP_MIN = 0.4; // m: shorter gaps in a sidewalk are ignored ...
 const SW_CLIP_MIN_FREE = 1.0; // ... and shorter pieces of sidewalk between two gaps are dropped
+// A shoulder bank is left out where the ground just outside the ribbon edge is another edge's carriageway on the same
+// level (skirtGaps). One of the two ribbons gives way there (YIELD_GAP .. YIELD_MAX), and the bank of the one that
+// stays up stood over the lowered asphalt as a dark serrated lip along the junction mouth.
+const SKIRT_CLIP_LEVEL = 0.12; // m: the other carriageway counts when its data height is within this of the ribbon edge
+const SKIRT_CLIP_OFF = 0.05; // m outside the ribbon edge: where the other carriageway is looked for
 const DECK_THICK_LOCAL = 2.0; // block-file decks (overpasses, raised ground roads): girder down to the burned terrain
 const BARRIER_H = 1.05;
 const BARRIER_W = 0.3;
@@ -1074,6 +1079,77 @@ function sidewalkGaps(e, n, hw, sgn, s0, s1) {
   return out;
 }
 
+/**
+ * Stretches [g0, g1, ...] of [s0, s1] along the prepared ground edge e where the ground just outside its edge on side
+ * sgn is the carriageway of another drawn edge at the same level: no shoulder bank is needed there (see
+ * SKIRT_CLIP_LEVEL). Same clipping as sidewalkGaps; both ends of a piece must be on the level.
+ */
+function skirtGaps(e, n, hw, sgn, s0, s1) {
+  const g = CAPQ.grid, out = [];
+  if (!g || !g.segCount) return out;
+  const edges = CAPQ.edges, p = e.pts;
+  const off = sgn * (hw + SKIRT_CLIP_OFF);
+  for (let i = 0; i < n - 1; i++) {
+    if (cum[i + 1] <= s0 || cum[i] >= s1) continue;
+    const le = cum[i + 1] - cum[i];
+    if (le < 1e-3) continue;
+    const ax = p[i * 3], ay = p[i * 3 + 1], az = p[i * 3 + 2];
+    const ex = p[i * 3 + 3] - ax, ey = p[i * 3 + 4] - ay, ez = p[i * 3 + 5] - az;
+    const r = hw + SKIRT_CLIP_OFF;
+    const c0 = Math.max(0, Math.floor((Math.min(ax, ax + ex) - r - g.x0) / g.cell)), c1 = Math.min(g.nx - 1, Math.floor((Math.max(ax, ax + ex) + r - g.x0) / g.cell));
+    const r0 = Math.max(0, Math.floor((Math.min(az, az + ez) - r - g.z0) / g.cell)), r1 = Math.min(g.nz - 1, Math.floor((Math.max(az, az + ez) + r - g.z0) / g.cell));
+    for (let rr = r0; rr <= r1; rr++) {
+      for (let c = c0; c <= c1; c++) {
+        for (let k = g.cellStart[rr * g.nx + c], ke = g.cellStart[rr * g.nx + c + 1]; k < ke; k++) {
+          const sg = g.items[k], f = edges[g.segEdge[sg]];
+          if (f === e) continue;
+          const j3 = g.segPt[sg] * 3, q = f.pts;
+          const px = q[j3], pz = q[j3 + 2], fx0 = q[j3 + 3] - px, fz0 = q[j3 + 5] - pz;
+          const lf = Math.hypot(fx0, fz0);
+          if (lf < 1e-3) continue;
+          const py = q[j3 + 1], gf = (q[j3 + 4] - py) / lf, dx = fx0 / lf, dz = fz0 / lf;
+          if (Math.min(py, q[j3 + 4]) > Math.max(ay, ay + ey) + SKIRT_CLIP_LEVEL || Math.max(py, q[j3 + 4]) < Math.min(ay, ay + ey) - SKIRT_CLIP_LEVEL) continue;
+          if (!stripRange(ax, az, ex, ez, fx[i], fz[i], off, px, pz, dx, dz, lf, f.width / 2, 0, 0, 0, 1)) continue;
+          const t0 = CLIP_T[0], t1 = CLIP_T[1];
+          const sx = ax - fz[i] * off - px, sz = az + fx[i] * off - pz;
+          let hit = true;
+          for (let w = 0; w < 2 && hit; w++) {
+            const t = w ? t1 : t0;
+            const al = Math.max(0, Math.min(lf, (sx + ex * t) * dx + (sz + ez * t) * dz));
+            hit = Math.abs(py + gf * al - (ay + ey * t)) < SKIRT_CLIP_LEVEL;
+          }
+          if (hit && !CAPQ.skip(f)) out.push(cum[i] + t0 * le, cum[i] + t1 * le);
+        }
+      }
+    }
+  }
+  if (!out.length) return out;
+  // sort, merge, clamp to [s0, s1]; drop short gaps, then short pieces of bank between gaps
+  const iv = [];
+  for (let k = 0; k < out.length; k += 2) iv.push([Math.max(s0, out[k]), Math.min(s1, out[k + 1])]);
+  iv.sort((a, b) => a[0] - b[0]);
+  out.length = 0;
+  for (const [a, b] of iv) {
+    if (b <= a) continue;
+    if (out.length && a - out[out.length - 1] < SW_CLIP_MIN_FREE) { if (b > out[out.length - 1]) out[out.length - 1] = b; } else out.push(a, b);
+  }
+  let w = 0;
+  for (let k = 0; k < out.length; k += 2) if (out[k + 1] - out[k] >= SW_CLIP_MIN) { out[w++] = out[k]; out[w++] = out[k + 1]; }
+  out.length = w;
+  return out;
+}
+
+/** emitSkirt along [s0, s1] without the stretches of skirtGaps. */
+function emitSkirtFree(ck, e, n, hw, sgn, s0, s1) {
+  const gp = skirtGaps(e, n, hw, sgn, s0, s1);
+  let s = s0;
+  for (let k = 0; k <= gp.length; k += 2) {
+    const sEnd = k < gp.length ? gp[k] : s1;
+    if (sEnd - s > 0.05) emitSkirt(ck, e, n, hw, sgn, s, sEnd);
+    if (k < gp.length) s = gp[k + 1];
+  }
+}
+
 /** Drop cut points that lie within tol of the chord between their kept neighbours (in place). */
 function simplifyCut(m, tol) {
   let w = 1, k0 = 0;
@@ -1935,10 +2011,10 @@ export function buildRoadMeshes(data, opts = {}) {
           let s = 0;
           for (let k = 0; k <= free.length; k += 2) {
             const sEnd = k < free.length ? free[k] : L;
-            if (sEnd - s > 0.5) emitSkirt(ck, e, n, hw, sgn, s, sEnd);
+            if (sEnd - s > 0.5) emitSkirtFree(ck, e, n, hw, sgn, s, sEnd);
             if (k < free.length) s = free[k + 1];
           }
-        } else emitSkirt(ck, e, n, hw, sgn, 0, L);
+        } else emitSkirtFree(ck, e, n, hw, sgn, 0, L);
       }
     }
   }

@@ -54,6 +54,26 @@ function half(P) {
   return P.spread / 2 + TUBE_SIDE + 0.35;
 }
 
+/** landmark-local [x, z] of a point of the portal frame (x right looking outward, z inward = -outward) */
+function framePt(P, x, z) {
+  const a = (P.bearing * Math.PI) / 180;
+  const fx = Math.sin(a);
+  const fz = -Math.cos(a);
+  return [P.dx - fz * x - fx * z, P.dz + fx * x - fz * z];
+}
+
+/** underside of the building wing on one side (frame y, road = 0): BLDG_FOOT, or lower where the ground beside the
+ * tube is lower (the tube stands above the flats at both portals: a wing at BLDG_FOOT hung over the grass) */
+function wingFoot(ctx, P, side) {
+  const W = half(P);
+  const y0 = P.y - ctx.groundY;
+  let lo = Infinity;
+  for (const x of [W, W + BLDG_WING / 2, W + BLDG_WING]) {
+    for (let z = 0.4; z <= BLDG_DEPTH + 0.41; z += BLDG_DEPTH / 4) lo = Math.min(lo, ctx.heightAt(...framePt(P, side * x, z)) - y0);
+  }
+  return Math.min(BLDG_FOOT, lo - 0.6);
+}
+
 function portal(b, ctx, P, far) {
   const W = half(P);
   const y0 = P.y - ctx.groundY;
@@ -74,7 +94,11 @@ function portal(b, ctx, P, far) {
   // (floor: where the roofs of the two tubes meet at slightly different heights a hairline crack let the sky show
   // through the building from the approach; the floor lies in the cavity over the tube roof, never seen otherwise)
   b.box(0, base, zB, 2 * W + 2 * BLDG_WING, BLDG_H - base, BLDG_DEPTH, BUILDING, { top: CONCRETE_DARK, bottom: CONCRETE_DARK });
-  for (const side of [-1, 1]) b.box(side * (W + BLDG_WING / 2), BLDG_FOOT, zB, BLDG_WING, base - BLDG_FOOT, BLDG_DEPTH, BUILDING, { top: false, bottom: CONCRETE_DARK });
+  for (const side of [-1, 1]) {
+    // the wing stands on the ground beside the tube (its inner face 0.15 m inside the tube's outer wall)
+    const wf = wingFoot(ctx, P, side);
+    b.box(side * (W + BLDG_WING / 2), wf, zB, BLDG_WING, base - wf, BLDG_DEPTH, BUILDING, { top: false, bottom: CONCRETE_DARK });
+  }
   b.box(0, TUBE_TOP - 0.2, 0.7, 2 * W + 0.4, base - TUBE_TOP + 0.2, 0.3, CONCRETE_DARK, { top: false });
   if (!far) {
     // [x, z] ends as seen from outside, left first (outward face looks along -z)
@@ -142,6 +166,11 @@ export function build(ctx) {
 
 export const lod = { distance: 900, far: (ctx) => construct(ctx, true) };
 
+/** rebuilt when the terrain beside the tube mouths (under the building wings) arrives */
+export function signature(ctx) {
+  return PORTALS.map((P) => [-1, 1].map((s) => Math.round(wingFoot(ctx, P, s) * 2)).join(',')).join(';');
+}
+
 /** wall segments (local metres): headwall piers + retaining walls of each portal, crane masts */
 export const colliders = (ctx) => {
   const out = [];
@@ -158,6 +187,15 @@ export const colliders = (ctx) => {
       const xi = side * (W + 0.3);
       const xo = side * (W + 3.2);
       out.push(...polyCollider([pt(xi, 1.2 + WALL_LEN), pt(xi, -0.4), pt(xo, -0.4), pt(xo, 1.2 + WALL_LEN)], y0 - 3, y0 + 6));
+    }
+    // building wings beside the tube (they now reach the ground)
+    for (const side of [-1, 1]) {
+      const wf = wingFoot(ctx, P, side);
+      if (wf > 1.5) continue; // still over the road / a cut: nothing to drive into
+      const x0 = side * (W + 0.05);
+      const x1 = side * (W + BLDG_WING);
+      const q = [framePt(P, x0, 0.4), framePt(P, x1, 0.4), framePt(P, x1, BLDG_DEPTH + 0.4), framePt(P, x0, BLDG_DEPTH + 0.4)];
+      out.push(...polyCollider(q, y0 + wf, y0 + BLDG_H));
     }
     const cx = (P.name === 'north' ? 1 : -1) * (W + CRANE_OFF);
     out.push(...polyCollider([pt(cx - 1, -CRANE_Z - 1), pt(cx + 1, -CRANE_Z - 1), pt(cx + 1, -CRANE_Z + 1), pt(cx - 1, -CRANE_Z + 1)], y0 - 4, y0 + 6));

@@ -18,7 +18,7 @@
 // through junction zones (the edge trim distances), signals per contract A, stop / yield gap
 // acceptance and a per-quadrant junction occupancy so crossing streams never share a junction.
 // Other dynamic objects and crashed cars are projected onto the lanes and followed like leaders.
-import { signalState, nodeAxisHeading, edgeHeadingFromNode } from '../world/signals.js';
+import { signalState, nodeAxisHeading, edgeHeadingFromNode, CYCLE, GREEN } from '../world/signals.js';
 import { swimViolations, levelSpeedFactor, SQUEEZE_GAP, SQUEEZE_EDGE } from './swim.js';
 
 const SQUEEZE_ALONG = 3; // m: cars count as "alongside" while their bodies overlap lengthwise plus this
@@ -47,6 +47,7 @@ const F_DEADEND_A = 1 << 9;
 const F_DEADEND_B = 1 << 10;
 const F_SIGNAL_A = 1 << 13;
 const F_SIGNAL_B = 1 << 14;
+const SHARED_GREEN_MIN = 6; // s per cycle: the least common green for which a car waits for the light behind a short link too
 const X_STOP_A = 1 << 5;
 const X_STOP_B = 1 << 6;
 
@@ -775,10 +776,28 @@ export class TrafficSim {
         const far = this.getNode(c.nDir > 0 ? e2.b : e2.a);
         const h = c.nDir > 0 ? inf.hdgB : wrap(inf.hdgA + PI);
         const g = Math.round(wrap(h - far.axis) / HALF_PI) & 1;
-        if (signalState(far.id, g, this.clock()) !== 2) return true;
+        // The lights have fixed offsets per node. Where this light and the far one are never (or hardly ever) green
+        // together, waiting for both would hold the queue here for good: then the far light does not count.
+        if (signalState(far.id, g, this.clock()) !== GREEN &&
+          (c.ctl !== CTL_SIGNAL || this._sharedGreen(c.node.id, c.quad & 1, far.id, g) >= SHARED_GREEN_MIN)) return true;
       }
     }
     return false;
+  }
+
+  /** Seconds per signal cycle in which group g1 at node n1 and group g2 at node n2 are both green (cached). */
+  _sharedGreen(n1, g1, n2, g2) {
+    const cache = this._sharedGreenCache || (this._sharedGreenCache = new Map());
+    const k1 = n1 * 2 + g1, k2 = n2 * 2 + g2;
+    let m = cache.get(k1);
+    if (!m) cache.set(k1, (m = new Map()));
+    let s = m.get(k2);
+    if (s === undefined) {
+      s = 0;
+      for (let t = 0; t < CYCLE; t += 0.5) if (signalState(n1, g1, t) === GREEN && signalState(n2, g2, t) === GREEN) s += 0.5;
+      m.set(k2, s);
+    }
+    return s;
   }
 
   // ------------------------------------------------------------------ lane changes

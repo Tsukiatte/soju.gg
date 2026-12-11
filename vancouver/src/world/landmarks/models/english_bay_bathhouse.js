@@ -84,6 +84,11 @@ function construct(ctx, detailed) {
   for (const [z0, z1] of BANK_Z) {
     const top = lv.roof - BANK.under;
     b.extrudeXY([[BANK.inner, lv.toe], [DEPTH + BANK.run, lv.toe], [DEPTH + 0.2, top], [BANK.inner, top]], z0, z1, GRASS, { top: GRASS });
+    // concrete cheek walls finish both ends of each bank (no bare green wedge): 0.32 m thick, 0.15 m proud of the
+    // grass slope; each one encloses the bank's end face, so no two faces share a plane
+    for (const [c0, c1] of [[z0 - 0.17, z0 + 0.15], [z1 - 0.15, z1 + 0.17]]) {
+      b.extrudeXY([[BANK.inner + 0.1, lv.toe - 0.1], [DEPTH + BANK.run + 0.16, lv.toe - 0.1], [DEPTH + 0.32, top + 0.15], [BANK.inner + 0.1, top + 0.15]], c0, c1, CREAM_DK, { top: CREAM_DK });
+    }
   }
   if (detailed) {
     const rise = lv.roof - 0.05 - lv.stairFoot;

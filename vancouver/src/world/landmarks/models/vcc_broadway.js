@@ -25,7 +25,9 @@ const B_CLAD = 0xd9dcdc;
 const B_GLASS = 0x5f87a0;
 const VCC_RED = 0xb3282d; // plain accent colour on the sign wall
 const H = { a: 19.9, b: 31 };
-const SIGN = { x: -15312 - OX, z: -5852 - OZ, bearing: 180, len: 12 };
+// centred in the 10 m gap between the Broadway boulevard trees at x -15311.3 and -15301.1 (z -5842), so no trunk or
+// conifer stands in front of the lettering as seen from Broadway
+const SIGN = { x: -15306.2 - OX, z: -5852 - OZ, bearing: 180, len: 10 };
 
 function construct(ctx, detailed) {
   const b = new Builder();
@@ -51,7 +53,7 @@ function construct(ctx, detailed) {
     ], { len: SIGN.len, h: 2.4, t: 0.7, wall: 0x3e4247, cap: VCC_RED, band: VCC_RED, plinth: 0x9a958c, back: [{ text: 'VCC', height: 1.0 }] });
     bikeShelter(b, g, -15322 - OX, -5994 - OZ, 90, 8); // long axis east-west, along the slope's contour
     for (const [x, z] of [[-15330, -5852], [-15296, -5852], [-15325, -6005]]) lamp(b, g, x - OX, z - OZ);
-    [[-15302, -5856], [-15299, -5856]].forEach(([x, z], i) => flagpole(b, g, x - OX, z - OZ, 9.5, i ? 0xf2f2ee : VCC_RED, 90));
+    [[-15297.5, -5857], [-15294.5, -5857]].forEach(([x, z], i) => flagpole(b, g, x - OX, z - OZ, 9.5, i ? 0xf2f2ee : VCC_RED, 90));
   } else {
     b.prism(S(A_BLD), aSpan.lo - 3, aTop, BRICK, { top: ROOF });
     b.prism(S(B_BLD), bSpan.lo - 3, bTop, B_CLAD, { top: ROOF });

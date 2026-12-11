@@ -83,6 +83,10 @@ const NAV_SEARCH_RINGS = 16; // nearest node is searched up to this many buckets
 const START_EDGE_SNAP = 14; // m: the car counts as on a one-way edge within this of its centre line (and inside its width)
 const PARTNER_SNAP = 45; // m: the opposing carriageway of a divided road is looked for this far from the goal
 const LANE_DETOUR = 500; // m: extra length (over 1.5 x the straight line) at which finishing beside the goal is tried
+const START_EDGE_TRIES = 5; // roads lying over / beside each other at the car: this many of the nearest are compared
+const START_EDGE_DY = 3.5; // m: an edge this far above or below the car is another level (overpass, street over a tunnel)
+const ALT_FIRST_VISITS = 6000; // graph nodes: finishing beside the goal is only tried when the first search was this cheap (~2 ms)
+const ALT_MAX_VISITS = 9000; // ... and each of those searches gives up after this many nodes (~3 ms)
 const NAV_END_SNAP = 60; // m: route ends are cut where the start / goal projects onto the first / last edge
 const NAV_GEOM_TOL = 40; // m: loaded edge geometry must start this close to its node to be trusted
 
@@ -469,8 +473,30 @@ class Gps {
       for (let i = 0; i < gr.edgeId.length; i++) if (!(gr.edgeClosed && gr.edgeClosed[i])) m.set(gr.edgeId[i], i);
     }
     const map = this._roadToNav;
-    const onLane = (q) => {
-      const hit = roads.nearest(q.x, q.z, START_EDGE_SNAP, (e) => map.has(e.id));
+    // The car's own road is not always the nearest centre line: a ramp under an overpass, a tunnel under a street and
+    // a slip road beside a motorway all lie within reach. Of the roads whose ribbon the car stands in, at its own
+    // height, the one it sits deepest in wins; a one-way pointing against the car's heading only when nothing else.
+    const veh = this.game.player?.vehicle;
+    const own = veh && from === veh.pos && Number.isFinite(veh.pos.y) ? veh : null;
+    const onLane = (q, car) => {
+      let hit = null;
+      if (car) {
+        const seen = [];
+        let bestScore = Infinity;
+        for (let i = 0; i < START_EDGE_TRIES; i++) {
+          const h = roads.nearest(q.x, q.z, START_EDGE_SNAP, (e) => map.has(e.id) && !seen.includes(e.id));
+          if (!h) break;
+          seen.push(h.edge.id);
+          const half = h.edge.width * 0.5;
+          if (h.dist > half + 2 || Math.abs(h.y - car.pos.y) > START_EDGE_DY) continue;
+          let score = h.dist / Math.max(half, 1);
+          if (h.edge.flags & 1 && Number.isFinite(car.yaw) && Math.cos(h.yaw - car.yaw) < 0) score += 2;
+          if (score < bestScore) {
+            bestScore = score;
+            hit = h;
+          }
+        }
+      } else hit = roads.nearest(q.x, q.z, START_EDGE_SNAP, (e) => map.has(e.id));
       if (!hit || !(hit.edge.flags & 1) || hit.dist > hit.edge.width * 0.5 + 2) return null;
       const k = map.get(hit.edge.id);
       const a = gr.edgeA[k], b = gr.edgeB[k];
@@ -479,13 +505,13 @@ class Gps {
         Math.hypot(p[3 * n - 3] - gr.nodeX[b], p[3 * n - 1] - gr.nodeZ[b]) > NAV_GEOM_TOL) return null;
       return { k, a, b, t: hit.t, yaw: hit.yaw };
     };
-    const s = onLane(from), d = onLane(to);
+    const s = onLane(from, own), d = onLane(to, null);
     if (!s && !d) return null;
     if (s && d && s.k === d.k && d.t >= s.t) {
       return { nodes: [s.a, s.b], edges: [s.k], points: [gr.nodeX[s.a], gr.nodeZ[s.a], gr.nodeX[s.b], gr.nodeZ[s.b]] };
     }
-    const build = (dd) => {
-      const r = nav.route(s ? s.b : P(from.x, from.z), dd ? dd.a : P(to.x, to.z));
+    const build = (dd, opts) => {
+      const r = nav.route(s ? s.b : P(from.x, from.z), dd ? dd.a : P(to.x, to.z), opts);
       if (!r || r.then || !r.nodes || !r.edges || !r.points || r.edges.length !== r.nodes.length - 1) return null;
       const nodes = [...r.nodes], edges = [...r.edges];
       if (s) {
@@ -501,8 +527,11 @@ class Gps {
     let best = build(d);
     // a goal dropped on one carriageway of a divided road is as good as reached on the other one: when the
     // exact carriageway costs a long way round, finish beside the goal instead
+    // (two more searches in the frame of the re-route: only after a cheap first one, and each of them bounded)
     const crow = Math.hypot(to.x - from.x, to.z - from.z);
-    if (d && (!best || best.length > 1.5 * crow + LANE_DETOUR)) {
+    const cheap = !(gr.lastVisited > ALT_FIRST_VISITS);
+    const alt1 = { maxVisited: ALT_MAX_VISITS };
+    if (d && cheap && (!best || best.length > 1.5 * crow + LANE_DETOUR)) {
       const ux = Math.sin(d.yaw), uz = -Math.cos(d.yaw);
       const other = roads.nearest(to.x, to.z, PARTNER_SNAP, (e) => {
         if (!(e.flags & 1) || !map.has(e.id) || map.get(e.id) === d.k) return false;
@@ -512,12 +541,12 @@ class Gps {
       });
       if (other) {
         const k = map.get(other.edge.id);
-        const alt = build({ k, a: gr.edgeA[k], b: gr.edgeB[k] });
+        const alt = build({ k, a: gr.edgeA[k], b: gr.edgeB[k] }, alt1);
         if (alt && (!best || alt.length < best.length)) best = alt;
       }
-      const plain = build(null);
+      const plain = build(null, alt1);
       if (plain && (!best || plain.length + LANE_DETOUR < best.length)) best = plain;
-    }
+    } else if (d && !best) best = build(null, alt1); // the goal's carriageway cannot be reached: its nearest node, if that is near
     return best;
   }
 

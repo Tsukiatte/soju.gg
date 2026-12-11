@@ -24,6 +24,7 @@ const G = girderBridge({
   pier: { style: 'hammer', color: 0xaaa69d, cap: 0x9a968e, thick: 3.0 },
   lamps: { every: 42, h: 10, color: 0x6d757a, light: [1.0, 0.8, 0.5] },
   lodDistance: 1300,
+  rampCheck: true, // no girders over ramps that merge beside the slab or streets under the bridge ends
 });
 
 export const build = G.build;

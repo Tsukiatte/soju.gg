@@ -11,18 +11,24 @@
 // cell onto ONE quad per panel (plus one for the exit tab): no stacked coplanar text quads.
 // Model frame as every prop: origin on the ground, +Y up, forward = -Z = the side the sign faces (towards the
 // driver), +X = the driver's left (towards the road when the sign stands on the right verge).
-// Signs are about 1.5 x the real size so that they read in the 768 x 432 render.
+// Signs are about 1.5 x the real size, the main line of exit panels about 2.5 x, to read in the 768 x 432 render.
 
 export const SIGN_CLEAR = 5.6;
 export const GROUND_CLEAR = 2.3;
 const K = 1.3; // legend scale: the one knob for how large guide panels are
 const PAD = 0.34 * K; // m between the border and the legend
-const FS1 = 0.92 * K, FS2 = 0.74 * K, FS_TAB = 0.72 * K, FS_DIST = 0.8 * K, FS_CARD = 0.56 * K, FS_CAPS = 0.8 * K, FS_CAPS2 = 0.6 * K;
+// FS1 = the main line of an exit / advance panel (the street or place a driver looks for): large enough to read
+// from about 120 m in the 768 x 432 render (one render pixel is 0.33 m there). A long main line wraps onto two
+// lines at a word break instead of widening the panel; what follows is smaller and limited to ROWS_MAX lines.
+// FS1_LONG = the main line when it is too long for FS1 on one line (about 105 m).
+const FS1 = 1.5 * K, FS1_LONG = 1.3 * K, FS2 = 0.8 * K, FS_TAB = 0.72 * K, FS_DIST = 0.8 * K, FS_CARD = 0.56 * K, FS_CAPS = 0.8 * K, FS_CAPS2 = 0.6 * K;
 const ROW_GAP = 0.2 * K;
 const SHIELD_W = 1.12 * K, SHIELD_H = 1.2 * K;
 const ARROW_W = 1.25 * K;
 const TAB_H = 0.98 * K, ONLY_H = 0.95 * K;
-const MAX_W = 11.5, MIN_W = 3.9 * K;
+const MAX_W = 12.5, MIN_W = 3.9 * K;
+const WRAP_W = 10; // m: a main line wider than this at FS1_LONG is split in two
+const ROWS_MAX = 2; // text rows of an exit / advance panel below a shield row (3 without one; a wrapped main line counts as two)
 /** Metrics the atlas painter needs (src/world/textures/props.js draws with exactly these). */
 const METRICS = Object.freeze({ pad: PAD, gap: ROW_GAP, shW: SHIELD_W, shH: SHIELD_H, arrowW: ARROW_W, card: FS_CARD, tabFs: FS_TAB, onlyFs: 0.62 * K, k: K });
 
@@ -40,6 +46,22 @@ export function textEm(t) {
     else w += 0.58;
   }
   return w;
+}
+
+/** The main line of a panel: [lines, font size]. One line at FS1 when it fits, else at FS1_LONG, else split at the
+ * word break that leaves the two halves most alike. */
+function wrapMain(t) {
+  const em = textEm(t);
+  if (em * FS1 <= WRAP_W) return [[t], FS1];
+  if (em * FS1_LONG <= WRAP_W || !t.includes(' ')) return [[t], FS1_LONG];
+  const words = t.split(' ');
+  let best = null, bw = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
+    const w = Math.max(textEm(a), textEm(b));
+    if (w < bw) { bw = w; best = [a, b]; }
+  }
+  return [best, bw * FS1 <= WRAP_W ? FS1 : FS1_LONG];
 }
 
 /**
@@ -62,11 +84,24 @@ export function guideSpec(rec, kind) {
   let lines = kind === 'P' ? (rec.city ? [rec.city] : []) : rec.l || [];
   if (kind === 'V') lines = [lines[0] || '', rec.e ? 'EXIT ' + rec.e : 'NEXT EXIT']; // service sign: what + where
   const caps = kind === 'B' || kind === 'V';
-  for (let i = 0; i < lines.length && i < 3; i++) {
-    const fs = i === 0 && !caps ? FS1 : caps ? (i === 0 || kind === 'B' ? FS_CAPS : FS_CAPS2) : FS2;
-    const w = textEm(lines[i]) * fs;
-    rows.push({ t: 'text', s: lines[i], fs, h: fs * 0.98, w });
-    wMax = Math.max(wMax, w);
+  if (!caps && kind !== 'P' && lines.length) {
+    lines = lines.slice();
+    const [main, fsMain] = wrapMain(lines[0]);
+    lines.splice(0, 1, ...main);
+    lines.length = Math.min(lines.length, Math.max(shields.length ? ROWS_MAX : ROWS_MAX + 1, main.length));
+    for (let i = 0; i < lines.length; i++) {
+      const fs = i < main.length ? fsMain : FS2;
+      const w = textEm(lines[i]) * fs;
+      rows.push({ t: 'text', s: lines[i], fs, h: fs * 0.94, w });
+      wMax = Math.max(wMax, w);
+    }
+  } else {
+    for (let i = 0; i < lines.length && i < 3; i++) {
+      const fs = kind === 'P' ? 0.92 * K : i === 0 || kind === 'B' ? FS_CAPS : FS_CAPS2;
+      const w = textEm(lines[i]) * fs;
+      rows.push({ t: 'text', s: lines[i], fs, h: fs * 0.98, w });
+      wMax = Math.max(wMax, w);
+    }
   }
   if (kind === 'A' && rec.d) {
     const w = textEm(rec.d) * FS_DIST;
@@ -195,7 +230,7 @@ function hwGuide(w, o) {
   const end = o.mount === 2 ? o.span : o.arm;
   mast(w, 0, drop, yTop + 0.35, 0.27);
   if (o.mount === 2) mast(w, o.span, o.drop2 || 0, yTop + 0.35, 0.27);
-  truss(w, 0, end, yTop, depth);
+  truss(w, Math.min(0, end), Math.max(0, end), yTop, depth); // end < 0: mast on the left edge, arm towards the driver's right
   // hangers behind each panel, then the panel PROUD in front of them
   for (const q of o.p2 ? [p, o.p2] : [p]) {
     w._ao = false;

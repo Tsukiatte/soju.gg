@@ -49,7 +49,10 @@ function construct(ctx, detailed) {
   if (detailed) {
     const mainTop = polySpan(g, MAIN).mid + 14.1;
     // KWANTLEN on the Surrey Main face towards 72 Avenue (a on the left seen from the north)
-    addTextOnWall(b, 'KWANTLEN', [46.1, -86.4], [10.7, -86.4], { y: mainTop - 3.1, height: 2.0, depth: 0.2, proud: 0.12, color: 0xf2efe6, sideColor: 0xc4bfb3, glow: [0.95, 0.92, 0.82] });
+    // (on a dark sign band: straight on the cladding the letters crossed a ribbon window, and at night the K was
+    // lost against the lit glass)
+    b.box(28.4, mainTop - 4.55, -86.47, 15.4, 2.9, 0.24, 0x2c363c);
+    addTextOnWall(b, 'KWANTLEN', [46.1, -86.4], [10.7, -86.4], { y: mainTop - 3.1, height: 2.0, depth: 0.2, proud: 0.24, color: 0xf2efe6, sideColor: 0xc4bfb3, glow: [0.95, 0.92, 0.82] });
     // entrance canopy on the north face, on two posts
     const cy = g(CANOPY.x, CANOPY.z - 1) + 3.6;
     b.box(CANOPY.x, cy, CANOPY.z - CANOPY.d / 2 + 0.6, CANOPY.w, 0.45, CANOPY.d, 0xe6e3dc, { bottom: true });

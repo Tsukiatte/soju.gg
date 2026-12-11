@@ -20,6 +20,9 @@ const DEFAULT_CAR = 'vw-golf-gti-mk8';
 const READY_RADIUS = 160; // m of world that must be loaded around the car before physics runs
 const READY_TIMEOUT = 25; // s after which we stop waiting (the under-terrain check still protects us)
 const ROAD_SNAP = 400; // m search radius when snapping a spawn / reset to a road
+const LEVEL_SNAP = 30; // m: a reset first looks this far for a road on the car's own level ...
+const LEVEL_DY = 2; // ... i.e. within this height of the car (tunnel, underpass, lower deck: not the road above)
+const LEVEL_TRIES = 5; // roads over / beside each other at the car: this many of the nearest are looked at
 const REWIND_SECONDS = 8;
 const REWIND_HZ = 30;
 const WATER_RESPAWN = 2; // s submerged
@@ -402,11 +405,24 @@ export function create(game) {
       return spec;
     },
 
-    /** Road position near (x, z): {x, y, z, yaw} on the right-hand lane, heading closest to yaw. */
-    _snap(x, z, yaw) {
+    /**
+     * Road position near (x, z): {x, y, z, yaw} on the right-hand lane, heading closest to yaw. With yCar (the
+     * height the car is at: reset) a road on that level wins over a nearer centre line above or below it.
+     */
+    _snap(x, z, yaw, yCar) {
       const world = game.world;
       let y = 0;
-      const n = world.nearestRoad ? world.nearestRoad(x, z, ROAD_SNAP, (e) => !(e.flags & 4) || (e.flags & 32768) !== 0) : null; // closed river tubes are fine to reset into
+      let n = null;
+      if (Number.isFinite(yCar) && world.nearestRoad) {
+        const seen = [];
+        for (let i = 0; i < LEVEL_TRIES && !n; i++) {
+          const h = world.nearestRoad(x, z, LEVEL_SNAP, (e) => !seen.includes(e.id));
+          if (!h) break;
+          if (Math.abs(h.y - yCar) <= LEVEL_DY) n = h;
+          else seen.push(h.edge.id);
+        }
+      }
+      if (!n && world.nearestRoad) n = world.nearestRoad(x, z, ROAD_SNAP, (e) => !(e.flags & 4) || (e.flags & 32768) !== 0); // closed river tubes are fine to reset into
       if (n) {
         const e = n.edge;
         let dir = 1;
@@ -454,7 +470,7 @@ export function create(game) {
     resetToRoad() {
       const v = this.vehicle;
       if (!v) return;
-      const p = this._snap(v.pos.x, v.pos.z, v.yaw);
+      const p = this._snap(v.pos.x, v.pos.z, v.yaw, v.pos.y);
       v.teleport(p.x, p.y + 0.03, p.z, p.yaw);
       ai.reset();
       ringCount = 0;

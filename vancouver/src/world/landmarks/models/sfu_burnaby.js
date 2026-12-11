@@ -364,7 +364,20 @@ export function signature(ctx) {
 /** cars hit the glazed ground-floor walls */
 export function colliders(ctx) {
   const f = footY(ctx);
-  return [...polyCollider(grow(OUTER, GROW), f, BODY_Y), ...polyCollider(grow(COURT, -GROW), f, BODY_Y)];
+  return [...polyCollider(grow(OUTER, GROW), f, BODY_Y), ...polyCollider(grow(COURT, -GROW), f, BODY_Y), ...stairsCollider(ctx)];
+}
+
+/** the west stairs (westStairs) as one solid block: cars stop at the bottom step instead of driving through it */
+function stairsCollider(ctx) {
+  const ring = [UV(-32, -26.6), UV(-9.4, -26.6), UV(-9.4, -14.6), UV(-32, -14.6)];
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const [x, z] of ring) {
+    const g = ctx.heightAt(x, z);
+    lo = Math.min(lo, g);
+    hi = Math.max(hi, g);
+  }
+  return polyCollider(ring, lo - 1, hi + 1.5);
 }
 
 export const beacon = { x: C[0], y: 26, z: C[1] };

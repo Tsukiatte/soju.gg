@@ -44,6 +44,38 @@ function groundAt(ctx, D, s, t) {
   return Math.max(D.sea, ctx.heightAt(p[0], p[2]));
 }
 
+const HEADROOM = 4.8; // m kept free under the girders over another road (4.6 + margin)
+const BRIDGE_FLAG = 1 << 1;
+const _probe = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null, t: 0, lateral: 0, sidewalk: false };
+
+/**
+ * cfg.rampCheck: is there another road or sidewalk (not this deck) under the girders at station s within headroom
+ * (ramps that merge beside the slab at deck level, streets under the bridge ends)? Needs the live road queries.
+ */
+function otherRoadUnder(ctx, D, cfg, s, d) {
+  const roads = ctx.roads;
+  if (!roads || !roads.surfaceAt || D.source === 'fallback') return false;
+  const isDeck = (e) => !!(e && e.flags & BRIDGE_FLAG && e.name && cfg.names.some((n) => e.name.toLowerCase().includes(n)));
+  const a = D.at(s);
+  const limit = a.y + SLAB_BOTTOM - d - HEADROOM;
+  for (const [l, r] of pieces(a)) {
+    for (let t = l + 0.5; t <= r - 0.49; t += 1) {
+      const p = D.P(s, t, 0);
+      const w = ctx.toWorld(p[0], p[2]);
+      let top = a.y - 0.6 + ctx.groundY;
+      for (let k = 0; k < 4; k++) {
+        if (!roads.surfaceAt(w[0], w[1], top - 1.2, _probe)) break;
+        if (!isDeck(_probe.edge)) {
+          if (_probe.y - ctx.groundY > limit) return true;
+          break;
+        }
+        top = _probe.y - 0.3;
+      }
+    }
+  }
+  return false;
+}
+
 /** main pier stations: around the middle of the longest water run (or the fallback centre) */
 function mainPiers(ctx, D, cfg) {
   let c = cfg.fallbackCenter ?? 0;
@@ -202,9 +234,10 @@ function construct(ctx, cfg, far) {
   const ss = [];
   for (let s = D.sMin; s <= D.sMax + 0.01; s += step) ss.push(s);
 
-  // girders, in runs where the deck stands clear of the ground
+  // girders, in runs where the deck stands clear of the ground (and, with cfg.rampCheck, of other roads)
   const clear = ss.map((s) => {
     const a = D.at(s);
+    if (cfg.rampCheck && otherRoadUnder(ctx, D, cfg, s, depthAt(cfg, piers, s))) return false;
     return a.y - depthAt(cfg, piers, s) - 1.2 > groundAt(ctx, D, s, (a.l + a.r) / 2) + MIN_CLEAR - 3;
   });
   for (let i = 0; i + 1 < ss.length; i++) {

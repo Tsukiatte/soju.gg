@@ -10329,30 +10329,6 @@
   "parts": []
  },
  {
-  "id": "ubc_gate_chancellor",
-  "name": "UBC Chancellor Boulevard Sign",
-  "city": "UBC",
-  "category": "campus",
-  "lat": 49.27368,
-  "lon": -123.24643,
-  "x": -27428.0,
-  "z": -7082.0,
-  "yaw": 0.0,
-  "hasYaw": false,
-  "heightM": 3,
-  "footprint": [
-   13,
-   5
-  ],
-  "priority": 3,
-  "replace": false,
-  "discoverRadius": 50,
-  "viewRange": 900,
-  "reward": 500,
-  "blurb": "The north entrance to UBC on Chancellor Boulevard, a smaller twin of the University Boulevard gateway sign.",
-  "parts": []
- },
- {
   "id": "ubc_thunderbird_stadium",
   "name": "Thunderbird Stadium",
   "city": "Vancouver",

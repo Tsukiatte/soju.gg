@@ -11,7 +11,8 @@
 // Model in world axes; the sign is built in a yawed frame (local -z = the facing bearing).
 // Placement checked against the road data (htp_ubca): University Blvd south kerb + sidewalk at z = -6270,
 // Wesbrook Mall east sidewalk at x = -27335, Western Parkway at x = -27240; no generic building within 35 m.
-// The second entrance sign (ubc_gate_chancellor) is a wall sign and reuses gatewaySign() / gatewayLights().
+// gatewaySign() / gatewayLights() are exported for a wall-style variant (the former Chancellor Boulevard
+// sign was removed: no real marker there could be confirmed).
 import { Builder, boxCollider } from '../kit.js';
 import { addText } from '../lettering.js';
 

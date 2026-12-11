@@ -12,7 +12,13 @@
 // MATCH_DEG of its travel heading. Posts and masts stand SETBACK beyond the carriageway (beyond the sidewalk
 // where there is one; on the parapet line of a bridge deck), never on a carriageway, ramp or sidewalk of any
 // edge of the block, never in water, never under a deck with less than the sign's height (min 6 m) of headroom.
-// When the spot is taken the sign slides along the edge (SLIDE steps) and is dropped if nothing is free.
+// When the spot is taken the sign slides along the edge (SLIDE steps). When no slide is free (a ramp or a merge
+// lane runs beside the carriageway for longer than the slide range: bridge approaches, long weaving lanes) the
+// sign moves sideways instead: beyond that parallel lane (BEYOND steps; a guide panel then hangs over the
+// ramp / right lane next to its mast), or to the left edge of a one-way carriageway (the median side, mirrored
+// cantilever). It is dropped only when none of these is free.
+// Exit direction and advance panels always hang over the lane (cantilever): verge trees and lamp posts cannot
+// stand in front of them, and they sit in the driver's line of sight.
 // Offline hints of tools/hsg_tune.mjs on a record (things this module cannot see: trees, buildings, lamps, roads
 // of other blocks): sl = metres to slide along the carriageway first (negative = towards the approaching
 // driver), oh = 1 hang the panel on a cantilever whatever the lane count, off = 1 do not build the sign.
@@ -24,6 +30,10 @@ const SMALL_SETBACK = 1.5;
 const SW_W = 2.0, SW_H = 0.15, DECK_SHELF = 0.25;
 const SLIDE = [0, -18, 18, -36, 36, -54, 54, -72, 72];
 const MIN_ROOF = 6;
+const BEYOND = [3, 6, 9, 12, 15, 18]; // m further out than the normal post line (second pass)
+const DECK_GAP = 0.1; // m a post on a deck's parapet line keeps from the deck's own sidewalk / shelf: it stands 0.15 m
+// outside it by construction, so a larger value refused every sign on a deck that has a sidewalk
+const MAST_KEEP = 0.45; // m between a cantilever mast and the near edge of its panel
 const LEG = 1.5; // m every leg on the ground reaches below its base: the ground under the second post of a wide
 // panel is not the ground under its centre (cross slopes), and a leg that ends in the air reads as a floating sign
 const F = { ONEWAY: 1, BRIDGE: 2, TUNNEL: 4, LINK: 8, SWL: 2048, SWR: 4096, WATER: 32768 };
@@ -210,41 +220,82 @@ function push(st, H, t, f, x, y, z, o, c, knock, s) {
   return pr;
 }
 
+/** Ground for a mast beside a deck: on the neighbour's parapet shelf, else down on the terrain beside it. */
+function mastGround(st, x, z, ry, deck, gap) {
+  if (!deck) return ground(st, x, z, ry, false);
+  if (gap <= 1.0) return [ry, 0];
+  const g = ground(st, x, z, ry, false);
+  return g && g[1] <= 12 + LEG ? g : null;
+}
+
+/**
+ * Cantilever at arclength s. extra = m beyond the normal mast line (a parallel ramp lies between), left = mast
+ * on the left edge of a one-way carriageway with the arm towards the driver's right.
+ */
+function cantilever(st, H, rec, spec, s, fwd, extra, left) {
+  const ctx = st.ctx, deck = st.deck;
+  const f = frame(st, H, s, fwd);
+  const sd = left ? -1 : 1;
+  const sw = H.hasSidewalk(st, f.side * sd, s) ? SW_W : 0;
+  const edge = st.hw + (deck ? (sw ? SW_W : DECK_SHELF) : sw); // from the centreline to where a post may stand (deck: the parapet line)
+  const lat = edge + (deck ? 0.15 : SETBACK) + extra;
+  const x = f.x + f.rx * lat * sd, z = f.z + f.rz * lat * sd;
+  const top = SIGN_CLEAR + spec.h + 1.0;
+  const roofMin = Math.max(MIN_ROOF, top);
+  let gap = Infinity;
+  if (ctx.probe) {
+    const r = ctx.probe(x, z, f.y);
+    gap = r.gap;
+    if (!(r.gap >= (deck ? DECK_GAP : 0.6) && r.roof >= roofMin)) return null;
+  } else if (ctx.carriageway(x, z, f.y, null)) return null;
+  if (extra && deck && gap > 1.0 && gap < 2.2) return null; // neither on the shelf nor clear of the neighbour's deck edge
+  // panel centre, mast frame (+X = towards the driver's left): its far edge 0.15 m inside the carriageway edge,
+  // never across the left edge of a one-way carriageway / the centreline of a two-way road when the mast
+  // clearance allows a shift. Beyond a parallel ramp the panel hangs next to its mast, over that ramp.
+  let cx;
+  if (extra) cx = MAST_KEEP + 0.55 + spec.w / 2;
+  else {
+    const reach = st.oneway ? st.hw * 2 : st.hw; // m of carriageway the panel may cover
+    const shift = Math.min(Math.max(0, spec.w - 0.15 - reach), Math.max(0, lat - st.hw + 0.15 - MAST_KEEP));
+    cx = lat - st.hw + spec.w / 2 + 0.15 - shift;
+  }
+  // nothing overhead above the panel either
+  const pm = lat - cx;
+  if (ctx.probe && ctx.probe(f.x + f.rx * pm * sd, f.z + f.rz * pm * sd, f.y).roof < roofMin) return null;
+  const g = mastGround(st, x, z, f.y, deck, gap);
+  if (!g) return null;
+  const rise = f.y - g[0];
+  const panel = { pw: spec.w, ph: spec.h, tabW: spec.tabW, tabH: spec.tabH, face: null, cx: cx * sd };
+  const o = { mount: 1, rise, drop: g[1], p: panel, arm: (cx + spec.w / 2 - 0.5) * sd };
+  const pr = push(st, H, H.T.HWGUIDE, f, x, g[0], z, o, [0.4, 0.4, 3.2, 0, 0], false, s);
+  pr.face = spec;
+  return { pr, f, lat, o, top, g };
+}
+
 function placePanel(st, H, rec, s0, fwd, lanes) {
   const e = st.e, ctx = st.ctx;
   const spec = guideSpec(rec, rec.k);
-  const overheadWanted = ((rec.k === 'X' || rec.k === 'A') && lanes >= 3) || !!rec.oh;
+  const overheadWanted = rec.k === 'X' || rec.k === 'A' || !!rec.oh;
   for (const ds of SLIDE) {
     const s = s0 + ds;
     if (s < 1 || s > e.len - 1) continue;
-    const f = frame(st, H, s, fwd);
-    const sw = H.hasSidewalk(st, f.side, s) ? SW_W : 0;
     const deck = st.deck;
-    const edge = st.hw + (deck ? (sw ? SW_W : DECK_SHELF) : sw); // from the centreline to where a post may stand (deck: the parapet line)
     if (overheadWanted || deck) {
-      const lat = edge + (deck ? 0.15 : SETBACK);
-      const x = f.x + f.rx * lat, z = f.z + f.rz * lat;
-      const top = SIGN_CLEAR + spec.h + 1.0;
-      if (!ok(ctx, x, z, f.y, deck ? 0.25 : 0.6, Math.max(MIN_ROOF, top))) continue;
-      // nothing overhead above the panel either
-      const pxm = f.x + f.rx * (st.hw - spec.w / 2), pzm = f.z + f.rz * (st.hw - spec.w / 2);
-      if (ctx.probe && ctx.probe(pxm, pzm, f.y).roof < Math.max(MIN_ROOF, top)) continue;
-      const g = ground(st, x, z, f.y, deck);
-      if (!g) continue;
-      const rise = f.y - g[0];
-      const panel = { pw: spec.w, ph: spec.h, tabW: spec.tabW, tabH: spec.tabH, face: null, cx: lat - st.hw + spec.w / 2 + 0.15 };
-      const o = { mount: 1, rise, drop: g[1], p: panel, arm: panel.cx + spec.w / 2 - 0.5 };
-      const pr = push(st, H, H.T.HWGUIDE, f, x, g[0], z, o, [0.4, 0.4, 3.2, 0, 0], false, s);
-      pr.face = spec;
+      const c = cantilever(st, H, rec, spec, s, fwd, 0, false);
+      if (!c) continue;
+      const { pr, f, lat, o, top, g } = c;
       // gantry with a pull-through panel: one-way carriageway, both masts on free ground, both panels fit
-      if (rec.k === 'X' && rec.thru && st.oneway && !deck) {
+      if (rec.k === 'X' && rec.thru && st.oneway && !deck && lanes >= 3) {
         const span = lat * 2;
         const lx = f.x - f.rx * lat, lz = f.z - f.rz * lat;
         const spec2 = guideSpec(rec.thru, 'P');
         const gl = ground(st, lx, lz, f.y, false);
+        const cx1 = lat - st.hw + spec.w / 2 + 0.15;
         if (gl && span <= 34 && spec.w + spec2.w + 2.4 <= span - 2 * (lat - st.hw) && ok(ctx, lx, lz, f.y, 0.6, Math.max(MIN_ROOF, top))) {
           o.mount = 2;
           o.span = span;
+          o.p.cx = cx1;
+          o.arm = cx1 + spec.w / 2 - 0.5;
           o.drop2 = Math.max(0, g[0] - gl[0]) + gl[1];
           o.p2 = { pw: spec2.w, ph: spec2.h, tabW: 0, tabH: 0, face: null, cx: span - (lat - st.hw) - spec2.w / 2 - 0.6 };
           pr.face2 = spec2;
@@ -253,6 +304,9 @@ function placePanel(st, H, rec, s0, fwd, lanes) {
       }
       return pr;
     }
+    const f = frame(st, H, s, fwd);
+    const sw = H.hasSidewalk(st, f.side, s) ? SW_W : 0;
+    const edge = st.hw + sw;
     // two posts on the right verge: the near panel edge 1.2 m clear of the carriageway / sidewalk
     const latC = edge + 1.2 + spec.w / 2;
     const cx = f.x + f.rx * latC, cz = f.z + f.rz * latC;
@@ -270,6 +324,19 @@ function placePanel(st, H, rec, s0, fwd, lanes) {
     pr.face = spec;
     return pr;
   }
+  // second pass: a lane runs beside the carriageway over the whole slide range
+  for (const ds of SLIDE) {
+    const s = s0 + ds;
+    if (s < 1 || s > e.len - 1) continue;
+    for (const extra of BEYOND) {
+      const c = cantilever(st, H, rec, spec, s, fwd, extra, false);
+      if (c) return c.pr;
+    }
+    if (st.oneway) {
+      const c = cantilever(st, H, rec, spec, s, fwd, 0, true);
+      if (c) return c.pr;
+    }
+  }
   return null;
 }
 
@@ -277,7 +344,7 @@ function smallAt(st, H, rec, s, f, lat, gapMin) {
   const ctx = st.ctx;
   const x = f.x + f.rx * lat, z = f.z + f.rz * lat;
   const spec = smallSpec(rec);
-  if (!ok(ctx, x, z, f.y, st.deck ? 0.25 : gapMin, MIN_ROOF)) return null;
+  if (!ok(ctx, x, z, f.y, st.deck ? DECK_GAP : gapMin, MIN_ROOF)) return null;
   const g = ground(st, x, z, f.y, st.deck);
   if (!g) return null;
   const rise = Math.max(0, f.y - g[0]);
@@ -297,6 +364,25 @@ function placeSmall(st, H, rec, s0, fwd) {
     const lat = st.deck ? st.hw + (sw ? SW_W : DECK_SHELF) + 0.15 : st.hw + sw + SMALL_SETBACK;
     const pr = smallAt(st, H, rec, s, f, lat, 0.7);
     if (pr) return pr;
+  }
+  // second pass (a lane runs beside the carriageway): the left edge of a one-way carriageway, then the ground
+  // beyond the parallel lane. Not on decks: nothing to stand on out there.
+  if (st.deck) return null;
+  for (const ds of SLIDE) {
+    const s = s0 + ds * 0.5;
+    if (s < 1 || s > e.len - 1) continue;
+    const f = frame(st, H, s, fwd);
+    if (st.oneway) {
+      const swl = H.hasSidewalk(st, -f.side, s) ? SW_W : 0;
+      const g = { ...f, rx: -f.rx, rz: -f.rz };
+      const pr = smallAt(st, H, rec, s, g, st.hw + swl + SMALL_SETBACK, 0.7);
+      if (pr) return pr;
+    }
+    const sw = H.hasSidewalk(st, f.side, s) ? SW_W : 0;
+    for (const extra of BEYOND) {
+      const pr = smallAt(st, H, rec, s, f, st.hw + sw + SMALL_SETBACK + extra, 0.7);
+      if (pr) return pr;
+    }
   }
   return null;
 }

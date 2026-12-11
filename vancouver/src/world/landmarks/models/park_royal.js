@@ -91,11 +91,10 @@ function construct(ctx, far) {
     addTextOnWall(b, 'DEPARTMENT STORE', ...N_EAST, { y: yN, height: 1.3, proud: 0.3, color: WALL_LETTER, glow: lit, margin: 4 });
     addTextOnWall(b, 'PARK ROYAL', ...S_FRONT, { y: yF, height: 1.7, depth: 0.15, proud: 0.3, along: 17, color: WALL_LETTER, glow: lit, margin: 2 });
     // MARKET sits in the one stretch of this wall seen from Marine Drive (between the entrance and the generic
-    // block major:6_9:0:68, which hides x < -19445); PHARMACY and HOME STORE face the service lane behind
-    // the blocks major:6_9:0:84 / 68
+    // block major:6_9:0:68, which hides x < -19445). The rest of S_EAST only faces the service lane behind the
+    // blocks 84 / 68, and the south mall's Taylor Way face stands on the Taylor Way kerb line (letters there
+    // would hang over the carriageway), so the old PHARMACY / HOME STORE words are gone.
     addTextOnWall(b, 'MARKET', ...S_EAST, { y: yS, height: 1.3, proud: 0.3, along: 34, color: WALL_LETTER, glow: lit, margin: 30 });
-    addTextOnWall(b, 'PHARMACY', ...S_EAST, { y: yS, height: 1.1, proud: 0.3, along: -62, color: WALL_LETTER, glow: lit, margin: 40 });
-    addTextOnWall(b, 'HOME STORE', ...S_EAST, { y: yS, height: 1.1, proud: 0.3, along: 70, color: WALL_LETTER, glow: lit, margin: 40 });
     // blue P signs at the parking ends of both blocks
     pSign(b, ctx, ...N_WEST, 32, 5.6, C);
     pSign(b, ctx, ...S_EAST, -85, 5.2, C);
