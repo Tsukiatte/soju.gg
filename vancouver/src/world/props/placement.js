@@ -8,25 +8,29 @@
 //       edges: road edges of one block (ARCHITECTURE 2.4 / 3.3 shape: id, a, b, pts, cls, flags, extra,
 //              style, width, lanesF, lanesB, trimA/B, swAL/AR/BL/BR, name, speedKmh; cum/len optional)
 //       env:   { heightAt(x, z), landclassAt(x, z), edgesAt(nodeId) -> edges[],          (all optional)
-//                carriageway(x, z, y, selfEdge) -> bool, signalOffset(nodeId), approachGroup(nodeId, edge) }
+//                carriageway(x, z, y, selfEdge) -> bool, signalOffset(nodeId), approachGroup(nodeId, edge),
+//                signs: SignIndex of data/signs.json (highway exit signs, route markers ...: signPlacement.js),
+//                probe(x, z, y) -> {gap, roof} (roadProbe), signTaken(recordId, testOnly) -> bool }
 //   Prop = { t, band, x, y, z, yaw, o (options of the propMesh model), ry (road surface y at the prop),
 //            c: [halfX, halfZ, height, offX, offZ] | null (collider box in the model frame),
 //            knock (bool: small prop that can be knocked over), edge (id), s (arclength), side (+1 right, -1 left),
 //            light: { hex, x, y, z, px, pz, ax, az, hl, hw } | undefined  (lamp position + light-pool rectangle),
-//            text, text2 (street names for the sign text atlas) }
+//            text, text2 (street names for the sign text atlas),
+//            face, face2 (face specs of data-driven signs for the sign atlas: signModels.js), sid (record id) }
 //   carriagewayTester(edges)  -> (x, z, y, selfEdge) => bool   grid test for tools / fallback
 import { lampOffset, CAR_STYLES, CAR_COLORS, COL } from '../mesh/propMesh.js';
+import { placeDataSigns } from './signPlacement.js';
 
 export const T = Object.freeze({
   LIGHT: 0, SIGNAL: 1, STOP: 2, BLADE: 3, SPEED: 4, ONEWAY: 5, CURVE: 6, GUIDE: 7, BUS: 8, UPOLE: 9, WIRE: 10,
   HYDRANT: 11, MAILBOX: 12, NEWS: 13, BENCH: 14, BIN: 15, RACK: 16, PLANTER: 17, BOLLARD: 18, CONE: 19,
-  BARRIER: 20, CHAIN: 21, LOT: 22, BILLBOARD: 23, CRANE: 24, CAR: 25,
+  BARRIER: 20, CHAIN: 21, LOT: 22, BILLBOARD: 23, CRANE: 24, CAR: 25, HWGUIDE: 26, HWSIGN: 27,
 });
 /** propMesh model name per type (near version) and the cheap far version where one exists. */
 export const MODEL_OF = Object.freeze([
   'streetLight', 'signalMast', 'stopSign', 'bladePost', 'speedSign', 'oneWaySign', 'curveSign', 'guideSign', 'busStop',
   'utilityPole', 'wireSpan', 'hydrant', 'mailbox', 'newsBox', 'bench', 'bin', 'bikeRack', 'planter', 'bollard', 'cone',
-  'barrier', 'chainFence', 'lotEdge', 'billboard', 'crane', 'parkedCar',
+  'barrier', 'chainFence', 'lotEdge', 'billboard', 'crane', 'parkedCar', 'hwGuide', 'hwSign',
 ]);
 export const FAR_MODEL_OF = Object.freeze({ [T.LIGHT]: 'streetLightFar', [T.SIGNAL]: 'signalMastFar', [T.CAR]: 'parkedCarFar' });
 export const BAND = Object.freeze({ NEAR: 0, CLOSE: 1, SKY: 2 });
@@ -173,6 +177,9 @@ export function placeProps(edges, env = {}) {
     approachGroup: env.approachGroup || (() => 0),
     allSignals: !!env.allSignals,
     legacyLinear: !!env.legacyLinear,
+    signs: env.signs || null,
+    probe: env.probe || null,
+    signTaken: env.signTaken || null,
   };
   for (let i = 0; i < edges.length; i++) {
     const e = edges[i];
@@ -203,6 +210,7 @@ function edgeState(e, ctx) {
   };
 }
 const si = (side) => (side > 0 ? 1 : 0);
+const SIGN_HELP = { at, hasSidewalk, yawOf, T, BAND };
 function isFree(list, s, r) {
   for (let i = 0; i < list.length; i += 2) if (s + r > list[i] && s - r < list[i + 1]) return false;
   return true;
@@ -287,12 +295,15 @@ function placeEdge(e, ctx) {
   }
   const poles = !st.deck && !highway && !ramp && wantsUtilityPoles(st);
   if (st.extra & X.LIT) placeLights(st, highway, poles);
+  // data-driven highway signs (exit, advance, gore, route, speed, bridge names): on decks too
+  const data = ctx.signs && cls <= 2 && !ramp && !roundabout;
+  st.guides = data ? placeDataSigns(st, SIGN_HELP) : 0;
   if (st.deck) return;
   if (poles) placeUtilityPoles(st);
   if (ramp || roundabout) return;
   if (highway) {
     placeGuide(st);
-    placeSpeed(st);
+    if (!ctx.signs) placeSpeed(st); // with sign data the limits stand where they really change
     return;
   }
   placeBus(st);
@@ -611,6 +622,7 @@ function placeOneWay(st) {
 function placeGuide(st) {
   const e = st.e, ctx = st.ctx;
   if (e.cls > 2 || e.len < 110) return;
+  if (st.guides) return; // a data-driven guide sign already stands on this edge
   const span = e.width + 2.6;
   if (span > 26) return;
   for (let end = 0; end < 2; end++) {
@@ -627,7 +639,8 @@ function placeGuide(st) {
     }
     const signal = (st.flags & (end ? F.SIGB : F.SIGA)) !== 0;
     let text = null;
-    if (rampName !== null && e.cls <= 1) text = rampName || (cross && cross.name) || 'EXIT';
+    // ramps: signed from data/signs.json when it is loaded (exit numbers, destinations: signPlacement.js)
+    if (rampName !== null && e.cls <= 1) text = ctx.signs ? null : rampName || (cross && cross.name) || 'EXIT';
     else if (signal && cross && cross.cls <= 3 && e.cls <= 1 && (e.speedKmh || 50) >= 60 && h32(node, 30) % 2 === 0) text = cross.name;
     if (!text) continue;
     const s = end ? st.s1 - 55 : st.s0 + 55;
@@ -639,7 +652,7 @@ function placeGuide(st) {
     // the far post must stand on free ground too
     const q = at(e, s);
     const lx = q.x + q.dz * side * (st.hw + 1.3), lz = q.z - q.dx * side * (st.hw + 1.3);
-    if (ctx.carriageway(lx, lz, q.y, e)) {
+    if (ctx.carriageway(lx, lz, q.y, e) || (ctx.probe && (ctx.probe(lx, lz, q.y).gap < 0.3 || ctx.probe(pr.x, pr.z, q.y).gap < 0.3))) {
       ctx.out.pop();
       continue;
     }

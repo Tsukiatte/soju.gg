@@ -3865,6 +3865,46 @@
     1529.8,
     2583.8,
     2
+   ],
+   [
+    1526.8,
+    2603.4,
+    2.5
+   ],
+   [
+    1532.0,
+    2485.2,
+    2.5
+   ],
+   [
+    1444.6,
+    2457.9,
+    2.5
+   ],
+   [
+    1602.0,
+    2629.6,
+    2.5
+   ],
+   [
+    1436.3,
+    2652.0,
+    2.5
+   ],
+   [
+    1527.3,
+    2706.1,
+    2.5
+   ],
+   [
+    1526.3,
+    2656.9,
+    2.5
+   ],
+   [
+    1493.3,
+    2558.1,
+    2.5
    ]
   ]
  },
@@ -10260,6 +10300,3837 @@
     [
      -18280.2,
      -8016.8
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "ubc_gateway",
+  "name": "UBC Entrance Sign",
+  "city": "UBC",
+  "category": "campus",
+  "lat": 49.26618,
+  "lon": -123.24456,
+  "x": -27292.0,
+  "z": -6248.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 4,
+  "footprint": [
+   13,
+   6
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 50,
+  "viewRange": 900,
+  "reward": 500,
+  "blurb": "The front door of UBC: big freestanding steel letters on a granite plinth where University Boulevard meets Wesbrook Mall.",
+  "parts": []
+ },
+ {
+  "id": "ubc_gate_chancellor",
+  "name": "UBC Chancellor Boulevard Sign",
+  "city": "UBC",
+  "category": "campus",
+  "lat": 49.27368,
+  "lon": -123.24643,
+  "x": -27428.0,
+  "z": -7082.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 3,
+  "footprint": [
+   13,
+   5
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 50,
+  "viewRange": 900,
+  "reward": 500,
+  "blurb": "The north entrance to UBC on Chancellor Boulevard, a smaller twin of the University Boulevard gateway sign.",
+  "parts": []
+ },
+ {
+  "id": "ubc_thunderbird_stadium",
+  "name": "Thunderbird Stadium",
+  "city": "Vancouver",
+  "category": "stadium",
+  "lat": 49.25443,
+  "lon": -123.24553,
+  "x": -27362.3,
+  "z": -4941.2,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 26,
+  "footprint": [
+   180,
+   200
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 3500,
+  "reward": 500,
+  "blurb": "UBC's football and rugby ground, opened in 1967: one long covered grandstand set into the slope on the east side, its roof hung on cables from a row of concrete columns, and grass banks round the rest of the field.",
+  "parts": [],
+  "clear": [
+   [
+    -27301.0,
+    -4974.6,
+    8
+   ],
+   [
+    -27287.6,
+    -4982.9,
+    8
+   ],
+   [
+    -27326.4,
+    -5032.3,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "ubc_thunderbird_arena",
+  "name": "Doug Mitchell Thunderbird Sports Centre",
+  "city": "Vancouver",
+  "category": "stadium",
+  "lat": 49.26002,
+  "lon": -123.24165,
+  "x": -27079.7,
+  "z": -5562.5,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 20.5,
+  "footprint": [
+   150,
+   165
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "UBC's ice arena on Wesbrook Mall, rebuilt for the 2010 Winter Olympics, where the Olympic women's hockey and much of the men's tournament were played under its long curved roof.",
+  "parts": [],
+  "clear": [
+   [
+    -27079.7,
+    -5562.5,
+    10
+   ],
+   [
+    -27118.1,
+    -5628.6,
+    10
+   ]
+  ]
+ },
+ {
+  "id": "sfu_sign_west",
+  "name": "SFU West Entrance Sign",
+  "city": "Burnaby",
+  "category": "monument",
+  "lat": 49.27774,
+  "lon": -122.9221,
+  "x": -3796.2,
+  "z": -7533.5,
+  "yaw": 0.0,
+  "hasYaw": true,
+  "heightM": 2.5,
+  "footprint": [
+   16,
+   5
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 50,
+  "viewRange": 900,
+  "reward": 500,
+  "blurb": "The long concrete name wall that greets everyone driving up Gaglardi Way to Simon Fraser University on top of Burnaby Mountain.",
+  "parts": []
+ },
+ {
+  "id": "sfu_sign_east",
+  "name": "SFU East Entrance Sign",
+  "city": "Burnaby",
+  "category": "monument",
+  "lat": 49.27485,
+  "lon": -122.90713,
+  "x": -2705.5,
+  "z": -7212.5,
+  "yaw": 0.0,
+  "hasYaw": true,
+  "heightM": 2.5,
+  "footprint": [
+   15,
+   5
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 50,
+  "viewRange": 900,
+  "reward": 500,
+  "blurb": "Simon Fraser University's name wall at the Tower Road turn-off from University Drive East, the way up from Burnaby Mountain Parkway.",
+  "parts": []
+ },
+ {
+  "id": "ubc_nest",
+  "name": "AMS Student Nest",
+  "city": "UBC",
+  "category": "campus",
+  "lat": 49.26656,
+  "lon": -123.24989,
+  "x": -27680.0,
+  "z": -6290.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 27,
+  "footprint": [
+   150,
+   200
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "UBC's student union building: a big glass box with a raised timber-soffit wing over the plaza, next to the old SUB and the Alumni Centre.",
+  "parts": [],
+  "clear": [
+   [
+    -27680.6,
+    -6303.3,
+    3
+   ],
+   [
+    -27680.1,
+    -6264.9,
+    3
+   ],
+   [
+    -27659.2,
+    -6281.0,
+    3
+   ],
+   [
+    -27693.2,
+    -6387.9,
+    3
+   ],
+   [
+    -27683.2,
+    -6220.0,
+    3
+   ],
+   [
+    -27630.9,
+    -6240.5,
+    2
+   ],
+   [
+    -27621.3,
+    -6245.9,
+    2
+   ],
+   [
+    -27631.3,
+    -6244.7,
+    2
+   ]
+  ]
+ },
+ {
+  "id": "ubc_hospital",
+  "name": "UBC Hospital",
+  "city": "Vancouver",
+  "category": "hospital",
+  "lat": 49.26416,
+  "lon": -123.24606,
+  "x": -27400.8,
+  "z": -6023.5,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 29,
+  "footprint": [
+   230,
+   200
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 3500,
+  "reward": 500,
+  "blurb": "The university's hospital on Wesbrook Mall: the big 1980 Koerner Pavilion with its drive-through entrance, the red-panelled Purdy Pavilion and the Detwiller Pavilion behind it.",
+  "parts": [],
+  "clear": [
+   [
+    -27400.8,
+    -6023.5,
+    10
+   ],
+   [
+    -27342.6,
+    -6018.6,
+    2.5
+   ],
+   [
+    -27349.1,
+    -6015.9,
+    2.5
+   ],
+   [
+    -27338.7,
+    -6024.6,
+    2.5
+   ],
+   [
+    -27334.0,
+    -6024.1,
+    2.5
+   ],
+   [
+    -27285.5,
+    -5956.3,
+    8
+   ],
+   [
+    -27392.6,
+    -5924.4,
+    8
+   ]
+  ]
+ },
+ {
+  "id": "sfu_convocation_mall",
+  "name": "SFU Convocation Mall",
+  "city": "Burnaby",
+  "category": "campus",
+  "lat": 49.27929,
+  "lon": -122.91889,
+  "x": -3562.3,
+  "z": -7705.8,
+  "yaw": 0.0,
+  "hasYaw": true,
+  "heightM": 28,
+  "footprint": [
+   110,
+   78
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 95,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "The heart of Simon Fraser University: a great glass roof on concrete towers over the mall between the W.A.C. Bennett Library and the student union, with the big red SFU letters by the bus loop.",
+  "parts": [],
+  "clear": [
+   [
+    -3562.4,
+    -7705.7,
+    12
+   ],
+   [
+    -3552.6,
+    -7742.5,
+    12
+   ]
+  ]
+ },
+ {
+  "id": "ubc_gage_towers",
+  "name": "Walter Gage Residence",
+  "city": "Vancouver",
+  "category": "campus",
+  "lat": 49.26954,
+  "lon": -123.24984,
+  "x": -27676.4,
+  "z": -6621.4,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 56,
+  "footprint": [
+   230,
+   120
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 3500,
+  "reward": 500,
+  "blurb": "Three 17-storey concrete student towers from 1972 on a shared base by UBC's north bus loop, and next door Tallwood House, an 18-storey residence built mostly of wood when it opened in 2017.",
+  "parts": [],
+  "clear": [
+   [
+    -27690.2,
+    -6655.6,
+    6
+   ],
+   [
+    -27668.6,
+    -6584.2,
+    6
+   ],
+   [
+    -27627.7,
+    -6632.4,
+    6
+   ],
+   [
+    -27676.4,
+    -6621.4,
+    6
+   ],
+   [
+    -27788.5,
+    -6616.7,
+    6
+   ]
+  ]
+ },
+ {
+  "id": "lougheed_town_centre",
+  "name": "Lougheed Town Centre",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.25118,
+  "lon": -122.89599,
+  "x": -1894.0,
+  "z": -4580.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 12,
+  "footprint": [
+   209,
+   289
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "Burnaby's big enclosed mall at North Road and Austin, beside the Lougheed Town Centre SkyTrain station where the Expo and Millennium lines meet, with the new towers of the City of Lougheed rising around it.",
+  "parts": [],
+  "clear": [
+   [
+    -1893.8,
+    -4581.3,
+    4
+   ],
+   [
+    -1950.0,
+    -4465.2,
+    3
+   ]
+  ]
+ },
+ {
+  "id": "park_royal",
+  "name": "Park Royal",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.32653,
+  "lon": -123.1379,
+  "x": -19520.0,
+  "z": -12960.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 13,
+  "footprint": [
+   400,
+   540
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "One of the first shopping centres in Canada, opened in 1950 at the foot of Taylor Way: a North and a South mall on either side of Marine Drive, linked by a parking overpass, with the open-air Village street to the south-west.",
+  "parts": []
+ },
+ {
+  "id": "pacific_centre",
+  "name": "Pacific Centre",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.28316,
+  "lon": -123.1187,
+  "x": -18121.2,
+  "z": -8136.8,
+  "yaw": 2.3562,
+  "hasYaw": true,
+  "heightM": 23,
+  "footprint": [
+   110,
+   160
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "Downtown's big underground mall under the black towers on West Georgia; its old glass rotunda at Howe gave way to a two-storey glass pavilion in the early 2020s.",
+  "parts": [],
+  "clear": [
+   [
+    -18121.2,
+    -8136.8,
+    2
+   ],
+   [
+    -18051.0,
+    -8164.5,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "coquitlam_centre",
+  "name": "Coquitlam Centre",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.27969,
+  "lon": -122.79847,
+  "x": 5212.0,
+  "z": -7751.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 14,
+  "footprint": [
+   330,
+   417
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "The Tri-Cities' big two-level shopping centre on Barnet Highway and Pinetree Way, between the Coquitlam Central and Lincoln stations of the Millennium Line.",
+  "parts": [],
+  "clear": [
+   [
+    5211.8,
+    -7751.3,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "richmond_city_hall",
+  "name": "Richmond City Hall",
+  "city": "Richmond",
+  "category": "civic",
+  "lat": 49.16333,
+  "lon": -123.13762,
+  "x": -19500.0,
+  "z": 5190.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 38,
+  "footprint": [
+   130,
+   100
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 105,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Richmond's city hall of 2000 on No. 3 Road at Granville Avenue: an eight-storey glass and stone office tower, a long glazed galleria and the round council chamber, with a civic plaza on one side and a water garden of reflecting pools on the other.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -19569,
+     5152
+    ],
+    [
+     -19457,
+     5152
+    ],
+    [
+     -19457,
+     5224
+    ],
+    [
+     -19569,
+     5224
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "sfu_terry_fox_field",
+  "name": "Terry Fox Field (SFU)",
+  "city": "Burnaby",
+  "category": "stadium",
+  "lat": 49.27862,
+  "lon": -122.92227,
+  "x": -3808.3,
+  "z": -7631.2,
+  "yaw": 0.0,
+  "hasYaw": true,
+  "heightM": 8,
+  "footprint": [
+   120,
+   120
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 100,
+  "viewRange": 900,
+  "reward": 500,
+  "blurb": "Simon Fraser University's stadium field on Burnaby Mountain, named for Terry Fox, who studied kinesiology here before his Marathon of Hope.",
+  "parts": [],
+  "clear": [
+   [
+    -3793.4,
+    -7687.6,
+    10
+   ]
+  ]
+ },
+ {
+  "id": "richmond_centre",
+  "name": "Richmond Centre",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.16729,
+  "lon": -123.13817,
+  "x": -19540.0,
+  "z": 4750.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 17,
+  "footprint": [
+   200,
+   490
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "The big enclosed mall in the heart of Richmond on No. 3 Road, with the Canada Line terminus at Richmond-Brighouse station right across the road from its front doors.",
+  "parts": []
+ },
+ {
+  "id": "guildford_town_centre",
+  "name": "Guildford Town Centre",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.18968,
+  "lon": -122.80454,
+  "x": 4770.0,
+  "z": 2260.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 14,
+  "footprint": [
+   310,
+   570
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "Surrey's big Guildford mall at 152 Street and 104 Avenue: two buildings on either side of the avenue joined by an enclosed shopping bridge over the traffic.",
+  "parts": [],
+  "clear": [
+   [
+    4840.8,
+    2239.5,
+    4
+   ],
+   [
+    4822.8,
+    2059.7,
+    3
+   ],
+   [
+    4842.8,
+    1985.6,
+    4
+   ],
+   [
+    4701.1,
+    2435.1,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "minoru_civic_precinct",
+  "name": "Minoru Civic Precinct",
+  "city": "Richmond",
+  "category": "civic",
+  "lat": 49.16387,
+  "lon": -123.14366,
+  "x": -19940.0,
+  "z": 5130.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 16,
+  "footprint": [
+   420,
+   180
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "Richmond's civic park off Granville Avenue: the Minoru Centre for Active Living of 2019, pools and fitness under a swooping timber-soffit roof, and the Richmond Library and Cultural Centre with its round glass entrance on Minoru Gate.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -19801,
+     5056
+    ],
+    [
+     -19733,
+     5056
+    ],
+    [
+     -19733,
+     5130
+    ],
+    [
+     -19801,
+     5130
+    ]
+   ],
+   [
+    [
+     -20139,
+     5078
+    ],
+    [
+     -20043,
+     5078
+    ],
+    [
+     -20043,
+     5219
+    ],
+    [
+     -20123,
+     5219
+    ],
+    [
+     -20123,
+     5150
+    ],
+    [
+     -20139,
+     5150
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "lansdowne_centre",
+  "name": "Lansdowne Centre",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.17556,
+  "lon": -123.13255,
+  "x": -19130.0,
+  "z": 3830.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 15,
+  "footprint": [
+   300,
+   230
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "A long single-storey mall surrounded by acres of parking on No. 3 Road, with Lansdowne station of the Canada Line at the edge of its lot.",
+  "parts": []
+ },
+ {
+  "id": "willowbrook_centre",
+  "name": "Willowbrook Shopping Centre",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.11448,
+  "lon": -122.67523,
+  "x": 14192.0,
+  "z": 10623.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 11,
+  "footprint": [
+   340,
+   296
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "Langley's big single-level mall on Fraser Highway at the Langley Bypass, ringed by Willowbrook Drive, with an open-air restaurant courtyard.",
+  "parts": [],
+  "clear": [
+   [
+    14192.0,
+    10623.2,
+    4
+   ],
+   [
+    14098.1,
+    10506.0,
+    4
+   ],
+   [
+    14202.6,
+    10740.8,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "burnaby_civic_square",
+  "name": "Burnaby Civic Square",
+  "city": "Burnaby",
+  "category": "civic",
+  "lat": 49.22798,
+  "lon": -123.00628,
+  "x": -9930.0,
+  "z": -2000.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 17,
+  "footprint": [
+   140,
+   130
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "Metrotown's civic heart off Willingdon Avenue: the Bob Prittie Metrotown Library, three storeys of glass with a curved front, and Civic Square beside it with its fountain, tree rows and a long pergola.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -9976,
+     -2003
+    ],
+    [
+     -9958,
+     -2028
+    ],
+    [
+     -9935,
+     -2068
+    ],
+    [
+     -9908,
+     -2048
+    ],
+    [
+     -9909,
+     -2014
+    ],
+    [
+     -9941,
+     -1978
+    ],
+    [
+     -9966,
+     -1992
+    ]
+   ],
+   [
+    -9893,
+    -2004,
+    6
+   ]
+  ]
+ },
+ {
+  "id": "mcarthurglen_outlet",
+  "name": "Designer Outlet, Sea Island",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.19741,
+  "lon": -123.14009,
+  "x": -19680.0,
+  "z": 1400.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 18,
+  "footprint": [
+   290,
+   220
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "An open-air outlet village on Sea Island next to the airport line: two-storey pastel shop fronts along pedestrian lanes and little round piazzas, with a clock tower in the middle.",
+  "parts": [],
+  "clear": [
+   [
+    -19713,
+    1412.2,
+    6
+   ],
+   [
+    -19684.2,
+    1341.3,
+    6
+   ],
+   [
+    -19607,
+    1445.8,
+    6
+   ],
+   [
+    -19746.1,
+    1457.4,
+    6
+   ],
+   [
+    -19592.8,
+    1388.5,
+    6
+   ],
+   [
+    -19624.6,
+    1484.2,
+    6
+   ],
+   [
+    -19779.9,
+    1385.5,
+    6
+   ],
+   [
+    -19692.2,
+    1291.5,
+    6
+   ],
+   [
+    -19755,
+    1320.4,
+    6
+   ],
+   [
+    -19531.8,
+    1459.4,
+    6
+   ]
+  ]
+ },
+ {
+  "id": "burnaby_city_hall",
+  "name": "Burnaby City Hall",
+  "city": "Burnaby",
+  "category": "civic",
+  "lat": 49.24327,
+  "lon": -122.97266,
+  "x": -7480.0,
+  "z": -3700.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 19,
+  "footprint": [
+   110,
+   80
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 95,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "Burnaby's 1956 modernist city hall on Canada Way by Deer Lake: a banded four-storey office slab on a recessed glass ground floor, the council wing, flagpoles and the lawn to the road.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -7524,
+     -3727
+    ],
+    [
+     -7449,
+     -3727
+    ],
+    [
+     -7449,
+     -3654
+    ],
+    [
+     -7480,
+     -3654
+    ],
+    [
+     -7480,
+     -3699
+    ],
+    [
+     -7524,
+     -3699
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "surrey_civic_plaza",
+  "name": "Surrey Civic Plaza",
+  "city": "Surrey",
+  "category": "civic",
+  "lat": 49.19085,
+  "lon": -122.84914,
+  "x": 1520.0,
+  "z": 2130.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 164,
+  "footprint": [
+   160,
+   130
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 8000,
+  "reward": 1200,
+  "blurb": "The heart of Surrey's City Centre since 2014: the glass City Hall with its atrium and cantilevered council chamber, the white, canted City Centre Library, and the 51-storey 3 Civic Plaza tower around a paved plaza built for crowds of thousands.",
+  "parts": [],
+  "clear": [
+   [
+    1517.8,
+    2078.3,
+    3
+   ],
+   [
+    1511.7,
+    2108.1,
+    3
+   ],
+   [
+    1516.7,
+    2076.3,
+    3
+   ],
+   [
+    1553,
+    2058.5,
+    3
+   ],
+   [
+    1496.8,
+    2098.7,
+    3
+   ],
+   [
+    1490.9,
+    2058.2,
+    3
+   ],
+   [
+    1503,
+    2157.6,
+    3
+   ],
+   [
+    1590.1,
+    2161.3,
+    3
+   ]
+  ]
+ },
+ {
+  "id": "bcit_burnaby",
+  "name": "BCIT Burnaby Campus",
+  "city": "Vancouver",
+  "category": "campus",
+  "lat": 49.25073,
+  "lon": -123.00216,
+  "x": -9630.0,
+  "z": -4530.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 22,
+  "footprint": [
+   230,
+   250
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "The British Columbia Institute of Technology on Willingdon Avenue: the long SW1 main building with its glass stair tower by the Goard Way entrance, the library and Great Hall, and blocks of shops and labs where trades and tech are taught.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -9671.9,
+     -4493.1
+    ],
+    [
+     -9672.2,
+     -4468.4
+    ],
+    [
+     -9669.1,
+     -4468.4
+    ],
+    [
+     -9669.1,
+     -4465.1
+    ],
+    [
+     -9659.4,
+     -4465
+    ],
+    [
+     -9659.3,
+     -4468.2
+    ],
+    [
+     -9656.2,
+     -4468.2
+    ],
+    [
+     -9655.9,
+     -4493
+    ],
+    [
+     -9662.5,
+     -4493.1
+    ],
+    [
+     -9662.4,
+     -4495.8
+    ],
+    [
+     -9656.9,
+     -4495.7
+    ],
+    [
+     -9656.9,
+     -4499
+    ],
+    [
+     -9652.2,
+     -4499
+    ],
+    [
+     -9652.2,
+     -4505.5
+    ],
+    [
+     -9615.9,
+     -4505.2
+    ],
+    [
+     -9615.8,
+     -4516.9
+    ],
+    [
+     -9627.2,
+     -4516.9
+    ],
+    [
+     -9627.2,
+     -4511.2
+    ],
+    [
+     -9652.2,
+     -4511.4
+    ],
+    [
+     -9652.1,
+     -4522.6
+    ],
+    [
+     -9648.5,
+     -4522.6
+    ],
+    [
+     -9648.4,
+     -4526.7
+    ],
+    [
+     -9615.3,
+     -4526.4
+    ],
+    [
+     -9614.7,
+     -4586.6
+    ],
+    [
+     -9634.2,
+     -4586.8
+    ],
+    [
+     -9634.3,
+     -4582.4
+    ],
+    [
+     -9651.9,
+     -4582.4
+    ],
+    [
+     -9651.7,
+     -4609.4
+    ],
+    [
+     -9656.7,
+     -4609.4
+    ],
+    [
+     -9656.7,
+     -4612.9
+    ],
+    [
+     -9665.1,
+     -4612.9
+    ],
+    [
+     -9665.1,
+     -4610
+    ],
+    [
+     -9674.6,
+     -4610.1
+    ],
+    [
+     -9674.7,
+     -4594.4
+    ],
+    [
+     -9714.1,
+     -4594.8
+    ],
+    [
+     -9732.2,
+     -4597.7
+    ],
+    [
+     -9735.8,
+     -4596.7
+    ],
+    [
+     -9737.2,
+     -4594.1
+    ],
+    [
+     -9733.7,
+     -4568.8
+    ],
+    [
+     -9732.7,
+     -4568.9
+    ],
+    [
+     -9732.6,
+     -4513.7
+    ],
+    [
+     -9717.7,
+     -4514.4
+    ],
+    [
+     -9717.6,
+     -4517.2
+    ],
+    [
+     -9714.6,
+     -4517.2
+    ],
+    [
+     -9714.6,
+     -4515.1
+    ],
+    [
+     -9675.1,
+     -4515.1
+    ],
+    [
+     -9675.2,
+     -4498.9
+    ],
+    [
+     -9665.7,
+     -4498.9
+    ],
+    [
+     -9665.7,
+     -4493.1
+    ]
+   ],
+   [
+    [
+     -9543.2,
+     -4569.7
+    ],
+    [
+     -9512.2,
+     -4569.4
+    ],
+    [
+     -9512,
+     -4601.9
+    ],
+    [
+     -9513.9,
+     -4601.9
+    ],
+    [
+     -9513.7,
+     -4622.2
+    ],
+    [
+     -9530.7,
+     -4622.3
+    ],
+    [
+     -9530.7,
+     -4620.9
+    ],
+    [
+     -9534.9,
+     -4620.9
+    ],
+    [
+     -9534.9,
+     -4624.4
+    ],
+    [
+     -9543,
+     -4624.5
+    ],
+    [
+     -9543,
+     -4626.1
+    ],
+    [
+     -9565.4,
+     -4626.2
+    ],
+    [
+     -9565.4,
+     -4630.1
+    ],
+    [
+     -9567.4,
+     -4630.1
+    ],
+    [
+     -9567.2,
+     -4637.4
+    ],
+    [
+     -9590.6,
+     -4635.6
+    ],
+    [
+     -9590.6,
+     -4632.1
+    ],
+    [
+     -9602.1,
+     -4632.2
+    ],
+    [
+     -9602.2,
+     -4626.4
+    ],
+    [
+     -9603.7,
+     -4626.4
+    ],
+    [
+     -9604.1,
+     -4580.2
+    ],
+    [
+     -9602.7,
+     -4580.2
+    ],
+    [
+     -9602.7,
+     -4574.2
+    ],
+    [
+     -9582.7,
+     -4574.1
+    ],
+    [
+     -9582.7,
+     -4582.7
+    ],
+    [
+     -9580.5,
+     -4582.7
+    ],
+    [
+     -9580.5,
+     -4581.1
+    ],
+    [
+     -9567.5,
+     -4581.1
+    ],
+    [
+     -9567.6,
+     -4575.2
+    ],
+    [
+     -9543.1,
+     -4575
+    ]
+   ],
+   [
+    [
+     -9600.6,
+     -4404.4
+    ],
+    [
+     -9600.6,
+     -4385.8
+    ],
+    [
+     -9576.4,
+     -4385.4
+    ],
+    [
+     -9576.2,
+     -4455.1
+    ],
+    [
+     -9574.4,
+     -4454
+    ],
+    [
+     -9571.6,
+     -4453.9
+    ],
+    [
+     -9571.6,
+     -4459.7
+    ],
+    [
+     -9573.2,
+     -4461
+    ],
+    [
+     -9576,
+     -4461
+    ],
+    [
+     -9576.4,
+     -4500.6
+    ],
+    [
+     -9589.6,
+     -4500.4
+    ],
+    [
+     -9589.4,
+     -4502.8
+    ],
+    [
+     -9590.7,
+     -4504.1
+    ],
+    [
+     -9596.8,
+     -4504.2
+    ],
+    [
+     -9596.8,
+     -4501.7
+    ],
+    [
+     -9595.6,
+     -4500.3
+    ],
+    [
+     -9600,
+     -4500.3
+    ],
+    [
+     -9600.3,
+     -4454.1
+    ],
+    [
+     -9604.6,
+     -4454.1
+    ],
+    [
+     -9604.5,
+     -4451.6
+    ],
+    [
+     -9600.4,
+     -4451.5
+    ],
+    [
+     -9600.7,
+     -4410.2
+    ],
+    [
+     -9603.6,
+     -4410.2
+    ],
+    [
+     -9605,
+     -4408.9
+    ],
+    [
+     -9605.3,
+     -4402.9
+    ],
+    [
+     -9602.3,
+     -4403.1
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "anvil_centre",
+  "name": "Anvil Centre",
+  "city": "New Westminster",
+  "category": "civic",
+  "lat": 49.20177,
+  "lon": -122.91124,
+  "x": -3005.0,
+  "z": 915.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 56,
+  "footprint": [
+   92,
+   86
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 86,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "New Westminster's civic and conference centre of 2014 on Columbia Street by the SkyTrain station: a white, faceted podium with a theatre and museum under a glass office tower.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -3051,
+     925
+    ],
+    [
+     -3023,
+     959
+    ],
+    [
+     -2956,
+     904
+    ],
+    [
+     -2986,
+     870
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "royal_city_centre",
+  "name": "Royal City Centre",
+  "city": "Vancouver",
+  "category": "mall",
+  "lat": 49.21256,
+  "lon": -122.92247,
+  "x": -3823.0,
+  "z": -285.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 72,
+  "footprint": [
+   250,
+   240
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 6000,
+  "reward": 500,
+  "blurb": "New Westminster's enclosed mall on Sixth Street at Sixth Avenue, with rooftop parking and a residential tower rising from it.",
+  "parts": [],
+  "clear": [
+   [
+    -3823.4,
+    -285.0,
+    4
+   ],
+   [
+    -3850.3,
+    -292.4,
+    4
+   ],
+   [
+    -3735.0,
+    -383.2,
+    4
+   ],
+   [
+    -3918.1,
+    -201.5,
+    3
+   ]
+  ]
+ },
+ {
+  "id": "vancouver_general_hospital",
+  "name": "Vancouver General Hospital",
+  "city": "Vancouver",
+  "category": "hospital",
+  "lat": 49.26125,
+  "lon": -123.12452,
+  "x": -18545.0,
+  "z": -5700.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 90,
+  "footprint": [
+   220,
+   155
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 6000,
+  "reward": 1200,
+  "blurb": "The province's biggest hospital, in Fairview: the stepped beige tower of the Jim Pattison Pavilion rising in terraces over West 12th Avenue, the emergency department in Pavilion North off 10th Avenue, and the glass Diamond Health Care Centre across Laurel Street.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -18600,
+     -5732
+    ],
+    [
+     -18458,
+     -5732
+    ],
+    [
+     -18458,
+     -5648
+    ],
+    [
+     -18600,
+     -5648
+    ]
+   ],
+   [
+    [
+     -18600,
+     -5808
+    ],
+    [
+     -18480,
+     -5808
+    ],
+    [
+     -18480,
+     -5737
+    ],
+    [
+     -18600,
+     -5737
+    ]
+   ],
+   [
+    [
+     -18690,
+     -5730
+    ],
+    [
+     -18620,
+     -5730
+    ],
+    [
+     -18620,
+     -5645
+    ],
+    [
+     -18690,
+     -5645
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "langara_college",
+  "name": "Langara College",
+  "city": "Vancouver",
+  "category": "campus",
+  "lat": 49.22493,
+  "lon": -123.10921,
+  "x": -17430.0,
+  "z": -1660.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 31,
+  "footprint": [
+   300,
+   170
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Langara College on West 49th Avenue: the 1970 concrete A Building, the glass Library with its row of roof chimneys, and the Science and Technology Building whose upper floors leap out over the entrance towards 49th.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -17371.1,
+     -1621.7
+    ],
+    [
+     -17366.7,
+     -1621.4
+    ],
+    [
+     -17321.8,
+     -1618.7
+    ],
+    [
+     -17324.1,
+     -1579.3
+    ],
+    [
+     -17282.3,
+     -1576.8
+    ],
+    [
+     -17280,
+     -1615.1
+    ],
+    [
+     -17270.2,
+     -1614.5
+    ],
+    [
+     -17269.7,
+     -1622.6
+    ],
+    [
+     -17268.1,
+     -1622.5
+    ],
+    [
+     -17264.9,
+     -1676.4
+    ],
+    [
+     -17267.1,
+     -1676.6
+    ],
+    [
+     -17266.6,
+     -1683.8
+    ],
+    [
+     -17275.5,
+     -1684.3
+    ],
+    [
+     -17279.3,
+     -1684.6
+    ],
+    [
+     -17278.6,
+     -1697.1
+    ],
+    [
+     -17298.2,
+     -1698.2
+    ],
+    [
+     -17299,
+     -1685.7
+    ],
+    [
+     -17315.3,
+     -1686.7
+    ],
+    [
+     -17367,
+     -1689.8
+    ],
+    [
+     -17369.9,
+     -1642.5
+    ]
+   ],
+   [
+    [
+     -17512.1,
+     -1591.4
+    ],
+    [
+     -17508,
+     -1591.2
+    ],
+    [
+     -17508.1,
+     -1588.1
+    ],
+    [
+     -17504.8,
+     -1588
+    ],
+    [
+     -17504.8,
+     -1589.3
+    ],
+    [
+     -17500.8,
+     -1589.1
+    ],
+    [
+     -17500.9,
+     -1586.3
+    ],
+    [
+     -17501.1,
+     -1580.9
+    ],
+    [
+     -17478.6,
+     -1580.2
+    ],
+    [
+     -17478.3,
+     -1586.6
+    ],
+    [
+     -17478.1,
+     -1592.9
+    ],
+    [
+     -17475.1,
+     -1592.8
+    ],
+    [
+     -17473.7,
+     -1632.2
+    ],
+    [
+     -17473.6,
+     -1636.1
+    ],
+    [
+     -17472.2,
+     -1677.2
+    ],
+    [
+     -17488.6,
+     -1677.7
+    ],
+    [
+     -17504.3,
+     -1678.3
+    ],
+    [
+     -17506.6,
+     -1609.6
+    ],
+    [
+     -17511.5,
+     -1609.8
+    ]
+   ],
+   [
+    [
+     -17556.1,
+     -1687.7
+    ],
+    [
+     -17549.2,
+     -1687.4
+    ],
+    [
+     -17543,
+     -1687.1
+    ],
+    [
+     -17539.6,
+     -1687
+    ],
+    [
+     -17510.4,
+     -1685.6
+    ],
+    [
+     -17507.4,
+     -1685.4
+    ],
+    [
+     -17504.7,
+     -1739.7
+    ],
+    [
+     -17538.5,
+     -1741.3
+    ],
+    [
+     -17545,
+     -1741.6
+    ],
+    [
+     -17550.9,
+     -1741.9
+    ],
+    [
+     -17553.5,
+     -1742
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "new_west_city_hall",
+  "name": "New Westminster City Hall",
+  "city": "New Westminster",
+  "category": "civic",
+  "lat": 49.20678,
+  "lon": -122.91087,
+  "x": -2978.0,
+  "z": 358.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 12,
+  "footprint": [
+   84,
+   72
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 82,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "New Westminster's 1954 modernist city hall on Royal Avenue: a long, low banded block with a canopy over the main doors, flagpoles and a lawn sign.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -2957,
+     321
+    ],
+    [
+     -3021,
+     374
+    ],
+    [
+     -3005,
+     393
+    ],
+    [
+     -2955,
+     351
+    ],
+    [
+     -2950,
+     356
+    ],
+    [
+     -2936,
+     344
+    ],
+    [
+     -2945,
+     334
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "emily_carr_university",
+  "name": "Emily Carr University",
+  "city": "Vancouver",
+  "category": "campus",
+  "lat": 49.26759,
+  "lon": -123.09233,
+  "x": -16200.0,
+  "z": -6405.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 35,
+  "footprint": [
+   170,
+   70
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Emily Carr University of Art + Design on Great Northern Way: a long white building of tall studio floors wrapped in glass panels that step through a palette of colours, around a big daylit atrium.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -16114.4,
+     -6428.5
+    ],
+    [
+     -16170.2,
+     -6429.2
+    ],
+    [
+     -16170.2,
+     -6424.7
+    ],
+    [
+     -16175.7,
+     -6424.7
+    ],
+    [
+     -16175.7,
+     -6429.2
+    ],
+    [
+     -16217.7,
+     -6429.7
+    ],
+    [
+     -16217.7,
+     -6424.9
+    ],
+    [
+     -16223.6,
+     -6424.9
+    ],
+    [
+     -16223.5,
+     -6429.9
+    ],
+    [
+     -16244.9,
+     -6430.1
+    ],
+    [
+     -16245,
+     -6425.1
+    ],
+    [
+     -16252.2,
+     -6425.1
+    ],
+    [
+     -16252.2,
+     -6430.2
+    ],
+    [
+     -16274.7,
+     -6428.4
+    ],
+    [
+     -16272.1,
+     -6403.2
+    ],
+    [
+     -16280.1,
+     -6379.4
+    ],
+    [
+     -16259.2,
+     -6372.5
+    ],
+    [
+     -16256.2,
+     -6381.2
+    ],
+    [
+     -16245.2,
+     -6383.7
+    ],
+    [
+     -16245.3,
+     -6380.1
+    ],
+    [
+     -16223.7,
+     -6379.9
+    ],
+    [
+     -16223.7,
+     -6384.3
+    ],
+    [
+     -16217.9,
+     -6384.2
+    ],
+    [
+     -16217.9,
+     -6379.8
+    ],
+    [
+     -16148.2,
+     -6378.9
+    ],
+    [
+     -16148.1,
+     -6397.2
+    ],
+    [
+     -16125.2,
+     -6397
+    ],
+    [
+     -16125.1,
+     -6407.4
+    ],
+    [
+     -16114.7,
+     -6407.2
+    ]
+   ],
+   [
+    [
+     -16244.8,
+     -6432
+    ],
+    [
+     -16244.9,
+     -6430.1
+    ],
+    [
+     -16223.5,
+     -6429.9
+    ],
+    [
+     -16217.7,
+     -6429.7
+    ],
+    [
+     -16175.7,
+     -6429.2
+    ],
+    [
+     -16170.2,
+     -6429.2
+    ],
+    [
+     -16132.7,
+     -6428.7
+    ],
+    [
+     -16132.7,
+     -6433.3
+    ],
+    [
+     -16199.2,
+     -6434.1
+    ],
+    [
+     -16199.1,
+     -6439.8
+    ],
+    [
+     -16215.7,
+     -6440
+    ]
+   ],
+   [
+    [
+     -16256.2,
+     -6381.2
+    ],
+    [
+     -16269.6,
+     -6385.7
+    ],
+    [
+     -16272.6,
+     -6377
+    ],
+    [
+     -16259.2,
+     -6372.5
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "vcc_broadway",
+  "name": "VCC Broadway Campus",
+  "city": "Vancouver",
+  "category": "campus",
+  "lat": 49.26332,
+  "lon": -123.08053,
+  "x": -15340.0,
+  "z": -5930.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 31,
+  "footprint": [
+   110,
+   175
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Vancouver Community College on East Broadway at Glen Drive: the brick Building A round its courtyards on Broadway and the glass Building B by VCC - Clark station.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -15357.6,
+     -5942.3
+    ],
+    [
+     -15384.6,
+     -5942.6
+    ],
+    [
+     -15385.7,
+     -5849.2
+    ],
+    [
+     -15343.2,
+     -5848.7
+    ],
+    [
+     -15342.9,
+     -5866.7
+    ],
+    [
+     -15350.6,
+     -5866.8
+    ],
+    [
+     -15350.3,
+     -5888.4
+    ],
+    [
+     -15295.2,
+     -5887.7
+    ],
+    [
+     -15295.4,
+     -5873.9
+    ],
+    [
+     -15296.6,
+     -5873.9
+    ],
+    [
+     -15296.7,
+     -5869.6
+    ],
+    [
+     -15286.1,
+     -5869.4
+    ],
+    [
+     -15286.1,
+     -5873.2
+    ],
+    [
+     -15277.1,
+     -5873.1
+    ],
+    [
+     -15275.9,
+     -5965
+    ],
+    [
+     -15294.6,
+     -5965.2
+    ],
+    [
+     -15294.9,
+     -5941.3
+    ],
+    [
+     -15350.9,
+     -5942
+    ],
+    [
+     -15351.2,
+     -5922.4
+    ],
+    [
+     -15293.2,
+     -5921.7
+    ],
+    [
+     -15293.4,
+     -5909.6
+    ],
+    [
+     -15351.1,
+     -5910.3
+    ],
+    [
+     -15351.2,
+     -5898.9
+    ],
+    [
+     -15358.1,
+     -5899
+    ]
+   ],
+   [
+    [
+     -15363.6,
+     -6018.7
+    ],
+    [
+     -15383.7,
+     -6019.1
+    ],
+    [
+     -15384.5,
+     -5966.3
+    ],
+    [
+     -15375.9,
+     -5966.2
+    ],
+    [
+     -15375.9,
+     -5964.9
+    ],
+    [
+     -15369.6,
+     -5964.9
+    ],
+    [
+     -15369.5,
+     -5967.4
+    ],
+    [
+     -15352.7,
+     -5967.1
+    ],
+    [
+     -15352.7,
+     -5965.1
+    ],
+    [
+     -15338.1,
+     -5964.9
+    ],
+    [
+     -15337.3,
+     -6018.9
+    ],
+    [
+     -15359.1,
+     -6019.2
+    ],
+    [
+     -15359.2,
+     -6016.2
+    ],
+    [
+     -15363.7,
+     -6016.3
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "coquitlam_city_centre",
+  "name": "Coquitlam City Hall + Buchanan Square",
+  "city": "Coquitlam",
+  "category": "civic",
+  "lat": 49.28418,
+  "lon": -122.79314,
+  "x": 5600.0,
+  "z": -8250.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 27,
+  "footprint": [
+   120,
+   100
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 100,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Coquitlam's city hall of 1998 at Guildford Way and Pinetree Way, with its glass rotunda on the corner and clock tower over Buchanan Square, the civic plaza of the City Centre beside Lafarge Lake.",
+  "parts": [],
+  "clear": [
+   [
+    5581,
+    -8265,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "north_van_civic_plaza",
+  "name": "North Vancouver Civic Plaza",
+  "city": "North Vancouver (City)",
+  "category": "civic",
+  "lat": 49.32096,
+  "lon": -123.07326,
+  "x": -14810.0,
+  "z": -12340.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 9,
+  "footprint": [
+   104,
+   24
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 92,
+  "viewRange": 900,
+  "reward": 1200,
+  "blurb": "The pedestrian Civic Plaza on 14th Street off Lonsdale Avenue between North Vancouver City Hall and the City Library, with its round fountain, trees and benches.",
+  "parts": []
+ },
+ {
+  "id": "olympic_village_square",
+  "name": "Olympic Village Square",
+  "city": "Vancouver",
+  "category": "plaza",
+  "lat": 49.27123,
+  "lon": -123.10636,
+  "x": -17222.0,
+  "z": -6810.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 14,
+  "footprint": [
+   32,
+   125
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 102,
+  "viewRange": 1500,
+  "reward": 500,
+  "blurb": "The heart of the 2010 Athletes' Village on Southeast False Creek: a paved square watched over by two giant sparrows, \"The Birds\", with the restored red Salt Building of 1930 on its south side.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -17241,
+     -6763
+    ],
+    [
+     -17206,
+     -6763
+    ],
+    [
+     -17206,
+     -6709
+    ],
+    [
+     -17241,
+     -6709
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "english_bay_bathhouse",
+  "name": "English Bay Bathhouse",
+  "city": "Vancouver",
+  "category": "beach",
+  "lat": 49.28603,
+  "lon": -123.1428,
+  "x": -19877.0,
+  "z": -8456.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 7,
+  "footprint": [
+   25,
+   95
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 87,
+  "viewRange": 900,
+  "reward": 500,
+  "blurb": "The cream concrete bathhouse of 1931 set into the bank at English Bay Beach: changing rooms on the sand, a public terrace on its roof at Beach Avenue level, lifeguard towers out front.",
+  "parts": [],
+  "clear": [
+   [
+    -19877.1,
+    -8455.8,
+    6
+   ]
+  ]
+ },
+ {
+  "id": "port_moody_civic",
+  "name": "Port Moody Civic Centre",
+  "city": "Port Moody",
+  "category": "civic",
+  "lat": 49.28242,
+  "lon": -122.82997,
+  "x": 2917.0,
+  "z": -8054.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 17,
+  "footprint": [
+   70,
+   100
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 90,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "Port Moody's civic centre on Newport Drive: City Hall, the public library and the Inlet Theatre under one roof, joined by a glazed galleria, beside the NewPort Village roundabout and its post clock.",
+  "parts": [],
+  "clear": [
+   [
+    2921.7,
+    -8056.4,
+    4
+   ]
+  ]
+ },
+ {
+  "id": "ambleside_landing",
+  "name": "Ambleside Landing",
+  "city": "West Vancouver",
+  "category": "civic",
+  "lat": 49.32676,
+  "lon": -123.15444,
+  "x": -20725.0,
+  "z": -12985.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 7,
+  "footprint": [
+   64,
+   40
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 72,
+  "viewRange": 900,
+  "reward": 1200,
+  "blurb": "West Vancouver's waterfront landing at the foot of 14th Street: the stepped water feature, the 1913 Ferry Building (now a gallery), trees and benches by the seawall.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -20763,
+     -13011
+    ],
+    [
+     -20753,
+     -13011
+    ],
+    [
+     -20753,
+     -12996
+    ],
+    [
+     -20763,
+     -12996
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "douglas_college_nw",
+  "name": "Douglas College New Westminster",
+  "city": "Vancouver",
+  "category": "campus",
+  "lat": 49.2038,
+  "lon": -122.91261,
+  "x": -3105.0,
+  "z": 690.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 27,
+  "footprint": [
+   150,
+   200
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 3500,
+  "reward": 1200,
+  "blurb": "Douglas College on Royal Avenue in New Westminster: a 1982 concrete megastructure that steps down the hillside in terraces, each one with a greenhouse of sloping glass.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -3185.3,
+     722.9
+    ],
+    [
+     -3161.8,
+     750.7
+    ],
+    [
+     -3139.2,
+     731.7
+    ],
+    [
+     -3130.9,
+     741.7
+    ],
+    [
+     -3124.7,
+     749.2
+    ],
+    [
+     -3140.2,
+     762
+    ],
+    [
+     -3113.3,
+     794.5
+    ],
+    [
+     -3096.4,
+     780.5
+    ],
+    [
+     -3069,
+     758
+    ],
+    [
+     -3038,
+     732.4
+    ],
+    [
+     -3041.2,
+     728.5
+    ],
+    [
+     -3038.1,
+     726
+    ],
+    [
+     -3035.4,
+     723.7
+    ],
+    [
+     -3044.2,
+     713
+    ],
+    [
+     -3048.5,
+     716.5
+    ],
+    [
+     -3063.3,
+     698.6
+    ],
+    [
+     -3082.1,
+     714.1
+    ],
+    [
+     -3087.5,
+     707.5
+    ],
+    [
+     -3092,
+     702.2
+    ],
+    [
+     -3057.5,
+     673.8
+    ],
+    [
+     -3068.1,
+     661.1
+    ],
+    [
+     -3064.4,
+     658.1
+    ],
+    [
+     -3067.7,
+     654
+    ],
+    [
+     -3073.5,
+     646.9
+    ],
+    [
+     -3070.8,
+     644.6
+    ],
+    [
+     -3077.2,
+     636.7
+    ],
+    [
+     -3072.7,
+     633.3
+    ],
+    [
+     -3080.7,
+     623.6
+    ],
+    [
+     -3083.3,
+     620.5
+    ],
+    [
+     -3070.5,
+     610.1
+    ],
+    [
+     -3078,
+     601
+    ],
+    [
+     -3083.3,
+     594.6
+    ],
+    [
+     -3090.9,
+     600.8
+    ],
+    [
+     -3092.2,
+     612.7
+    ],
+    [
+     -3095.1,
+     615.1
+    ],
+    [
+     -3105.6,
+     623.7
+    ],
+    [
+     -3117.9,
+     633.8
+    ],
+    [
+     -3115.9,
+     636.2
+    ],
+    [
+     -3130,
+     647.7
+    ],
+    [
+     -3134.2,
+     642.6
+    ],
+    [
+     -3176.2,
+     677.3
+    ],
+    [
+     -3157.7,
+     699.7
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "langley_city_centre",
+  "name": "Spirit Square, Langley City",
+  "city": "Langley",
+  "category": "civic",
+  "lat": 49.10247,
+  "lon": -122.65382,
+  "x": 15752.0,
+  "z": 11959.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 8,
+  "footprint": [
+   60,
+   75
+  ],
+  "priority": 3,
+  "replace": false,
+  "discoverRadius": 77,
+  "viewRange": 900,
+  "reward": 500,
+  "blurb": "Spirit Square in Douglas Park, downtown Langley City's covered outdoor stage and paved square off Douglas Crescent, where the city holds its concerts and festivals.",
+  "parts": [],
+  "clear": [
+   [
+    15752,
+    11959.1,
+    3
+   ]
+  ]
+ },
+ {
+  "id": "kpu_surrey",
+  "name": "Kwantlen Polytechnic University Surrey",
+  "city": "Vancouver",
+  "category": "campus",
+  "lat": 49.13249,
+  "lon": -122.87124,
+  "x": -90.0,
+  "z": 8620.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 14,
+  "footprint": [
+   250,
+   240
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "Kwantlen Polytechnic University Surrey campus on 72 Avenue: six low teaching blocks round a central courtyard.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -114.4,
+     8586
+    ],
+    [
+     -110.9,
+     8588
+    ],
+    [
+     -98.7,
+     8588
+    ],
+    [
+     -98.7,
+     8583.2
+    ],
+    [
+     -89.7,
+     8583.2
+    ],
+    [
+     -89.7,
+     8588
+    ],
+    [
+     -43.9,
+     8588
+    ],
+    [
+     -43.9,
+     8574.3
+    ],
+    [
+     -51.8,
+     8574.3
+    ],
+    [
+     -51.8,
+     8568.6
+    ],
+    [
+     -59.4,
+     8568.6
+    ],
+    [
+     -59.4,
+     8566.9
+    ],
+    [
+     -62.2,
+     8566.9
+    ],
+    [
+     -62.2,
+     8568.6
+    ],
+    [
+     -69.9,
+     8568.6
+    ],
+    [
+     -69.9,
+     8555.8
+    ],
+    [
+     -43.9,
+     8555.8
+    ],
+    [
+     -43.9,
+     8533.6
+    ],
+    [
+     -79.3,
+     8533.6
+    ],
+    [
+     -79.3,
+     8530.1
+    ],
+    [
+     -89.8,
+     8527.5
+    ],
+    [
+     -111.9,
+     8526.7
+    ],
+    [
+     -111.2,
+     8534.9
+    ],
+    [
+     -109.1,
+     8544.9
+    ],
+    [
+     -109.1,
+     8567.6
+    ],
+    [
+     -114.4,
+     8567.6
+    ]
+   ],
+   [
+    [
+     -139.4,
+     8578
+    ],
+    [
+     -133.9,
+     8578
+    ],
+    [
+     -133.9,
+     8572.3
+    ],
+    [
+     -121.6,
+     8572.3
+    ],
+    [
+     -121.6,
+     8520.9
+    ],
+    [
+     -132.7,
+     8520.9
+    ],
+    [
+     -132.7,
+     8514.5
+    ],
+    [
+     -138.7,
+     8514.5
+    ],
+    [
+     -138.7,
+     8502.2
+    ],
+    [
+     -171.4,
+     8502.2
+    ],
+    [
+     -171.4,
+     8491
+    ],
+    [
+     -203.6,
+     8491
+    ],
+    [
+     -203.6,
+     8502.9
+    ],
+    [
+     -220.3,
+     8502.9
+    ],
+    [
+     -220.3,
+     8521.1
+    ],
+    [
+     -213.2,
+     8521.1
+    ],
+    [
+     -213.4,
+     8526.3
+    ],
+    [
+     -211.7,
+     8532.6
+    ],
+    [
+     -208.9,
+     8537.5
+    ],
+    [
+     -199.5,
+     8545.7
+    ],
+    [
+     -190.4,
+     8528
+    ],
+    [
+     -183.3,
+     8532.6
+    ],
+    [
+     -181.6,
+     8528.8
+    ],
+    [
+     -174.5,
+     8532.6
+    ],
+    [
+     -172.7,
+     8529.1
+    ],
+    [
+     -166.1,
+     8532.6
+    ],
+    [
+     -161.7,
+     8525.4
+    ],
+    [
+     -139.1,
+     8525.4
+    ],
+    [
+     -139.1,
+     8562.9
+    ],
+    [
+     -148.2,
+     8562.9
+    ],
+    [
+     -148.2,
+     8558.6
+    ],
+    [
+     -212.4,
+     8558.6
+    ],
+    [
+     -212.4,
+     8579
+    ],
+    [
+     -194.4,
+     8579
+    ],
+    [
+     -194.4,
+     8582.1
+    ],
+    [
+     -139.4,
+     8582.1
+    ]
+   ],
+   [
+    [
+     -157.8,
+     8624.1
+    ],
+    [
+     -157.8,
+     8637.1
+    ],
+    [
+     -148.5,
+     8637.1
+    ],
+    [
+     -148.5,
+     8631.8
+    ],
+    [
+     -138.6,
+     8631.8
+    ],
+    [
+     -138.6,
+     8628.4
+    ],
+    [
+     -121.7,
+     8628.4
+    ],
+    [
+     -121.7,
+     8597.7
+    ],
+    [
+     -124.5,
+     8593.3
+    ],
+    [
+     -153.9,
+     8593.3
+    ],
+    [
+     -153.9,
+     8614.9
+    ],
+    [
+     -152.3,
+     8614.9
+    ],
+    [
+     -152.3,
+     8624.1
+    ]
+   ],
+   [
+    [
+     -103.3,
+     8646.4
+    ],
+    [
+     -116.5,
+     8646.3
+    ],
+    [
+     -116.6,
+     8673.9
+    ],
+    [
+     -125.4,
+     8673.1
+    ],
+    [
+     -128.9,
+     8712.6
+    ],
+    [
+     -103.3,
+     8714.9
+    ],
+    [
+     -103.1,
+     8712.5
+    ],
+    [
+     -98.3,
+     8712.5
+    ],
+    [
+     -98.3,
+     8714.1
+    ],
+    [
+     -91.1,
+     8714.1
+    ],
+    [
+     -91.1,
+     8712.6
+    ],
+    [
+     -78.7,
+     8712.6
+    ],
+    [
+     -78.6,
+     8681.3
+    ],
+    [
+     -81.7,
+     8681.3
+    ],
+    [
+     -81.7,
+     8669.8
+    ],
+    [
+     -73.6,
+     8669.8
+    ],
+    [
+     -73.6,
+     8646.4
+    ],
+    [
+     -87.1,
+     8646.4
+    ],
+    [
+     -87.1,
+     8645
+    ],
+    [
+     -85.1,
+     8645
+    ],
+    [
+     -85,
+     8634.5
+    ],
+    [
+     -105.4,
+     8634.4
+    ],
+    [
+     -105.4,
+     8644.6
+    ],
+    [
+     -103.3,
+     8644.6
+    ]
+   ],
+   [
+    [
+     -64.7,
+     8681
+    ],
+    [
+     -64.7,
+     8704.8
+    ],
+    [
+     -59.4,
+     8704.8
+    ],
+    [
+     -59.4,
+     8698
+    ],
+    [
+     -51.5,
+     8698
+    ],
+    [
+     -51.5,
+     8683.7
+    ],
+    [
+     -50.1,
+     8683.7
+    ],
+    [
+     -50.1,
+     8671.1
+    ],
+    [
+     -45.7,
+     8671.1
+    ],
+    [
+     -45.7,
+     8668.1
+    ],
+    [
+     -41.2,
+     8663.6
+    ],
+    [
+     -38.2,
+     8663.6
+    ],
+    [
+     -38.2,
+     8659.6
+    ],
+    [
+     25.9,
+     8659.6
+    ],
+    [
+     25.9,
+     8651.3
+    ],
+    [
+     23.3,
+     8651.3
+    ],
+    [
+     23.3,
+     8644.4
+    ],
+    [
+     19.1,
+     8644.4
+    ],
+    [
+     19.1,
+     8639.3
+    ],
+    [
+     0,
+     8639.3
+    ],
+    [
+     0,
+     8640.3
+    ],
+    [
+     -56.1,
+     8640.3
+    ],
+    [
+     -56.1,
+     8649.9
+    ],
+    [
+     -59.2,
+     8652.9
+    ],
+    [
+     -67.8,
+     8652.9
+    ],
+    [
+     -67.8,
+     8681
+    ]
+   ],
+   [
+    [
+     -44,
+     8727.6
+    ],
+    [
+     -16.6,
+     8727.6
+    ],
+    [
+     -16.6,
+     8718
+    ],
+    [
+     -30.7,
+     8718
+    ],
+    [
+     -30.7,
+     8713.3
+    ],
+    [
+     4.4,
+     8713.3
+    ],
+    [
+     4.4,
+     8703.5
+    ],
+    [
+     -30.2,
+     8703.5
+    ],
+    [
+     -30.2,
+     8679.6
+    ],
+    [
+     -9.4,
+     8679.6
+    ],
+    [
+     -9.4,
+     8696.9
+    ],
+    [
+     9.8,
+     8696.9
+    ],
+    [
+     10,
+     8666.6
+    ],
+    [
+     2.8,
+     8666.6
+    ],
+    [
+     2.8,
+     8665.9
+    ],
+    [
+     -31.7,
+     8665.7
+    ],
+    [
+     -31.7,
+     8667.3
+    ],
+    [
+     -33.1,
+     8667.3
+    ],
+    [
+     -34.2,
+     8665.9
+    ],
+    [
+     -38.4,
+     8668.5
+    ],
+    [
+     -41.4,
+     8671.5
+    ],
+    [
+     -43.6,
+     8675.4
+    ],
+    [
+     -42.4,
+     8676.7
+    ],
+    [
+     -42.6,
+     8677.9
+    ],
+    [
+     -44,
+     8677.9
+    ]
+   ],
+   [
+    [
+     -28,
+     8682
+    ],
+    [
+     -12,
+     8682
+    ],
+    [
+     -12,
+     8695
+    ],
+    [
+     -28,
+     8695
+    ]
+   ],
+   [
+    [
+     -176,
+     8534
+    ],
+    [
+     -166,
+     8534
+    ],
+    [
+     -166,
+     8543
+    ],
+    [
+     -176,
+     8543
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "capilano_university",
+  "name": "Capilano University",
+  "city": "Vancouver",
+  "category": "campus",
+  "lat": 49.31682,
+  "lon": -123.0198,
+  "x": -10915.0,
+  "z": -11880.0,
+  "yaw": 0.0,
+  "hasYaw": false,
+  "heightM": 22,
+  "footprint": [
+   170,
+   180
+  ],
+  "priority": 2,
+  "replace": false,
+  "discoverRadius": 110,
+  "viewRange": 1500,
+  "reward": 1200,
+  "blurb": "Capilano University in North Vancouver: the Library, Birch, Arbutus and Cedar buildings on the forested hillside off Purcell Way.",
+  "parts": [],
+  "clear": [
+   [
+    [
+     -10902.6,
+     -11950.1
+    ],
+    [
+     -10905.9,
+     -11948.7
+    ],
+    [
+     -10910.1,
+     -11945.4
+    ],
+    [
+     -10911.7,
+     -11941.8
+    ],
+    [
+     -10914.9,
+     -11942.1
+    ],
+    [
+     -10914.7,
+     -11944.4
+    ],
+    [
+     -10931.1,
+     -11945.6
+    ],
+    [
+     -10931.9,
+     -11936.3
+    ],
+    [
+     -10924.8,
+     -11932.2
+    ],
+    [
+     -10924.9,
+     -11922.8
+    ],
+    [
+     -10957.1,
+     -11923.1
+    ],
+    [
+     -10957.3,
+     -11904.8
+    ],
+    [
+     -10963.6,
+     -11904.9
+    ],
+    [
+     -10963.8,
+     -11887.4
+    ],
+    [
+     -10930.5,
+     -11887.1
+    ],
+    [
+     -10924.4,
+     -11881.2
+    ],
+    [
+     -10924.7,
+     -11868.1
+    ],
+    [
+     -10866,
+     -11866.6
+    ],
+    [
+     -10866,
+     -11907
+    ],
+    [
+     -10884.9,
+     -11907.7
+    ],
+    [
+     -10884.7,
+     -11912.9
+    ],
+    [
+     -10894.2,
+     -11913.2
+    ],
+    [
+     -10893.7,
+     -11923.2
+    ],
+    [
+     -10888.5,
+     -11928.4
+    ],
+    [
+     -10886.4,
+     -11932.2
+    ],
+    [
+     -10885.6,
+     -11936.5
+    ],
+    [
+     -10888.4,
+     -11945.8
+    ],
+    [
+     -10892.4,
+     -11948.6
+    ],
+    [
+     -10897.6,
+     -11950.4
+    ]
+   ],
+   [
+    [
+     -10945.6,
+     -11862.7
+    ],
+    [
+     -10945.4,
+     -11878.8
+    ],
+    [
+     -10959.9,
+     -11878.9
+    ],
+    [
+     -10960,
+     -11876
+    ],
+    [
+     -10972.9,
+     -11876.1
+    ],
+    [
+     -10973.2,
+     -11839.6
+    ],
+    [
+     -10958,
+     -11839.5
+    ],
+    [
+     -10958.1,
+     -11823.6
+    ],
+    [
+     -10933.9,
+     -11823.4
+    ],
+    [
+     -10933.6,
+     -11862.6
+    ]
+   ],
+   [
+    [
+     -10922.6,
+     -11791.1
+    ],
+    [
+     -10912.4,
+     -11774.7
+    ],
+    [
+     -10868.4,
+     -11800.2
+    ],
+    [
+     -10872.4,
+     -11807.1
+    ],
+    [
+     -10872.5,
+     -11810.2
+    ],
+    [
+     -10862.9,
+     -11810.4
+    ],
+    [
+     -10863.1,
+     -11821.2
+    ],
+    [
+     -10921.4,
+     -11821.9
+    ],
+    [
+     -10921.9,
+     -11830.1
+    ],
+    [
+     -10927,
+     -11829.9
+    ],
+    [
+     -10926.8,
+     -11822.4
+    ],
+    [
+     -10933.2,
+     -11822.2
+    ],
+    [
+     -10933.2,
+     -11817
+    ],
+    [
+     -10960.6,
+     -11816.5
+    ],
+    [
+     -10960.6,
+     -11821.7
+    ],
+    [
+     -10974.4,
+     -11817.8
+    ],
+    [
+     -10973.2,
+     -11791.4
+    ],
+    [
+     -10978.6,
+     -11788.4
+    ],
+    [
+     -10978.6,
+     -11785.3
+    ],
+    [
+     -10951.7,
+     -11785.7
+    ],
+    [
+     -10948.9,
+     -11780.9
+    ],
+    [
+     -10926.9,
+     -11793.1
+    ],
+    [
+     -10928.9,
+     -11796.3
+    ],
+    [
+     -10924.6,
+     -11798.8
+    ],
+    [
+     -10920.7,
+     -11791.9
+    ]
+   ],
+   [
+    [
+     -10828.9,
+     -11893.2
+    ],
+    [
+     -10820.2,
+     -11893.1
+    ],
+    [
+     -10820,
+     -11940.3
+    ],
+    [
+     -10828.6,
+     -11940.4
+    ],
+    [
+     -10828.6,
+     -11945.1
+    ],
+    [
+     -10846.1,
+     -11945.2
+    ],
+    [
+     -10846.2,
+     -11907.9
+    ],
+    [
+     -10855.2,
+     -11903.9
+    ],
+    [
+     -10855.9,
+     -11899.9
+    ],
+    [
+     -10853.3,
+     -11896.9
+    ],
+    [
+     -10846.5,
+     -11896.8
+    ],
+    [
+     -10846.5,
+     -11892.8
+    ],
+    [
+     -10828.9,
+     -11892.8
+    ]
+   ],
+   [
+    [
+     -10830.6,
+     -11877.4
+    ],
+    [
+     -10854.7,
+     -11877.4
+    ],
+    [
+     -10854.6,
+     -11860.2
+    ],
+    [
+     -10830.5,
+     -11860.4
+    ],
+    [
+     -10830.5,
+     -11858.1
+    ],
+    [
+     -10812.1,
+     -11858.2
+    ],
+    [
+     -10812.2,
+     -11874.9
+    ],
+    [
+     -10830.6,
+     -11874.8
     ]
    ]
   ]

@@ -5,7 +5,10 @@
 // Tall props (poles, signs) hinge over at the base in the direction of the hit; small ones (cones, bins,
 // hydrants, boxes) are tossed, bounce once and come to rest on their side. A hydrant leaves a water jet.
 import * as THREE from 'three';
-import { PropWriter, MODELS } from '../mesh/propMesh.js';
+import { PropWriter, MODELS as BASE_MODELS } from '../mesh/propMesh.js';
+import { SIGN_MODELS } from './signModels.js';
+
+const MODELS = { ...BASE_MODELS, ...SIGN_MODELS };
 
 const MAX_ACTIVE = 20;
 const LIFE = 7.0; // seconds before a copy is removed

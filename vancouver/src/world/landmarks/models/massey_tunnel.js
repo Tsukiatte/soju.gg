@@ -3,7 +3,7 @@
 // length. This module adds what stands at each end of the tube: a concrete portal headwall framing
 // both directions, the boxy ventilation / control building over the tube mouth with its vent
 // stacks, retaining walls lining the approach (stepping down away from the portal), and the
-// overhead lane-control gantry (counterflow signals: green arrows, one red X) clear above the lanes.
+// overhead lane-control gantry (lane signals: green over the tube that is entered, red over the exit tube) clear above the lanes.
 // Nothing is placed in the lanes.
 //
 // Frame: world axes (+x east, +z south), origin = the landmark point (mid-river). The portal
@@ -28,10 +28,11 @@ const TUBE_TOP = 5.6; // roads-system tube roof over the road (TUBE_H 5.2 + 0.4)
 const TUBE_SIDE = 4.3; // carriageway centreline -> 0.15 m inside the tube's outer wall (inner face 4.5, outer 4.8):
 // with the 0.35 m of half() the headwall piers stand on the wall end, leaving no slit beside the tube
 // rise = how far the tube road climbs from the portal to the back of the control building (BLDG_DEPTH + 0.4 m in;
-// measured with tools/hwf1_rise.mjs: north 2.503-2.507, south 1.134-1.138 world metres, both tubes)
+// measured with tools/hwf1_rise.mjs after the floor profile of fix round 2: north 2.204-2.212, south 1.108-1.112
+// world metres, both tubes; the lower tube counts, so the building starts inside the roof slab of both)
 const PORTALS = [
-  { name: 'north', dx: -239.7, dz: -290.8, y: 1.65, bearing: 321.3, spread: 10.0, rise: 0.855 },
-  { name: 'south', dx: 233.6, dz: 295.3, y: 0.65, bearing: 141.3, spread: 10.0, rise: 0.486 },
+  { name: 'north', dx: -239.7, dz: -290.8, y: 1.65, bearing: 321.3, spread: 10.0, rise: 0.554 },
+  { name: 'south', dx: 233.6, dz: 295.3, y: 0.65, bearing: 141.3, spread: 10.0, rise: 0.458 },
 ];
 const WALL_LEN = 70; // approach retaining walls beyond the headwall
 const WALL_H0 = 6.2; // wall height at the portal
@@ -106,7 +107,10 @@ function portal(b, ctx, P, far) {
   for (let i = 0; i < lanes.length; i++) {
     const x = lanes[i] * (W - 1.2);
     if (!far) b.box(x, GANTRY_Y - 0.75, GANTRY_Z - 0.1, 1.0, 0.76, 0.5, SIGNAL, { bottom: true });
-    const red = false; // both tubes are one-way now: every lane open
+    // The signals face the approaching driver. Traffic keeps right, so seen from outside the tube that is entered
+    // here is on the left (x < 0, +x = right looking outward) and the tube traffic comes out of on the right:
+    // green over the two lanes going in, red over the two lanes of the exit tube.
+    const red = lanes[i] > 0;
     b.light(x, GANTRY_Y - 0.37, GANTRY_Z - 0.45, red ? [1, 0.1, 0.06] : [0.25, 1.0, 0.4], far ? 2.5 : 1.3, { kind: 'always' });
   }
   // portal floodlights under the lintel edge

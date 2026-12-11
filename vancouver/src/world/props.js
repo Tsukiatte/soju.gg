@@ -23,8 +23,10 @@ import * as THREE from 'three';
 import { sharedUniforms } from '../render/shaderlib.js';
 import { MODELS, PropWriter, CAR_STYLES } from './mesh/propMesh.js';
 import { placeProps, carriagewayTester, SignalRegistry, T, BAND, MODEL_OF, FAR_MODEL_OF } from './props/placement.js';
+import { SignIndex, roadProbe } from './props/signPlacement.js';
+import { SIGN_MODELS } from './props/signModels.js';
 import { createPropMaterial, createDecalMaterial } from './props/material.js';
-import { drawPropAtlas, TextAtlas } from './textures/props.js';
+import { drawPropAtlas, TextAtlas, SignAtlas } from './textures/props.js';
 import { FallingProps } from './props/knock.js';
 import { CYCLE, signalOffset, approachGroup, signalClock } from './signals.js';
 
@@ -40,7 +42,10 @@ const SCAN_INTERVAL = 0.2;
 const KNOCK_SPEED = 5; // m/s: above this small props are knocked over instead of acting as walls
 const REANCHOR = 4096;
 const RACE_MARGIN = 0.4; // m beyond the kerb line of the active race route that is cleared of props (race contract)
-const MASS = { [T.LIGHT]: 170, [T.STOP]: 22, [T.BLADE]: 20, [T.SPEED]: 20, [T.ONEWAY]: 20, [T.CURVE]: 20, [T.BUS]: 25, [T.HYDRANT]: 70, [T.MAILBOX]: 45, [T.NEWS]: 30, [T.BIN]: 25, [T.CONE]: 3 };
+const ALL_MODELS = { ...MODELS, ...SIGN_MODELS };
+const SIGNS_URL = 'data/signs.json';
+const SIGN_UPLOAD_INTERVAL = 0.4; // s between uploads of the sign atlas (a 2048 x 1024 canvas)
+const MASS = { [T.HWSIGN]: 40, [T.LIGHT]: 170, [T.STOP]: 22, [T.BLADE]: 20, [T.SPEED]: 20, [T.ONEWAY]: 20, [T.CURVE]: 20, [T.BUS]: 25, [T.HYDRANT]: 70, [T.MAILBOX]: 45, [T.NEWS]: 30, [T.BIN]: 25, [T.CONE]: 3 };
 
 /** Fixed-slot pool on top of THREE.BatchedMesh: every slot is one reserved geometry range + one instance. */
 class SlotBatch {
@@ -136,6 +141,9 @@ class PropSystem {
     this.game = game;
     this.blocks = new Map(); // key -> { key, cells: Map, pending, props }
     this.signals = new SignalRegistry(); // one mast per approach across slices and blocks
+    this.signIndex = null; // SignIndex of data/signs.json (null: not loaded / switched off with ?hwsigns=0)
+    this.signOwner = new Map(); // sign record id -> block key that placed it (one prop per record)
+    this._signT = 0;
     this.cellIndex = new Map(); // cell key -> cell[] (cells of different blocks can share a key)
     this._pendingBlocks = [];
     this._jobs = [];
@@ -175,7 +183,16 @@ class PropSystem {
     tt.magFilter = THREE.LinearFilter;
     tt.anisotropy = 4;
     this.textTex = tt;
-    this.material = createPropMaterial(atlas, tt);
+    this.signs = new SignAtlas();
+    const st = new THREE.CanvasTexture(this.signs.canvas);
+    st.flipY = false;
+    st.colorSpace = THREE.SRGBColorSpace;
+    st.generateMipmaps = true;
+    st.minFilter = THREE.LinearMipmapLinearFilter;
+    st.magFilter = THREE.LinearFilter;
+    st.anisotropy = 8;
+    this.signTex = st;
+    this.material = createPropMaterial(atlas, tt, st);
     this.decalMaterial = createDecalMaterial();
     this.near = new SlotBatch(this.material, NEAR_V, NEAR_I, MAX_NEAR_SLOTS, this.origin);
     this.far = new SlotBatch(this.material, FAR_V, FAR_I, MAX_FAR_SLOTS, this.origin);
@@ -222,6 +239,24 @@ class PropSystem {
         this._scanT = 0;
       }),
     ];
+    // highway sign records (exit numbers, destinations, route markers ...). Blocks placed before the file is in
+    // are placed again; a missing file leaves the generic guide signs of placement.js.
+    let wanted = true;
+    try {
+      wanted = new URLSearchParams(globalThis.location ? globalThis.location.search : '').get('hwsigns') !== '0';
+    } catch { /* no location: Node */ }
+    if (wanted && typeof fetch === 'function') {
+      try {
+        const res = await fetch(SIGNS_URL);
+        if (res.ok) {
+          const doc = await res.json();
+          if (doc && Array.isArray(doc.signs)) this.signIndex = new SignIndex(doc.signs);
+          for (const k of [...this.blocks.keys()]) this._queueBlock(k); // blocks announced while the file loaded
+        }
+      } catch (err) {
+        console.warn('props: no highway sign data', err && err.message);
+      }
+    }
     // blocks that were announced before this system existed
     const roads = game.world.roads;
     if (roads && roads.edges) {
@@ -253,6 +288,13 @@ class PropSystem {
         landclassAt: (x, z) => world.landclassAt(x, z),
         edgesAt: (id) => (roads.edgesAt ? roads.edgesAt(id) : null),
         carriageway: carriagewayTester(edges),
+        signs: this.signIndex,
+        probe: this.signIndex ? roadProbe(edges) : null,
+        signTaken: (id, testOnly) => {
+          if (this.signOwner.has(id)) return true;
+          if (!testOnly) this.signOwner.set(id, blk.key);
+          return false;
+        },
         signalOffset,
         approachGroup: (node, edge) => approachGroup(roads, node, edge),
       },
@@ -310,6 +352,7 @@ class PropSystem {
     if (!blk) return;
     this.blocks.delete(key);
     this.signals.remove(key);
+    for (const [id, owner] of this.signOwner) if (owner === key) this.signOwner.delete(id);
     const i = this._pendingBlocks.indexOf(blk);
     if (i >= 0) this._pendingBlocks.splice(i, 1);
     for (const cell of blk.cells.values()) {
@@ -327,14 +370,40 @@ class PropSystem {
     this._decalsDirty = true;
   }
 
+  /**
+   * Data-driven signs are placed with the edges of their own block only; a post that turns out to stand on a
+   * carriageway or sidewalk of a neighbouring block is dropped here, once per cell, when its meshes are first
+   * built (every road block around is loaded by then).
+   */
+  _checkRoads(cell) {
+    cell.roadChecked = true;
+    const roads = this.game.world.roads;
+    if (!roads || typeof roads.surfaceAt !== 'function') return;
+    const out = this._surf || (this._surf = {});
+    for (const pr of cell.props) {
+      if (pr.sid === undefined || pr.skip) continue;
+      const cs = Math.cos(pr.yaw), sn = Math.sin(pr.yaw);
+      for (const c of [pr.c, pr.c2]) {
+        if (!c) continue;
+        const x = pr.x + c[3] * cs - c[4] * sn, z = pr.z + c[3] * sn + c[4] * cs;
+        if (roads.surfaceAt(x, z, pr.ry + 1, out) && out.y > pr.ry - 2.5) {
+          pr.skip = true;
+          this.counts.dropped++;
+          break;
+        }
+      }
+    }
+  }
+
   // ------------------------------------------------------------------------------------- cell geometry
   _buildKind(cell, k) {
+    if (k === K_NEAR && !cell.roadChecked) this._checkRoads(cell);
     const far = k === K_FAR;
     const batch = far ? this.far : this.near;
     const w = far ? this.wFar : this.wNear;
     w.reset();
     w.origin(cell.ox, 0, cell.oz);
-    const st = { chunks: [], ranges: [], slots: [], texts: [], visible: false, tris: 0 };
+    const st = { chunks: [], ranges: [], slots: [], texts: [], faces: [], visible: false, tris: 0 };
     const props = cell.props;
     for (let i = 0; i < props.length; i++) {
       const pr = props[i];
@@ -368,7 +437,21 @@ class PropSystem {
           if (o.text2) st.texts.push(pr.text2);
         }
       }
-      const fn = MODELS[model];
+      if (k === K_NEAR && pr.face) {
+        // data-driven sign: its whole face comes from the sign atlas (blank panel when the atlas is full)
+        const uv = this.signs.acquire(pr.face);
+        if (uv) st.faces.push(pr.face);
+        if (pr.t === T.HWGUIDE) {
+          o = { ...o, p: { ...o.p, face: uv } };
+          if (pr.face2) {
+            const uv2 = this.signs.acquire(pr.face2);
+            if (uv2) st.faces.push(pr.face2);
+            o.p2 = { ...o.p2, face: uv2 };
+          }
+        } else o = { ...o, face: uv };
+        pr.oBuilt = o;
+      }
+      const fn = ALL_MODELS[model];
       let m = w.mark();
       w.place(pr.x, pr.y, pr.z, pr.yaw);
       if (pr.tilt) w.tilt(pr.tilt);
@@ -400,7 +483,14 @@ class PropSystem {
       this.text.dirty = false;
       this.textTex.needsUpdate = true;
     }
+    if (this.signs.dirty && this._signT <= 0) this._uploadSigns();
     cell.kinds[k] = st;
+  }
+
+  _uploadSigns() {
+    this.signs.dirty = false;
+    this.signTex.needsUpdate = true;
+    this._signT = SIGN_UPLOAD_INTERVAL;
   }
 
   _freeKind(cell, k) {
@@ -409,6 +499,7 @@ class PropSystem {
     const batch = k === K_FAR ? this.far : this.near;
     for (const s of st.slots) if (s >= 0) batch.release(s);
     for (const name of st.texts) this.text.release(name);
+    for (const spec of st.faces) this.signs.release(spec);
     if (st.visible) this._decalsDirty = true;
     cell.kinds[k] = null;
   }
@@ -805,7 +896,7 @@ class PropSystem {
     this._decalsDirty = true;
     const dx = v.vel.x / sp, dz = v.vel.z / sp;
     const tall = pr.c[2] > 1.6;
-    this.falling.spawn(pr, MODEL_OF[pr.t], pr.o, dx, dz, sp, tall, pr.t === T.HYDRANT);
+    this.falling.spawn(pr, MODEL_OF[pr.t], pr.oBuilt || pr.o, dx, dz, sp, tall, pr.t === T.HYDRANT);
     const game = this.game;
     const fxs = game.systems.fx;
     if (fxs && fxs.emit) {
@@ -862,6 +953,8 @@ class PropSystem {
       this._applyVisibility(cell);
     }
     this.counts.placeMs = performance.now() - t0;
+    if (this._signT > 0) this._signT -= dt;
+    else if (this.signs.dirty) this._uploadSigns();
     // 4. knock-down + falling copies
     this._knockTest();
     this.falling.update(dt);
@@ -880,6 +973,7 @@ class PropSystem {
       decalQuads: c.decalQuads, jobs: Math.max(0, (this._jobs.length - (this._jobI || 0)) / 2),
       knocked: c.knocked, falling: this.falling ? this.falling.count : 0, droppedByBuildings: c.dropped,
       slotFail: c.slotFail, textFull: this.text ? this.text.full : 0, ms: +c.placeMs.toFixed(2),
+      signRecords: this.signIndex ? this.signIndex.count : 0, signsPlaced: this.signOwner.size, signFull: this.signs ? this.signs.full : 0,
     };
   }
 
@@ -901,6 +995,7 @@ class PropSystem {
     this.decalMaterial?.dispose();
     this.atlasTex?.dispose();
     this.textTex?.dispose();
+    this.signTex?.dispose();
   }
 }
 

@@ -99,6 +99,10 @@ function mulberry32(seed) {
 const S = { x: 0, y: 0, z: 0, yaw: 0 };
 const G = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, edge: null };
 const W = new Float64Array(16); // route weights
+const WT = new Float64Array(16); // turn angle of each candidate (rad, + = right)
+const WS = new Int8Array(16); // lane shift of each candidate at a fork (next lane = lane - shift)
+const WO = new Uint8Array(16); // 1: that fork branch is out of reach from the car's lane
+const FORK_LC = 70; // m of road a driver needs per lane change before a fork
 let bestGap = 0;
 let bestV = 0;
 let bestCar = null;
@@ -137,7 +141,7 @@ function makeCar(slot, vec3, sim) {
     info2: null, di2: 0, dSec: 0, dSec0: 0, latSec: 0,
     // ---- plan for the end of the current edge
     nEdge: null, nInfo: null, nDir: 1, nLat: 0, r1: 0, r2: 0, stopD: 0, turn: 0, turnSide: 0, turnV: 99, nV: 99,
-    needMin: 0, needMax: 0, node: null, quad: 0, ctl: 0, stopDone: false, stopT: 0, waitT: 0, replanned: false, waiting: false,
+    needMin: 0, needMax: 0, nShift: 0, fork: false, node: null, quad: 0, ctl: 0, stopDone: false, stopT: 0, waitT: 0, replanned: false, waiting: false,
     // ---- turn in progress
     inTurn: false, u: 0, tLen: 1, tR1: 0, tR2: 0, tV: 99, tSide: 0, tNode: null, tQuad: 0, tLeft: false, xNode: null,
     bz: new Float64Array(8), ty0: 0, ty1: 0,
@@ -191,6 +195,14 @@ function makeInfo(edge) {
     hdgA: Math.atan2(p[3] - p[0], -(p[5] - p[2])), // A->B heading at A
     hdgB: Math.atan2(p[n * 3 - 3] - p[n * 3 - 6], -(p[n * 3 - 1] - p[n * 3 - 4])), // A->B heading at B
   };
+}
+
+/** Lane on the planned next edge (lanes2 lanes) for a car that leaves its edge in `lane`. */
+function nextLane(c, lane, lanes2) {
+  if (c.turnSide > 0) return lanes2 - 1;
+  if (c.turnSide < 0) return 0;
+  const l = lane - c.nShift;
+  return l < 0 ? 0 : l > lanes2 - 1 ? lanes2 - 1 : l;
 }
 
 function removeFrom(list, c) {
@@ -453,8 +465,41 @@ export class TrafficSim {
       if (c.heavy && e2.cls >= 5) w *= 0.1;
       if (at >= 0.9 && lanes > 1 && c.lane !== (turn > 0 ? lanes - 1 : 0) && remaining < 90) w *= 0.02;
       W[j] = w;
-      total += w;
+      WT[j] = turn;
+      WS[j] = 0;
     }
+    // A fork: two or more continuations that are not turns (motorway splits into mainline + ramp). The lanes of
+    // the approach belong to the branches by side: the leftmost branch takes the left lanes, the rightmost one the
+    // right lanes (lane index shifted by lanes - its own lanes). Before, every branch took the left lanes, so a car
+    // in a right lane heading for the mainline of a 4 -> 2 + ramp split had to cross two lanes on the last metres
+    // and stopped dead in its lane when it could not ("my lane ends"). A driver also prefers the branch its lane
+    // leads to when there is no room left to change.
+    let fork = 0;
+    for (let j = 0; j < count; j++) if (W[j] > 0 && Math.abs(WT[j]) < 0.9) fork++;
+    fork = fork >= 2 && lanes > 1 ? 1 : 0;
+    if (fork) {
+      let fits = false; // some branch takes the lane the car is in
+      for (let j = 0; j < count; j++) {
+        if (!(W[j] > 0) || Math.abs(WT[j]) >= 0.9) continue;
+        const e2 = node.edges[j];
+        const l2 = node.out[j] > 0 ? e2.lanesF : e2.lanesB;
+        let toLeft = 0, toRight = 0; // sibling branches on either side of this one
+        for (let k = 0; k < count; k++) {
+          if (k === j || !(W[k] > 0) || Math.abs(WT[k]) >= 0.9) continue;
+          if (WT[k] < WT[j]) toLeft++;
+          else toRight++;
+        }
+        const sh = toLeft === 0 ? 0 : toRight === 0 ? lanes - l2 : (lanes - l2) >> 1;
+        WS[j] = sh;
+        const lo = Math.max(0, sh), hi = Math.min(lanes, sh + l2) - 1;
+        const off = c.lane < lo ? lo - c.lane : c.lane > hi ? c.lane - hi : 0;
+        WO[j] = off > 0 && remaining < off * FORK_LC ? 1 : 0;
+        if (off === 0) fits = true;
+      }
+      // out of reach: unlikely at first, and never once the car is at the fork in a lane that leads somewhere else
+      for (let j = 0; j < count; j++) if (W[j] > 0 && Math.abs(WT[j]) < 0.9 && WO[j]) W[j] *= straightOnly && fits ? 0 : 0.02;
+    }
+    for (let j = 0; j < count; j++) total += W[j];
     if (!(total > 0)) {
       if (straightOnly) return; // keep the existing plan
       c.nEdge = null;
@@ -465,6 +510,8 @@ export class TrafficSim {
       c.turnV = c.nV = 99;
       c.needMin = 0;
       c.needMax = lanes - 1;
+      c.nShift = 0;
+      c.fork = false;
       return;
     }
     let pick = this.rand() * total;
@@ -484,17 +531,18 @@ export class TrafficSim {
     c.nDir = dir2;
     c.turn = turn;
     c.turnSide = at < 0.9 ? 0 : turn > 0 ? 1 : -1;
+    c.nShift = c.turnSide === 0 ? WS[j] : 0;
+    c.fork = fork === 1 && c.turnSide === 0;
     c.r1 = Math.min((dir > 0 ? e.trimB : e.trimA) || 0, e.len * 0.45);
     c.r2 = Math.min((dir2 > 0 ? e2.trimA : e2.trimB) || 0, e2.len * 0.45);
     c.stopD = e.len - c.r1;
     if (c.turnSide > 0) c.needMin = c.needMax = lanes - 1;
     else if (c.turnSide < 0) c.needMin = c.needMax = 0;
     else {
-      c.needMin = 0;
-      c.needMax = Math.min(lanes, lanes2) - 1;
+      c.needMin = Math.max(0, c.nShift);
+      c.needMax = Math.min(lanes, c.nShift + lanes2) - 1;
     }
-    const nl = c.turnSide > 0 ? lanes2 - 1 : c.turnSide < 0 ? 0 : Math.min(c.lane, lanes2 - 1);
-    c.nLat = roads.laneOffset(e2, dir2, nl);
+    c.nLat = roads.laneOffset(e2, dir2, nextLane(c, c.lane, lanes2));
     if (at > 0.12) {
       const chord = Math.max(c.r1 + c.r2, 7);
       c.turnV = clamp(Math.sqrt((A_LAT_TURN * chord * 0.5) / Math.sin(Math.min(at, PI * 0.9) / 2)), 2.5, 40);
@@ -876,7 +924,7 @@ export class TrafficSim {
     c.latT = bestLat;
     if (c.nEdge && c.turnSide === 0) {
       const l2 = c.nDir > 0 ? c.nEdge.lanesF : c.nEdge.lanesB;
-      c.nLat = this.roads.laneOffset(c.nEdge, c.nDir, Math.min(bestL, l2 - 1));
+      c.nLat = this.roads.laneOffset(c.nEdge, c.nDir, nextLane(c, bestL, l2));
     }
     c.latHold = 0.5; // indicate first, then move
     c.lcCool = 3.5 + this.rand() * 4;
@@ -1167,10 +1215,10 @@ export class TrafficSim {
         const zone = c.r1 + c.r2 > 1.5;
         const distLine = (zone ? c.stopD : e.len) - front;
         const lanes = c.dir > 0 ? e.lanesF : e.lanesB;
-        if (c.turnSide !== 0 && !c.replanned && lanes > 1 && distLine < 28 && (c.lane < c.needMin || c.lane > c.needMax)) {
-          this._plan(c, true); // not in the turning lane: go straight instead
+        if ((c.turnSide !== 0 || c.fork) && !c.replanned && lanes > 1 && distLine < (c.fork ? Math.max(28, v * 2.5) : 28) && (c.lane < c.needMin || c.lane > c.needMax)) {
+          this._plan(c, true); // not in the turning lane: go straight instead (at a fork: take the branch of my lane)
         }
-        if (c.lane > c.needMax && c.turnSide === 0) enter = false; // my lane ends: merge first
+        if ((c.lane > c.needMax || c.lane < c.needMin) && c.turnSide === 0) enter = false; // my lane ends: merge first
         else if (c.ctl !== CTL_NONE && distLine < Math.max(45, v * 5)) {
           if (c.ctl === CTL_STOP && !c.stopDone && distLine < 3.5 && v < 0.3) {
             c.stopT += dt;
@@ -1324,7 +1372,7 @@ export class TrafficSim {
     if (c.xNode) c.xNode.inside.push(c);
     const roads = this.roads;
     const lanes2 = dir2 > 0 ? e2.lanesF : e2.lanesB;
-    const nl = c.turnSide > 0 ? lanes2 - 1 : c.turnSide < 0 ? 0 : Math.min(c.lane, lanes2 - 1);
+    const nl = nextLane(c, c.lane, lanes2);
     const lat2 = roads.laneOffset(e2, dir2, nl);
     roads.sample(e2, dir2 > 0 ? c.r2 : e2.len - c.r2, S);
     const h3 = dir2 > 0 ? S.yaw : S.yaw + PI;
@@ -1414,7 +1462,7 @@ export class TrafficSim {
     c.di = dir2 > 0 ? 0 : 1;
     c.info.lists[c.di].push(c);
     c.d = over;
-    c.lane = c.turnSide > 0 ? lanes2 - 1 : c.turnSide < 0 ? 0 : Math.min(c.lane, lanes2 - 1);
+    c.lane = nextLane(c, c.lane, lanes2);
     c.latT = this.roads.laneOffset(e2, dir2, c.lane);
     c.dodge = false;
     this._plan(c, false);

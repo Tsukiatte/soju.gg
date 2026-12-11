@@ -244,7 +244,7 @@ void main() {
         col *= 0.55;
         glow = TUBE_LAMP * 1.25 * lamp;
       } else col *= 0.7 + 0.25 * pool;
-    } else col *= 1.25 + 0.9 * pool;             // asphalt is dark: pools of light under the lamps
+    } else col *= mix(1.0, 1.25 + 0.9 * pool, lampK); // asphalt is dark: pools of light under the lamps, fading in with them
   }
 
   col *= vShade;

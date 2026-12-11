@@ -181,6 +181,7 @@ function construct(ctx, far) {
   // arch springing blocks / columns on the main piers (see springs())
   const probe = roadProbe(ctx);
   for (const q of springs(ctx, D, crest, probe)) {
+    if (far && q.w === COL_T) continue; // 2.6 m columns are sub-pixel beyond the LOD distance
     b.save().translate(q.x, 0, q.z).rotateY(D.angle);
     b.box(0, q.g - 4, 0, q.w, q.top - q.g + 4, q.d, CONCRETE, { taper: [0.9, 1] });
     b.restore();
@@ -248,6 +249,11 @@ function construct(ctx, far) {
     for (const side of [-1, 1]) {
       const t = side < 0 ? a.l - 0.45 : a.r + 0.45;
       if (s > s0 - 2 && s < s1 + 2) continue; // the arch carries no lamp posts
+      // no pole over a ramp passing under / beside the slab edge within headroom (the pole reaches 1.1 m down)
+      if (probe && [-0.4, 0, 0.4].some((dt) => {
+        const q = D.P(s, t + dt, 0);
+        return probe(q[0], q[2], a.y + 1) > a.y - 1.1 - HEADROOM;
+      })) continue;
       const p = D.P(s, t, a.y);
       const arm = D.P(s, t - side * 2.3, a.y + 10.5);
       if (!far) {

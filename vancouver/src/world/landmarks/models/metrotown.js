@@ -9,9 +9,38 @@
 // the notch at the origin (LiDAR p50 20.8 m, p90 21.7 m => 22 m), grown the same way. Signature details: rows of ridge skylights over the concourses (the mall
 // axis runs at bearing 124 deg), glazed entrance fronts, roof plant, a lit entrance pylon on the
 // Kingsway side. The Metrotower offices and condo towers around it are separate generic buildings.
+//
+// Street-level pass (htp_mla): plain block-letter METROPOLIS AT METROTOWN signs on the station-loop
+// canopy, on the corner pylon (both faces), over the Central Boulevard and Bennett Street entrances
+// and on the Kingsway-side wall; glazed entrance vestibules under canopies at door height (the loop
+// canopy is the one vehicles pass under, 5.6 m); the glass entrance fronts are real bays standing on
+// the ground; a blank cinema wall on the tall hall (CINEMA), MARKET and FOOD COURT on anchor walls and
+// blue P signs on the service-road walls by the parkades. Wall ends below come from
+// tools/htp_mla_walls.mjs (each wall's nearest road in front). No tenant brands, no logo artwork.
 import { Builder, polyCollider } from '../kit.js';
+import { addText, addTextOnWall, wallFrame } from '../lettering.js';
 
 export const id = 'metrotown';
+const DEG = Math.PI / 180;
+const NAME = 'METROPOLIS AT METROTOWN';
+const LETTER = 0xf4f1e8;
+const SIGN_BLUE = 0x1f4f9c;
+const WALL_LETTER = 0x245b67; // dark teal letters on the cream walls
+const WALL_GLOW = [0.85, 0.95, 1.0];
+const FRAME = 0x58606a;
+const CANOPY_C = 0xe9e6de;
+const CANOPY_UNDER = 0xbdb8ad;
+const SIGN = { frame: FRAME, glass: 0x9cc0d0, canopy: CANOPY_C, under: CANOPY_UNDER, band: 0x2f6672, text: LETTER, glow: [1.0, 0.9, 0.7] };
+// [a, c] wall ends seen from outside (a on the left), from tools/htp_mla_walls.mjs
+const W_CENTRAL = [[-39.4, 183.9], [-7.7, 206.1]]; // faces Central Boulevard (SW)
+const W_CENTRAL2 = [[-73.7, 164.5], [-44.1, 184.6]];
+const W_BENNETT = [[177.6, 111.1], [236.2, 110.7]]; // faces Bennett Street (S)
+const W_KINGSWAY = [[-37.5, -158.1], [-114.5, -211.3]]; // faces NE towards Kingsway over the service road
+const W_FOOD = [[4.1, 188.5], [76.2, 85.6]]; // long SE wall on the service road
+const W_MARKET = [[162.3, -67.7], [106.4, -106.3]];
+const W_CINEMA = [[-69, 109.5], [-31.2, 53.9]]; // the tall hall's SE wall (HALL edge 15)
+const P_WALLS = [[[195.8, -43.8], [162.3, -67.7], 0], [[17.2, -15.4], [60.5, -74.1], 18], [[-150.5, -160.3], [-178.2, -120.7], 0]];
+const LOOP_SIGN = [[-232.4, 46.9], [-210.3, 62.4]]; // canopy edge facing the station loop
 
 const CREAM = 0xd9ceb6;
 const CREAM_DARK = 0xb9ad96;
@@ -156,6 +185,81 @@ function mallWalls(b, y0, y1, color) {
   }
 }
 
+/** lowest and highest ground on the segment a -> c, and on the same segment moved `out` m along (nx, nz) */
+function groundSpan(ctx, a, c, nx = 0, nz = 0, out = 0) {
+  let lo = 1e9;
+  let hi = -1e9;
+  for (const o of out ? [0, out] : [0]) {
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const g = ctx.heightAt(a[0] + (c[0] - a[0]) * t + nx * o, a[1] + (c[1] - a[1]) * t + nz * o);
+      lo = Math.min(lo, g);
+      hi = Math.max(hi, g);
+    }
+  }
+  return [lo, hi];
+}
+
+/**
+ * Entrance on the wall a -> c (ends seen from outside, a on the left): a glazed vestibule `vd` m deep and
+ * `vw` wide standing on the ground, a canopy `out` m deep whose underside is `clear` m over the highest
+ * ground in front, and with o.text a lit sign band on the canopy's front edge. Frame inside: the wall is
+ * the plane z = 0, outside is -z.
+ */
+function entrance(b, ctx, a, c, o) {
+  const f = wallFrame(a, c);
+  const C = o.colors;
+  const w = Math.min(o.w ?? 16, f.length - 1);
+  const vw = Math.min(o.vw ?? 9, w - 1);
+  const vd = o.vd ?? 1.4;
+  const out = o.out ?? 4;
+  const along = o.along ?? 0;
+  const cx = f.x + f.tx * along;
+  const cz = f.z + f.tz * along;
+  const a2 = [cx - (f.tx * w) / 2, cz - (f.tz * w) / 2];
+  const c2 = [cx + (f.tx * w) / 2, cz + (f.tz * w) / 2];
+  const [lo, hi] = groundSpan(ctx, a2, c2, f.nx, f.nz, out);
+  const doorTop = hi + 3.4;
+  const hc = hi + (o.clear ?? 4.4);
+  b.save().translate(cx, 0, cz).yaw(f.facing * DEG);
+  b.box(0, lo - 1, (0.3 - vd) / 2, vw, doorTop + 0.5 - (lo - 1), vd + 0.3, C.frame);
+  b.windowWall([vw / 2 - 0.3, -vd], [-(vw / 2 - 0.3), -vd], hi + 0.05, doorTop, C.glass, {
+    style: 'curtain', cols: Math.max(2, Math.round(vw / 1.5)), rows: 2, lit: 0.95, night: C.glow });
+  b.box(0, hc, (0.3 - out) / 2, w, 0.45, out + 0.3, C.canopy, { bottom: C.under });
+  if (o.text) {
+    const bh = o.bandH ?? 1.5;
+    const zf = -out + 0.15;
+    b.box(0, hc + 0.35, zf + 0.2, w - 0.4, bh, 0.4, C.band);
+    addText(b, o.text, { x: 0, y: hc + 0.35 + bh / 2, z: zf, facing: 0, height: o.cap ?? Math.min(1, bh - 0.45),
+      maxWidth: w - 1.4, color: C.text, glow: true });
+  }
+  b.light(0, hc - 0.5, -out * 0.55, C.glow, 5);
+  b.restore();
+}
+
+/** name letters on the wall a -> c, `minY` over the highest ground along it and under `top` */
+function wallName(b, ctx, a, c, text, o) {
+  const [, hi] = groundSpan(ctx, a, c);
+  const y0 = hi + (o.minY ?? 5);
+  const h = Math.min(o.height ?? 2, o.top - 0.4 - y0);
+  if (h < 0.8) return;
+  addTextOnWall(b, text, a, c, { y: y0 + h / 2, height: h, color: o.color ?? WALL_LETTER, glow: WALL_GLOW, along: o.along ?? 0,
+    margin: o.margin ?? 3, proud: o.proud ?? 0.1 });
+}
+
+/** blue parking sign on the wall a -> c, `along` m from its middle, about 6 m over the ground and under `top` */
+function pSign(b, ctx, a, c, along, top) {
+  const f = wallFrame(a, c);
+  const x = f.x + f.tx * along;
+  const z = f.z + f.tz * along;
+  const g = Math.max(ctx.heightAt(x - f.tx, z - f.tz), ctx.heightAt(x + f.tx, z + f.tz));
+  const y = Math.max(g + 4.5, Math.min(g + 5.4, top - 2.9));
+  b.save().translate(x, 0, z).yaw(f.facing * DEG);
+  b.box(0, y, -0.15, 2.6, 2.6, 0.6, SIGN_BLUE);
+  addText(b, 'P', { x: 0, y: y + 1.3, z: -0.45, facing: 0, height: 1.8, color: LETTER, glow: true });
+  b.restore();
+}
+
 function footY(ctx) {
   let m = 0;
   for (let i = 0; i < MALL.length; i += 3) m = Math.min(m, ctx.heightAt(MALL[i][0], MALL[i][1]));
@@ -193,21 +297,67 @@ function construct(ctx, far) {
   for (const [x, z] of CANOPY) cg = Math.max(cg, ctx.heightAt(x, z));
   b.prism(CANOPY, cg + CANOPY_CLEAR, cg + CANOPY_CLEAR + 0.5, CREAM_DARK, { top: ROOF, bottom: CREAM });
   if (!far) {
-    // shop-front glazing at street level and the glass entrance fronts
-    b.windowRing(HALL, 5, hr - FASCIA - 1, CREAM, { style: 'ribbon', bay: 3.5, lit: 0.45, minLen: 10, seed: 7 });
+    // ribbon windows on the hall, except its blank cinema wall (edge 15) and the edge over the mall roof
+    const hallCcw = HALL.reduce((s, q, i) => s + q[0] * HALL[(i + 1) % HALL.length][1] - HALL[(i + 1) % HALL.length][0] * q[1], 0) < 0;
+    for (let i = 0; i < HALL.length; i++) {
+      if (i === 15 || i === 16) continue;
+      const q0 = HALL[i];
+      const q1 = HALL[(i + 1) % HALL.length];
+      const len = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]);
+      if (len < 10) continue;
+      b.windowWall(hallCcw ? q0 : q1, hallCcw ? q1 : q0, 5, hr - FASCIA - 1, CREAM, { style: 'ribbon', cols: Math.max(1, Math.round(len / 3.5)), lit: 0.45, seed: 7 + i });
+    }
+    // the glass entrance fronts: shallow glazed bays standing on the ground in front of the wall
     for (const [p0, p1] of ENTRANCES) {
       const [a, e] = outward(p0, p1);
-      b.windowWall(a, e, 0.5, Math.min(mr - FASCIA - 0.6, 10), GLASS, { style: 'curtain', rows: 3, lit: 0.85, offset: 0.7, night: ENTRY_GLOW });
+      const fr = wallFrame(a, e);
+      const [lo, hi] = groundSpan(ctx, a, e);
+      const top = Math.min(mr - FASCIA - 0.6, hi + 9.5);
+      b.save().translate(fr.x, 0, fr.z).yaw(fr.facing * DEG);
+      b.box(0, lo - 1, -0.4, fr.length, top + 0.4 - (lo - 1), 2.2, FRAME, { top: CREAM_DARK });
+      b.windowWall([fr.length / 2 - 0.3, -1.5], [-(fr.length / 2 - 0.3), -1.5], hi + 0.1, top, GLASS, {
+        style: 'curtain', cols: Math.max(2, Math.round(fr.length / 2.2)), rows: 3, lit: 0.85, night: ENTRY_GLOW });
+      b.restore();
     }
     // roof plant
     for (const [x, z, w, d] of [[-150, -120, 14, 9], [-60, -60, 10, 10], [70, 70, 12, 8], [230, 70, 16, 10], [-200, -10, 10, 8], [120, -60, 9, 12]]) {
       if (inside(MALL, x, z)) b.box(x, mr, z, w, 2.6, d, PLANT, { rotY: AXIS });
     }
+    // entrances with canopies at door height and the name over them
+    entrance(b, ctx, ...W_CENTRAL, { colors: SIGN, w: 26, vw: 11, out: 4, text: NAME, bandH: 1.7, cap: 1.05 });
+    entrance(b, ctx, ...W_CENTRAL2, { colors: SIGN, w: 14, vw: 8, out: 3.5 });
+    entrance(b, ctx, ...W_BENNETT, { colors: SIGN, w: 28, vw: 12, out: 4, text: NAME, bandH: 1.7, cap: 1.05, along: -6 });
+    entrance(b, ctx, ...W_FOOD, { colors: SIGN, w: 20, vw: 10, out: 3.5, text: 'FOOD COURT', bandH: 1.6, cap: 1.0, along: -20 });
+    entrance(b, ctx, ...W_KINGSWAY, { colors: SIGN, w: 18, vw: 10, out: 3.5, along: 22 });
+    // big name on the Kingsway-side wall, words on the anchor walls
+    wallName(b, ctx, ...W_KINGSWAY, NAME, { top: mr - FASCIA, minY: 5.4, height: 2.2, along: -14 });
+    wallName(b, ctx, ...W_MARKET, 'MARKET', { top: mr - FASCIA, minY: 5, height: 2.2 });
+    wallName(b, ctx, ...W_CINEMA, 'CINEMA', { top: hr - FASCIA, minY: 9, height: 3.4, along: 6 });
+    for (const [a, c, along] of P_WALLS) pSign(b, ctx, a, c, along, mr - FASCIA);
+    // name band on the loop canopy, set 0.15 m back from its edge
+    {
+      const fr = wallFrame(...LOOP_SIGN);
+      let cg0 = -1e9;
+      for (const [x, z] of CANOPY) cg0 = Math.max(cg0, ctx.heightAt(x, z));
+      const y = cg0 + CANOPY_CLEAR + 0.4;
+      b.save().translate(fr.x, 0, fr.z).yaw(fr.facing * DEG);
+      b.box(0, y, 0.35, fr.length - 2, 1.7, 0.4, SIGN.band);
+      addText(b, NAME, { x: 0, y: y + 0.85, z: 0.15, facing: 0, height: 1.05, maxWidth: fr.length - 3.5, color: LETTER, glow: true });
+      b.restore();
+    }
   }
-  // entrance pylon: a tall teal blade with a lit glass top
+  // corner pylon: a tall teal blade with a wide lit name panel near the top and a glass crown
   const p = PYLON;
-  b.box(p.x, foot, p.z, 4, p.h - foot, 1.6, TEAL);
+  b.box(p.x, foot, p.z, 4, p.h - 8 - foot, 1.6, TEAL);
+  b.box(p.x, p.h - 8, p.z, 8, 7.6, 1.6, SIGN.band);
+  b.box(p.x, p.h - 0.4, p.z, 4, 0.4, 1.6, TEAL);
   b.box(p.x, p.h, p.z, 4.6, 4, 2.2, GLASS, { emissive: ENTRY_GLOW });
+  if (!far) {
+    for (const fc of [0, 180]) {
+      addText(b, 'METROPOLIS\nAT\nMETROTOWN', { x: p.x, y: p.h - 4.2, z: p.z + (fc ? 0.8 : -0.8), facing: fc, height: 0.95,
+        maxWidth: 7.2, color: LETTER, glow: true });
+    }
+  }
   b.bakeAO({ ground: 0, height: 8, base: 0.72 });
 
   // ridge skylights over the concourses, glowing at night
@@ -229,7 +379,7 @@ export function build(ctx) {
   return construct(ctx, false);
 }
 
-export const lod = { distance: 1100, far: (ctx) => construct(ctx, true) };
+export const lod = { distance: 800, far: (ctx) => construct(ctx, true) };
 
 /** rebuilt when the terrain under the slope arrives */
 export function signature(ctx) {

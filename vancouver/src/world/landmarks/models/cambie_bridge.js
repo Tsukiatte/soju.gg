@@ -8,11 +8,13 @@
 // (deckModel) and the sampled length stops short of the ramps. Main span: the middle of the longest
 // run over water (False Creek); span length is an estimate from photos (no drawings at hand).
 //
-// Deck window: at both ends the bridge edges fork and the "Cambie Street Ramp" (north) and the West 2nd
-// ramp (south) run beside and under the slab edges, lower than the deck: the box girder would cut through
-// their lanes. deckWindow() hands the shared builder only the conflict-free run of the deck (no other road
-// or sidewalk beside the slab or under the girders within headroom). The girder is 2.45 m deep (was 2.6)
-// so it clears the sidewalk of the West 1st Avenue ramp under the south approach by 5 m.
+// Deck window: at both ends the bridge edges fork and the "Cambie Street Ramp" (north) and the West 2nd /
+// West 1st ramps (south) run beside and under the slab edges, lower than the deck or level with it: the box
+// girder cut through their lanes and lamp poles stood in them. deckWindow() hands the shared builder only the
+// run of the deck with no other road under the girders within headroom, and the lamp standards are drawn here
+// (same design), each one only where its pole stands clear of every other road and sidewalk, merged into the
+// builder's mesh (still one body + one sprite batch). Girder depth 2.45 m (+2.75 m haunch: same 5.2 m at the
+// main piers as before).
 import { Builder, merge } from '../kit.js';
 import { girderBridge } from './_girder_bridge.js';
 import { deckModel } from './_cable_stayed.js';

@@ -20,6 +20,7 @@ const SYSTEMS = [
   ['landmarks', './world/landmarks/index.js'],
   ['life', './world/life.js'], // ships, planes, birds, pedestrians, night lights
   ['transit', './world/transit.js'], // SkyTrain guideways, stations and trains
+  ['poi', './world/poi.js'], // school / hospital / park / mall name signs, school zones, city-limit boards
   ['player', './vehicle/player.js'],
   ['traffic', './traffic/traffic.js'],
   ['score', './traffic/score.js'], // near-miss / cut-up scoring
@@ -37,7 +38,7 @@ const SYSTEMS = [
 
 const LABELS = { profile: 'save data', sky: 'sky', terrain: 'terrain', water: 'water', roads: 'roads',
   buildings: 'buildings', trees: 'trees', props: 'street furniture', landmarks: 'landmarks', life: 'city life',
-  transit: 'SkyTrain', player: 'your car', traffic: 'traffic', score: 'scoring', race: 'races', fx: 'effects',
+  transit: 'SkyTrain', poi: 'place signs', player: 'your car', traffic: 'traffic', score: 'scoring', race: 'races', fx: 'effects',
   net: 'multiplayer', cameras: 'cameras', audio: 'audio', ui: 'menus', garage: 'garage', extras: 'postcards',
   activities: 'activities', flycam: 'camera' };
 

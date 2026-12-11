@@ -15,8 +15,16 @@
 // carriageways to glass entrance pavilions on the kerbs. Everything is placed on the station frame
 // read from game.systems.transit (fallback: data/rail.json "Brentwood Town Centre"), and the
 // pavilions step away from any road surface so nothing stands on the driving lanes.
+//
+// Street-level pass (htp_mla): THE AMAZING BRENTWOOD in plain block letters on a sign panel over
+// Willingdon Avenue, on the Lougheed frontage, on a parapet at the head of the grand stair facing the
+// plaza and the station, and on the corner entrance canopy; glazed entrance vestibules under canopies
+// at door height on Willingdon; a row of ridge skylights along the mall spine, rooftop plant, blue P
+// signs at the parkade side on Brentwood Boulevard and Halifax Way, MARKET on the north wall. Wall ends
+// from tools/htp_mla_walls.mjs. No tenant brands, no logo artwork.
 import { Builder, polyCollider, boxCollider } from '../kit.js';
 import { pathRight } from '../../mesh/railMesh.js';
+import { addText, wallFrame } from '../lettering.js';
 
 export const id = 'amazing_brentwood';
 
@@ -38,6 +46,19 @@ const BEACON_RED = [1.0, 0.12, 0.08];
 const STATION_GLOW = [1.0, 0.88, 0.66];
 
 const PODIUM_TOP = 18;
+const DEG = Math.PI / 180;
+const NAME = 'THE AMAZING BRENTWOOD';
+const LETTER = 0xf4f4f0;
+const PANEL = 0x2b3640;
+const SIGN_BLUE = 0x1f4f9c;
+const SIGN = { frame: 0x56616a, glass: 0x8fb6c4, canopy: WHITE, under: 0xc4c8c8, band: PANEL, text: LETTER, glow: [1.0, 0.9, 0.7] };
+// [a, c] wall ends seen from outside (a on the left), from tools/htp_mla_walls.mjs
+const W_WILLINGDON = [[-121.1, -48.4], [-121.2, 18.2]];
+const W_CORNER = [[-122.6, 34.9], [-108.6, 48.2]]; // Willingdon / Lougheed corner
+const W_LOUGHEED = [[-69.2, 2.9], [-52.2, -15.4]];
+const W_NORTH = [[-64.7, -75], [-103.1, -75.5]]; // service road on the north side
+const W_BLVD = [[13.5, -19.3], [-13.3, -45.5]]; // Brentwood Boulevard
+const SKY_LINE = [[-112, -40], [-92, -50], [-80, -58], [-40, -40], [-28, -30], [-15, -25], [-112, 8], [-112, -10], [-60, 0]];
 const BAND_STEP = 15; // m between balcony bands (about five floors)
 const BAND_OUT = 0.7; // m the band stands proud of the glass
 const BAND_H = 0.55;
@@ -112,6 +133,90 @@ function offset(poly, d) {
 function norm(x, z) {
   const l = Math.hypot(x, z) || 1;
   return [x / l, z / l];
+}
+
+/** lowest and highest ground on the segment a -> c, and on the same segment moved `out` m along (nx, nz) */
+function groundSpan(ctx, a, c, nx = 0, nz = 0, out = 0) {
+  let lo = 1e9;
+  let hi = -1e9;
+  for (const o of out ? [0, out] : [0]) {
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const g = ctx.heightAt(a[0] + (c[0] - a[0]) * t + nx * o, a[1] + (c[1] - a[1]) * t + nz * o);
+      lo = Math.min(lo, g);
+      hi = Math.max(hi, g);
+    }
+  }
+  return [lo, hi];
+}
+
+/**
+ * Entrance on the wall a -> c (ends seen from outside, a on the left): a glazed vestibule standing on the
+ * ground, a canopy `out` m deep with its underside `clear` m over the highest ground in front, and with
+ * o.text a lit sign band on the canopy's front edge. Frame inside: the wall is the plane z = 0, outside -z.
+ */
+function entrance(b, ctx, a, c, o) {
+  const f = wallFrame(a, c);
+  const C = o.colors;
+  const w = Math.min(o.w ?? 16, f.length - 1);
+  const vw = Math.min(o.vw ?? 9, w - 1);
+  const vd = o.vd ?? 1.4;
+  const out = o.out ?? 4;
+  const along = o.along ?? 0;
+  const cx = f.x + f.tx * along;
+  const cz = f.z + f.tz * along;
+  const a2 = [cx - (f.tx * w) / 2, cz - (f.tz * w) / 2];
+  const c2 = [cx + (f.tx * w) / 2, cz + (f.tz * w) / 2];
+  const [lo, hi] = groundSpan(ctx, a2, c2, f.nx, f.nz, out);
+  const doorTop = hi + 3.4;
+  const hc = hi + (o.clear ?? 4.4);
+  b.save().translate(cx, 0, cz).yaw(f.facing * DEG);
+  b.box(0, lo - 1, (0.3 - vd) / 2, vw, doorTop + 0.5 - (lo - 1), vd + 0.3, C.frame);
+  b.windowWall([vw / 2 - 0.3, -vd], [-(vw / 2 - 0.3), -vd], hi + 0.05, doorTop, C.glass, {
+    style: 'curtain', cols: Math.max(2, Math.round(vw / 1.5)), rows: 2, lit: 0.95, night: C.glow });
+  b.box(0, hc, (0.3 - out) / 2, w, 0.45, out + 0.3, C.canopy, { bottom: C.under });
+  if (o.text) {
+    const bh = o.bandH ?? 1.5;
+    const zf = -out + 0.15;
+    b.box(0, hc + 0.35, zf + 0.2, w - 0.4, bh, 0.4, C.band);
+    addText(b, o.text, { x: 0, y: hc + 0.35 + bh / 2, z: zf, facing: 0, height: o.cap ?? Math.min(1, bh - 0.45),
+      maxWidth: w - 1.4, color: C.text, glow: true });
+  }
+  b.light(0, hc - 0.5, -out * 0.55, C.glow, 5);
+  b.restore();
+}
+
+/** a dark sign panel standing 0.5 m proud of the wall a -> c with lit letters; o: { along, w, h, y (centre), cap } */
+function signPanel(b, a, c, text, o) {
+  const f = wallFrame(a, c);
+  const w = Math.min(o.w, f.length - 1);
+  b.save().translate(f.x + f.tx * (o.along ?? 0), 0, f.z + f.tz * (o.along ?? 0)).yaw(f.facing * DEG);
+  b.box(0, o.y - o.h / 2, -0.1, w, o.h, 0.8, o.panel ?? PANEL);
+  addText(b, text, { x: 0, y: o.y, z: -0.5, facing: 0, height: o.cap, maxWidth: w - 1.2, color: o.color ?? LETTER, glow: true });
+  b.restore();
+}
+
+/** blue parking sign on the wall a -> c, `along` m from its middle, about 6 m over the ground and under `top` */
+function pSign(b, ctx, a, c, along, top) {
+  const f = wallFrame(a, c);
+  const x = f.x + f.tx * along;
+  const z = f.z + f.tz * along;
+  const g = Math.max(ctx.heightAt(x - f.tx, z - f.tz), ctx.heightAt(x + f.tx, z + f.tz));
+  const y = Math.max(g + 4.5, Math.min(g + 5.4, top - 2.9));
+  b.save().translate(x, 0, z).yaw(f.facing * DEG);
+  b.box(0, y, -0.15, 2.6, 2.6, 0.6, SIGN_BLUE);
+  addText(b, 'P', { x: 0, y: y + 1.3, z: -0.45, facing: 0, height: 1.8, color: LETTER, glow: true });
+  b.restore();
+}
+
+function insidePoly(poly, x, z) {
+  let c = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
 }
 
 function footY(ctx) {
@@ -395,7 +500,34 @@ function construct(ctx, far) {
   }
   tower(b, ONE, PODIUM_TOP - 0.5, far, ctx);
   tower(b, TWO, foot, far, ctx);
-  plaza(b, ctx, foot);
+  const py = plaza(b, ctx, foot);
+  if (!far) {
+    // rooftop plant and ridge skylights along the mall spine (kept inside the podium, off the roof gardens)
+    for (const [x, z, w, d] of [[-95, -60, 10, 7], [-40, -55, 8, 8], [-110, 30, 7, 9]]) {
+      if (insidePoly(PODIUM, x, z) && insidePoly(PODIUM, x + w / 2, z + d / 2) && insidePoly(PODIUM, x - w / 2, z - d / 2)) b.box(x, PODIUM_TOP, z, w, 2.4, d, 0xa9adaf);
+    }
+    for (const [x, z] of SKY_LINE) {
+      const ok = [[0, 0], [6, 4], [-6, -4], [6, -4], [-6, 4]].every(([dx, dz]) => insidePoly(PODIUM, x + dx, z + dz))
+        && Math.hypot(x + 70, z + 25) > 24 && Math.hypot(x + 105, z) > 18;
+      if (!ok) continue;
+      b.box(x, PODIUM_TOP, z, 5.6, 0.45, 9.6, ROOF);
+      b.box(x, PODIUM_TOP + 0.45, z, 5, 1.8, 9, GLASS, { taper: [0.15, 1], emissive: [0.9, 0.82, 0.6] });
+    }
+    // names, entrances and signs
+    signPanel(b, ...W_WILLINGDON, NAME, { along: 12, w: 32, h: 3, y: Math.max(10.5, groundSpan(ctx, ...W_WILLINGDON)[1] + 9.5), cap: 1.6 });
+    entrance(b, ctx, ...W_WILLINGDON, { colors: SIGN, w: 14, vw: 9, out: 3, along: -18 });
+    entrance(b, ctx, ...W_CORNER, { colors: SIGN, w: 18, vw: 9, out: 3, text: NAME, bandH: 1.4, cap: 0.85 });
+    signPanel(b, ...W_LOUGHEED, NAME, { w: 24, h: 2.4, y: Math.max(10.5, groundSpan(ctx, ...W_LOUGHEED)[1] + 9.5), cap: 1.2 });
+    signPanel(b, ...W_NORTH, 'MARKET', { along: 8, w: 12, h: 2.6, y: Math.max(9.5, groundSpan(ctx, ...W_NORTH)[1] + 8), cap: 1.7 });
+    pSign(b, ctx, ...W_NORTH, -12, PODIUM_TOP - 1.2);
+    pSign(b, ctx, ...W_BLVD, 6, PODIUM_TOP - 1.2);
+    // parapet at the head of the grand stair: the name faces the plaza and the station
+    const tTop = py + STAIR.h;
+    // (a 6 m screen wall at the back of the terrace: glass doors into the mall, the name over them)
+    b.box(-34, tTop - 0.1, 16.5, 26, 6, 0.6, PANEL);
+    b.windowWall([-44.5, 16.8], [-23.5, 16.8], tTop + 0.1, tTop + 3.2, SIGN.glass, { style: 'curtain', cols: 10, rows: 1, lit: 0.95, night: SIGN.glow });
+    addText(b, NAME, { x: -34, y: tTop + 4.5, z: 16.8, facing: 180, height: 1.3, maxWidth: 24.6, color: LETTER, glow: true });
+  }
   b.bakeAO({ ground: 0, height: 10, base: 0.72 });
   b.ao = false;
   station(b, ctx, stationFrame(ctx), foot, far);
@@ -407,7 +539,7 @@ export function build(ctx) {
   return construct(ctx, false);
 }
 
-export const lod = { distance: 1000, far: (ctx) => construct(ctx, true) };
+export const lod = { distance: 800, far: (ctx) => construct(ctx, true) };
 
 /** rebuilt when the terrain, the rail data or the road data under the pavilions arrives */
 export function signature(ctx) {

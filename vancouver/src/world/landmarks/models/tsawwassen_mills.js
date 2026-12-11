@@ -6,7 +6,12 @@
 // tools/lm_footprints.mjs), replaced through the entry's `clear` circle. Its outline has five recessed
 // vestibules (the NOTCHES below, found in the outline itself); the model closes each recess along its
 // mouth and stands an entrance portal there, facing out to the parking lots.
+//
+// Street-level pass (htp_mla): every portal carries TSAWWASSEN MILLS in plain block letters on a timber
+// sign board over the door beam (lit at night), and a lit canopy over the doors at door height. The
+// mall has surface parking only, so there is no parkade or P sign. No tenant brands, no logo artwork.
 import { Builder, polyCollider } from '../kit.js';
+import { addText } from '../lettering.js';
 
 export const id = 'tsawwassen_mills';
 
@@ -23,6 +28,8 @@ const TIMBER_DARK = 0x5e4330;
 const PORTAL_ROOF = 0x4f5b52;
 const GLASS = 0x86aebd;
 const GLOW = [1.0, 0.86, 0.62];
+const NAME = 'TSAWWASSEN MILLS';
+const LETTER = 0xf6ead0;
 
 const ROOF_Y = 9;
 const FASCIA = 1.4;
@@ -142,6 +149,11 @@ function portal(b, p, foot, far) {
   if (!far) {
     b.windowWall([-(hw - 3.0), -0.2], [hw - 3.0, -0.2], 0.4, 8.6, GLASS, { style: 'curtain', cols: Math.round(p.w / 2.4), rows: 3, lit: 0.85, night: GLOW, offset: 0.06 });
     b.box(0, 8.9, 0.1, p.w - 5.0, 1.4, 0.8, TIMBER);
+    // sign board over the beam (front 0.45 m out, 0.05 m behind the beam face) and the name on it
+    b.box(0, 10.6, 0.075, p.w - 6.4, 2.6, 0.75, TIMBER_DARK);
+    addText(b, NAME, { x: 0, y: 11.9, z: 0.45, facing: 180, height: 1.5, maxWidth: p.w - 7.8, color: LETTER, glow: true });
+    // canopy over the doors at door height, reaching out from the glazing
+    b.box(0, 4.4, 1.4, Math.min(12, p.w - 7), 0.4, 4.0, TIMBER, { bottom: TIMBER_DARK }); // back end inside the hall box
   }
   b.gable(0, GABLE_Y, -2.2, p.w + 1, GABLE_H, 8, PORTAL_ROOF, { axis: 'z', overhang: 0.8, end: TIMBER });
   b.restore();

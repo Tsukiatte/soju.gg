@@ -10,8 +10,9 @@
 //
 // Deck window: at the Marine Way end the bridge edges stop, run on at grade (wider "Knight Street" edges)
 // and the cloverleaf ramps join right beside the slab; the shared builder would interpolate the deck across
-// that stretch and put lamp standards on the ramps. deckWindow() hands the builder only the conflict-free
-// run of the deck (no other road or sidewalk beside the slab or under the girders within headroom).
+// that stretch. deckWindow() hands it only the run of the deck with deck data and no other road under the
+// girders within headroom, and the lamp standards are drawn here (same design), each one only where its pole
+// stands clear of every other road and sidewalk, merged into the builder's mesh (still one body + one batch).
 import { Builder, merge } from '../kit.js';
 import { girderBridge } from './_girder_bridge.js';
 import { deckModel } from './_cable_stayed.js';

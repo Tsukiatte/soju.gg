@@ -406,7 +406,7 @@ export function create(game) {
     _snap(x, z, yaw) {
       const world = game.world;
       let y = 0;
-      const n = world.nearestRoad ? world.nearestRoad(x, z, ROAD_SNAP, (e) => !(e.flags & 4)) : null;
+      const n = world.nearestRoad ? world.nearestRoad(x, z, ROAD_SNAP, (e) => !(e.flags & 4) || (e.flags & 32768) !== 0) : null; // closed river tubes are fine to reset into
       if (n) {
         const e = n.edge;
         let dir = 1;

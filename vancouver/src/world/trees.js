@@ -633,6 +633,21 @@ export function create(game) {
         s = (s & ~RD_SURFACE) | (_surf.sidewalk ? 2 : 3);
         tile.sy[i] = Math.max(tile.sy[i], _surf.y + 0.03);
       }
+      // a tree rooted inside a closed road tube (its ground is below the tube roof) would poke through the wall
+      const tubes = roads.tubes;
+      if ((s & RD_SURFACE) !== 3 && tubes && tubes.length) {
+        const r = tile.t.r[i];
+        for (let k = 0; k < tubes.length; k++) {
+          const t = tubes[k];
+          const ux = wx - t.ax, uz = wz - t.az;
+          const along = ux * t.dx + uz * t.dz;
+          if (along < -r || along > t.len + r) continue;
+          if (Math.abs(ux * t.dz - uz * t.dx) < t.hw + r && y < t.yTop) {
+            s = (s & ~RD_SURFACE) | 3;
+            break;
+          }
+        }
+      }
     }
     if (wantNearest && !(s & RD_NEAREST)) {
       s |= RD_NEAREST;
@@ -659,6 +674,12 @@ export function create(game) {
     const roads = game.world.roads;
     const roadsOk = !!(roads && roads.surfaceAt && roads.nearest && (!roads.readyAround || roads.readyAround(fx, fz, listR)));
     if (roads && !roadsOk) nearRetry = ROAD_RETRY;
+    // tubes are grouped a frame after their road block arrives: classify again when the set changes
+    const tubeSig = roads && roads.tubes ? roads.tubes.length : 0;
+    if (tubeSig !== lastTubeSig) {
+      lastTubeSig = tubeSig;
+      roadEpoch++;
+    }
     const tris = kit.models;
 
     // pass 1: triangles per distance bin -> effective radius under the budget
@@ -834,6 +855,7 @@ export function create(game) {
       scanTimer = 0;
     }
   };
+  let lastTubeSig = 0;
   const onBlock = ({ layer }) => {
     if (layer !== 'roads') return;
     roadEpoch++;

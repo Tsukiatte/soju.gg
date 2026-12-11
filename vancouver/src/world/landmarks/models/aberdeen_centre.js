@@ -7,6 +7,7 @@
 // edge (points 14..32) runs along Hazelbridge Way; the bite on the south side is kept as in the data.
 // The rectangular block to the west (major:6_17:0:63) is a separate generic building and stays.
 import { Builder, polyCollider, rgb } from '../kit.js';
+import { addText, addTextOnWall, wallFrame, measureText } from '../lettering.js';
 
 export const id = 'aberdeen_centre';
 
@@ -42,6 +43,22 @@ const MALL = RING_W.map(([x, z]) => [+(x - OX).toFixed(2), +(z - OZ).toFixed(2)]
 const CURVE_FROM = 14;
 const CURVE_TO = 32;
 const SKY_AT = [17, 19, 21, 27, 29];
+// Street-level pass (htp_mla): ABERDEEN CENTRE in plain block letters set one letter per pane along the
+// curved glass front (facing Hazelbridge Way) and on the Cambie Road wall, glazed entrance vestibules
+// under canopies at door height on both, FOOD COURT on the Browngate Road wall, blue P signs at the
+// parkade side. Wall ends from tools/htp_mla_walls.mjs. The musical fountain is indoors (not modelled).
+const DEG = Math.PI / 180;
+const NAME = 'ABERDEEN CENTRE';
+const LETTER = 0xffffff;
+const WALL_LETTER = 0x2c4d5e;
+const SIGN_BLUE = 0x1f4f9c;
+const PANEL = 0x2c4d5e;
+const SIGN = { frame: 0x5b6670, glass: GLASS, canopy: EAVE, under: 0xc9ccca, band: PANEL, text: LETTER, glow: [1.0, 0.9, 0.72] };
+const W_CAMBIE = [[59.1, -70.1], [1.2, -70.2]]; // faces Cambie Road (N)
+const W_HAZEL = [[19.2, 33.8], [27.4, 23.7]]; // middle of the curved front, faces Hazelbridge Way
+const W_BROWNGATE = [[-59.4, 94], [-34.4, 94.6]]; // faces Browngate Road (S)
+const W_WEST = [[-57.7, -70.2], [-59.4, 94]]; // long west wall towards the parkade block
+const NAME_ALONG = [16, 22]; // the curved name runs over these ring edges (arc centre = their middle)
 
 function inside(poly, x, z) {
   let c = false;
@@ -73,6 +90,97 @@ const hash = (i) => {
   const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
+
+/** lowest and highest ground on the segment a -> c, and on the same segment moved `out` m along (nx, nz) */
+function groundSpan(ctx, a, c, nx = 0, nz = 0, out = 0) {
+  let lo = 1e9;
+  let hi = -1e9;
+  for (const o of out ? [0, out] : [0]) {
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const g = ctx.heightAt(a[0] + (c[0] - a[0]) * t + nx * o, a[1] + (c[1] - a[1]) * t + nz * o);
+      lo = Math.min(lo, g);
+      hi = Math.max(hi, g);
+    }
+  }
+  return [lo, hi];
+}
+
+/**
+ * Entrance on the wall a -> c (ends seen from outside, a on the left): a glazed vestibule standing on the
+ * ground, a canopy `out` m deep with its underside `clear` m over the highest ground in front, and with
+ * o.text a lit sign band on the canopy's front edge. Frame inside: the wall is the plane z = 0, outside -z.
+ */
+function entrance(b, ctx, a, c, o) {
+  const f = wallFrame(a, c);
+  const C = o.colors;
+  const w = Math.min(o.w ?? 16, f.length - 1);
+  const vw = Math.min(o.vw ?? 9, w - 1);
+  const vd = o.vd ?? 1.4;
+  const out = o.out ?? 4;
+  const along = o.along ?? 0;
+  const cx = f.x + f.tx * along;
+  const cz = f.z + f.tz * along;
+  const a2 = [cx - (f.tx * w) / 2, cz - (f.tz * w) / 2];
+  const c2 = [cx + (f.tx * w) / 2, cz + (f.tz * w) / 2];
+  const [lo, hi] = groundSpan(ctx, a2, c2, f.nx, f.nz, out);
+  const doorTop = hi + 3.4;
+  const hc = hi + (o.clear ?? 4.4);
+  b.save().translate(cx, 0, cz).yaw(f.facing * DEG);
+  b.box(0, lo - 1, (0.3 - vd) / 2, vw, doorTop + 0.5 - (lo - 1), vd + 0.3, C.frame);
+  b.windowWall([vw / 2 - 0.3, -vd], [-(vw / 2 - 0.3), -vd], hi + 0.05, doorTop, C.glass, {
+    style: 'curtain', cols: Math.max(2, Math.round(vw / 1.5)), rows: 2, lit: 0.95, night: C.glow });
+  b.box(0, hc, (0.3 - out) / 2, w, 0.45, out + 0.3, C.canopy, { bottom: C.under });
+  if (o.text) {
+    const bh = o.bandH ?? 1.5;
+    const zf = -out + 0.15;
+    b.box(0, hc + 0.35, zf + 0.2, w - 0.4, bh, 0.4, C.band);
+    addText(b, o.text, { x: 0, y: hc + 0.35 + bh / 2, z: zf, facing: 0, height: o.cap ?? Math.min(1, bh - 0.45),
+      maxWidth: w - 1.4, color: C.text, glow: true });
+  }
+  b.light(0, hc - 0.5, -out * 0.55, C.glow, 5);
+  b.restore();
+}
+
+/** blue parking sign on the wall a -> c, `along` m from its middle, about 6 m over the ground and under `top` */
+function pSign(b, ctx, a, c, along, top) {
+  const f = wallFrame(a, c);
+  const x = f.x + f.tx * along;
+  const z = f.z + f.tz * along;
+  const g = Math.max(ctx.heightAt(x - f.tx, z - f.tz), ctx.heightAt(x + f.tx, z + f.tz));
+  const y = Math.max(g + 4.5, Math.min(g + 5.4, top - 2.9));
+  b.save().translate(x, 0, z).yaw(f.facing * DEG);
+  b.box(0, y, -0.15, 2.6, 2.6, 0.6, SIGN_BLUE);
+  addText(b, 'P', { x: 0, y: y + 1.3, z: -0.45, facing: 0, height: 1.8, color: LETTER, glow: true });
+  b.restore();
+}
+
+/**
+ * The name set letter by letter along the curved front (ring edges NAME_ALONG[0] .. NAME_ALONG[1]), each
+ * letter flat on the edge under its centre and `proud` m out from the wall (the panes are 0.25 m out).
+ * The front is convex, so a letter's ends only ever move further away from the glass.
+ */
+function curvedName(b, y, cap, proud) {
+  const pts = MALL.slice(NAME_ALONG[0], NAME_ALONG[1] + 1);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = measureText(NAME, cap);
+  let s0 = cum[cum.length - 1] / 2 - total / 2;
+  for (let i = 0; i < NAME.length; i++) {
+    const ch = NAME[i];
+    const left = i ? measureText(NAME.slice(0, i), cap) + 0.2 * cap : 0;
+    const s = s0 + left + measureText(ch, cap) / 2;
+    if (ch === ' ') continue;
+    let k = 0;
+    while (k < cum.length - 2 && cum[k + 1] < s) k++;
+    const a = pts[k];
+    const e = pts[k + 1];
+    const t = (s - cum[k]) / (cum[k + 1] - cum[k]);
+    const n = outNormal(a, e);
+    addText(b, ch, { x: a[0] + (e[0] - a[0]) * t, y, z: a[1] + (e[1] - a[1]) * t, facing: (Math.atan2(n[0], -n[1]) / DEG + 360) % 360,
+      height: cap, proud, color: LETTER, glow: true });
+  }
+}
 
 function footY(ctx) {
   let m = 0;
@@ -155,6 +263,16 @@ function construct(ctx, far) {
     }
   }
   curvedFront(b, far);
+  if (!far) {
+    curvedName(b, 14.6, 1.9, 0.65); // clear of the 0.35 m mullion boxes (out to 0.53 m)
+    entrance(b, ctx, ...W_HAZEL, { colors: SIGN, w: 12, vw: 8, vd: 1.6, out: 3 });
+    entrance(b, ctx, ...W_CAMBIE, { colors: SIGN, w: 20, vw: 10, out: 3, text: NAME, bandH: 1.5, cap: 1.0, along: -12 });
+    addTextOnWall(b, NAME, ...W_CAMBIE, { y: 15, height: 2, color: WALL_LETTER, glow: [0.85, 0.95, 1.0], margin: 4, proud: 0.1 });
+    addTextOnWall(b, 'FOOD COURT', ...W_BROWNGATE, { y: 15, height: 2, color: WALL_LETTER, glow: [0.85, 0.95, 1.0], margin: 2, proud: 0.1 });
+    pSign(b, ctx, ...W_BROWNGATE, -9, ROOF_Y - FASCIA);
+    pSign(b, ctx, ...W_WEST, -40, ROOF_Y - FASCIA);
+    pSign(b, ctx, ...W_WEST, 40, ROOF_Y - FASCIA);
+  }
   b.bakeAO({ ground: 0, height: 8, base: 0.74 });
   b.ao = false;
   eave(b, far);
@@ -175,7 +293,7 @@ export function build(ctx) {
   return construct(ctx, false);
 }
 
-export const lod = { distance: 900, far: (ctx) => construct(ctx, true) };
+export const lod = { distance: 800, far: (ctx) => construct(ctx, true) };
 
 export function signature(ctx) {
   return String(Math.round(footY(ctx)));

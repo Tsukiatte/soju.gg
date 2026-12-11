@@ -80,6 +80,9 @@ const NAV_ONEWAY = 1; // road flag bit 0: traffic runs A -> B only
 const NAV_DEFAULT_KMH = 50;
 const NAV_CELL = 256; // m: bucket size of the nearest-node grid
 const NAV_SEARCH_RINGS = 16; // nearest node is searched up to this many buckets away (~4 km)
+const START_EDGE_SNAP = 14; // m: the car counts as on a one-way edge within this of its centre line (and inside its width)
+const PARTNER_SNAP = 45; // m: the opposing carriageway of a divided road is looked for this far from the goal
+const LANE_DETOUR = 500; // m: extra length (over 1.5 x the straight line) at which finishing beside the goal is tried
 const NAV_END_SNAP = 60; // m: route ends are cut where the start / goal projects onto the first / last edge
 const NAV_GEOM_TOL = 40; // m: loaded edge geometry must start this close to its node to be trusted
 
@@ -452,16 +455,82 @@ class Gps {
     return this.game.player?.vehicle?.pos ?? this.game.focus;
   }
 
+  /**
+   * On a one-way road the graph node nearest to a point is often one of the other carriageway or of a side
+   * road, and a route from or to there has a long loop in it. So a route end that lies on a one-way edge
+   * uses that edge: it starts at the edge's far end and finishes over the edge from its near end.
+   * Returns a route that includes those edges, or null (neither end on a loaded one-way edge).
+   */
+  _routeFromLane(nav, gr, from, to) {
+    const roads = this.game.world?.roads;
+    if (nav.builtin || !roads?.nearest || !gr.edgeId || !gr.edgeA || !gr.edgeB || !gr.nodeX || !gr.nodeZ) return null;
+    if (!this._roadToNav) {
+      const m = (this._roadToNav = new Map());
+      for (let i = 0; i < gr.edgeId.length; i++) if (!(gr.edgeClosed && gr.edgeClosed[i])) m.set(gr.edgeId[i], i);
+    }
+    const map = this._roadToNav;
+    const onLane = (q) => {
+      const hit = roads.nearest(q.x, q.z, START_EDGE_SNAP, (e) => map.has(e.id));
+      if (!hit || !(hit.edge.flags & 1) || hit.dist > hit.edge.width * 0.5 + 2) return null;
+      const k = map.get(hit.edge.id);
+      const a = gr.edgeA[k], b = gr.edgeB[k];
+      const p = hit.edge.pts, n = Math.floor(p.length / 3);
+      if (n < 2 || Math.hypot(p[0] - gr.nodeX[a], p[2] - gr.nodeZ[a]) > NAV_GEOM_TOL ||
+        Math.hypot(p[3 * n - 3] - gr.nodeX[b], p[3 * n - 1] - gr.nodeZ[b]) > NAV_GEOM_TOL) return null;
+      return { k, a, b, t: hit.t, yaw: hit.yaw };
+    };
+    const s = onLane(from), d = onLane(to);
+    if (!s && !d) return null;
+    if (s && d && s.k === d.k && d.t >= s.t) {
+      return { nodes: [s.a, s.b], edges: [s.k], points: [gr.nodeX[s.a], gr.nodeZ[s.a], gr.nodeX[s.b], gr.nodeZ[s.b]] };
+    }
+    const build = (dd) => {
+      const r = nav.route(s ? s.b : P(from.x, from.z), dd ? dd.a : P(to.x, to.z));
+      if (!r || r.then || !r.nodes || !r.edges || !r.points || r.edges.length !== r.nodes.length - 1) return null;
+      const nodes = [...r.nodes], edges = [...r.edges];
+      if (s) {
+        nodes.unshift(s.a);
+        edges.unshift(s.k);
+      }
+      if (dd) {
+        nodes.push(dd.b);
+        edges.push(dd.k);
+      }
+      return { ...r, nodes, edges };
+    };
+    let best = build(d);
+    // a goal dropped on one carriageway of a divided road is as good as reached on the other one: when the
+    // exact carriageway costs a long way round, finish beside the goal instead
+    const crow = Math.hypot(to.x - from.x, to.z - from.z);
+    if (d && (!best || best.length > 1.5 * crow + LANE_DETOUR)) {
+      const ux = Math.sin(d.yaw), uz = -Math.cos(d.yaw);
+      const other = roads.nearest(to.x, to.z, PARTNER_SNAP, (e) => {
+        if (!(e.flags & 1) || !map.has(e.id) || map.get(e.id) === d.k) return false;
+        const q = e.pts, m = Math.floor(q.length / 3);
+        const ex = q[3 * m - 3] - q[0], ez = q[3 * m - 1] - q[2];
+        return ex * ux + ez * uz < -0.7 * Math.hypot(ex, ez);
+      });
+      if (other) {
+        const k = map.get(other.edge.id);
+        const alt = build({ k, a: gr.edgeA[k], b: gr.edgeB[k] });
+        if (alt && (!best || alt.length < best.length)) best = alt;
+      }
+      const plain = build(null);
+      if (plain && (!best || plain.length + LANE_DETOUR < best.length)) best = plain;
+    }
+    return best;
+  }
+
   /** Ask the router; returns a flat [x,z,...] array or null. */
   _navPoints(from, to) {
     const nav = this.nav;
     if (!nav) return null;
     try {
-      const r = nav.route(P(from.x, from.z), P(to.x, to.z));
+      const gr = nav.graph ?? nav;
+      const r = this._routeFromLane(nav, gr, from, to) || nav.route(P(from.x, from.z), P(to.x, to.z));
       let pts = r && !r.then ? r.points : null;
       if (!pts || pts.length < 2) return null;
       // src/world/nav.js answers with node positions only: put the loaded road geometry in between
-      const gr = nav.graph ?? nav;
       const { nodes, edges } = r;
       if (!nav.builtin && nodes && edges && edges.length === nodes.length - 1 && gr.edgeId && gr.edgeA && gr.nodeX && gr.nodeZ) {
         return pathPolyline(this.game.world?.roads?.edges, nodes, gr.nodeX, gr.nodeZ,

@@ -86,8 +86,33 @@ const DECK_GAP_STEP = 2.0; // m between the samples along a deck side
 const DECK_GAP_MIN_FREE = 1.5; // m: shorter stretches of barrier between two gaps are dropped
 const DECK_GAP_MIN = 0.5; // m: shorter gaps are ignored
 const DECK_END_INSET = 0.5; // m: the first / last half metre of another deck does not count (chain joints)
-const GORE_DROP = 0.03; // the concrete that closes a gap sits this far below the carriageways
+const GORE_DROP = 0.08; // the concrete that closes a gap sits this far below the carriageways (under ribbons that give way)
 const RIBBON_DROP = 0.02; // the narrower of two overlapping deck ribbons is drawn this much lower (never coplanar)
+// Ribbons that lie on one another OUTSIDE the junction trims (trims clamped on short edges, junction clusters, shallow
+// forks, carriageways drawn too close, non-mitred joints): painted asphalt against other asphalt in one plane. One of
+// the two gives way (ribbonYields): it is drawn YIELD_GAP under the other and, where its whole middle is covered,
+// without paint. Caps go under every ribbon that is not their own (capFloor). Sidewalks leave out the stretches
+// that stand on another carriageway (sidewalkGaps).
+// YIELD_GAP / YIELD_MAX were 2.5 cm / 10 cm in the first version. The physics surface does not follow the drop, so
+// every exposed lowered ribbon is that far under the wheels, and beside a ribbon that keeps its height it shows a
+// dark lip (5 - 10 cm: visible from the chase camera; shots/rpv_*). 1.6 cm per level is clear of the 1.5 cm the
+// mesh detector calls coplanar and under the 2 cm caps always had; four levels as before (docs/status/road-paint-zfight.md, Verification).
+const YIELD_GAP = 0.016; // m between a ribbon and the ribbon that gives way to it
+const YIELD_BAND = 0.02; // ribbons closer than this in height are "in one plane"
+const YIELD_STACK = 0.08; // a ribbon this far under another one still counts once that one has given way itself
+const YIELD_OVER = 0.05; // a yielding ribbon that is up to this far ABOVE the other one along a contact still goes under it
+const YIELD_MAX = 0.064; // m: no ribbon is drawn lower than this (four levels; deeper stacks in junction clusters share the last one)
+const YIELD_MIN_LEN = 0.05; // m: shorter contacts along the yielding ribbon are ignored
+const YIELD_PLAIN_LEN = 0.3; // m of covered centre line from which a stretch loses its paint
+const YIELD_JOINT_PAD = 0.5; // m: a segment of the other ribbon also counts this far beyond an interior joint
+const YIELD_GRID = 32; // m, cell of the segment grid used for these queries
+const CAP_PAD = 1.0; // m: a cap vertex this close to a foreign ribbon goes under that ribbon's plane
+const CAP_UNDER = 0.03; // m a cap (and median paving) keeps under a foreign ribbon
+const CAP_SEAM = 0.02; // m more for the cap of an end whose neighbours are in another file (their slope is not known here)
+const CAP_LEVEL = 0.6; // m: ribbons further below the cap than this are another level (underpass), not followed
+const SW_CLIP_LEVEL = 0.03; // m: a sidewalk is left out where another carriageway lies within this of the sidewalk top
+const SW_CLIP_MIN = 0.4; // m: shorter gaps in a sidewalk are ignored ...
+const SW_CLIP_MIN_FREE = 1.0; // ... and shorter pieces of sidewalk between two gaps are dropped
 const DECK_THICK_LOCAL = 2.0; // block-file decks (overpasses, raised ground roads): girder down to the burned terrain
 const BARRIER_H = 1.05;
 const BARRIER_W = 0.3;
@@ -453,7 +478,7 @@ function cutRange(e, n, s0, s1) {
 const shadeOf = (v) => Math.max(0, Math.min(127, Math.round(v * 127)));
 
 // --------------------------------------------------------------------------------------- pieces
-function emitRibbon(ck, e, n, hw, limL, limR, drop) {
+function emitRibbon(ck, e, n, hw, limL, limR, drop, plain) {
   const p = e.pts;
   const L = cum[n - 1];
   let pl = -1, pr = -1;
@@ -463,22 +488,285 @@ function emitRibbon(ck, e, n, hw, limL, limR, drop) {
     const d = i < n - 1 ? i : n - 2;
     const il = 1 / Math.hypot(g, 1);
     const nx = -g * fx[d] * il, nz = -g * fz[d] * il;
-    const x = p[i * 3], y = p[i * 3 + 1] - (drop && drop[i] ? RIBBON_DROP : 0), z = p[i * 3 + 2];
+    const x = p[i * 3], y = p[i * 3 + 1] - (drop ? drop[i] : 0), z = p[i * 3 + 2];
     const l = ck.v(x - rx[i] * hl, y, z - rz[i] * hl, nx, il, nz, -hl, cum[i], L, KIND.ROAD, 127);
     const r = ck.v(x + rx[i] * hr, y, z + rz[i] * hr, nx, il, nz, hr, cum[i], L, KIND.ROAD, 127);
-    if (i > 0) ck.quad(DETAIL, pl, pr, r, l);
+    if (i > 0 && !(plain && plain[i - 1])) ck.quad(DETAIL, pl, pr, r, l);
     pl = l;
     pr = r;
   }
-  // far version: the same vertices, skipping points that are (nearly) on the chord
   const base = pl - (n - 1) * 2;
+  // stretches that lie under another ribbon (ribbonYields): the same places as plain asphalt, from their own vertices
+  let pv = null;
+  if (plain) {
+    const b3 = ck.b3;
+    ck.b3 = b3 & ~3;
+    for (let i = 0; i < n - 1; i++) {
+      if (!plain[i]) continue;
+      if (!pv) pv = new Int32Array(n).fill(-1);
+      for (let k = i; k <= i + 1; k++) {
+        if (pv[k] >= 0) continue;
+        pv[k] = plainCopy(ck, base + k * 2);
+        plainCopy(ck, base + k * 2 + 1);
+      }
+      ck.quad(DETAIL, pv[i], pv[i] + 1, pv[i + 1] + 1, pv[i + 1]);
+    }
+    ck.b3 = b3;
+  }
+  // far version: the same vertices, skipping points that are (nearly) on the chord
   let k0 = 0;
   while (k0 < n - 1) {
     let j = k0 + 1;
-    while (j < n - 1 && chordOk(p, k0, j + 1, LITE_TOL, LITE_TOL_Y)) j++;
-    ck.quad(LITE, base + k0 * 2, base + k0 * 2 + 1, base + j * 2 + 1, base + j * 2);
+    const pk = pv ? plain[k0] : 0;
+    while (j < n - 1 && (!pv || plain[j] === pk) && chordOk(p, k0, j + 1, LITE_TOL, LITE_TOL_Y)) j++;
+    if (pk) ck.quad(LITE, pv[k0], pv[k0] + 1, pv[j] + 1, pv[j]);
+    else ck.quad(LITE, base + k0 * 2, base + k0 * 2 + 1, base + j * 2 + 1, base + j * 2);
     k0 = j;
   }
+}
+
+/** Copy of vertex v of the chunk as plain asphalt (KIND.CAP; the caller clears the surface bits). Returns its index. */
+function plainCopy(ck, v) {
+  const p = ck.pos, u = ck.us, m = ck.nrm;
+  return ck.v(p[v * 3] + ck.ox, p[v * 3 + 1], p[v * 3 + 2] + ck.oz, m[v * 4] / 127, m[v * 4 + 1] / 127, m[v * 4 + 2] / 127,
+    u[v * 3], u[v * 3 + 1], u[v * 3 + 2], KIND.CAP, m[v * 4 + 3]);
+}
+
+/** Does ribbon e give way to ribbon f where they lie in one plane? The narrower one does, then the higher id. */
+function ribbonYieldsTo(e, f) {
+  return e.width < f.width - 1e-3 || (Math.abs(e.width - f.width) <= 1e-3 && e.id > f.id);
+}
+
+/** Cumulative plan length per point of a polyline [x, y, z, ...]. */
+function cumLen(p) {
+  const n = p.length / 3, c = new Float32Array(n);
+  for (let i = 1; i < n; i++) c[i] = c[i - 1] + Math.hypot(p[i * 3] - p[i * 3 - 3], p[i * 3 + 2] - p[i * 3 - 1]);
+  return c;
+}
+
+/**
+ * Where does the line "segment i of e, moved off metres to its right" run inside the strip of segment j of f (half
+ * width hf, padA / padB m beyond its two ends)? Fills CLIP_T with the parameter range [t0, t1] along the segment of e
+ * (within tMin .. tMax) and returns true, or returns false. (ax, az) -> (ax + ex, az + ez) is the segment of e, (ux, uz) its unit direction;
+ * (px, pz) the start of the segment of f, (dx, dz) its unit direction, lf its length.
+ */
+const CLIP_T = [0, 0];
+function stripRange(ax, az, ex, ez, ux, uz, off, px, pz, dx, dz, lf, hf, padA, padB, tMin, tMax) {
+  const sx = ax - uz * off - px, sz = az + ux * off - pz;
+  const a0 = sx * dx + sz * dz, a1 = ex * dx + ez * dz; // metres along f at t = 0, and per unit of t
+  const l0 = sz * dx - sx * dz, l1 = ez * dx - ex * dz; // metres right of f
+  let t0 = tMin, t1 = tMax;
+  // lo <= v0 + v1 * t <= hi
+  for (let c = 0; c < 2; c++) {
+    const v0 = c ? l0 : a0, v1 = c ? l1 : a1, lo = c ? -hf : -padA, hi = c ? hf : lf + padB;
+    if (Math.abs(v1) < 1e-9) {
+      if (v0 < lo || v0 > hi) return false;
+      continue;
+    }
+    const ta = (lo - v0) / v1, tb = (hi - v0) / v1;
+    if (ta < tb) { if (ta > t0) t0 = ta; if (tb < t1) t1 = tb; } else { if (tb > t0) t0 = tb; if (ta < t1) t1 = ta; }
+    if (t1 <= t0) return false;
+  }
+  CLIP_T[0] = t0;
+  CLIP_T[1] = t1;
+  return true;
+}
+
+/**
+ * Ribbons that lie on one another in one plane where at least one of them is painted (outside its junction trims).
+ * Per edge of `edges` that gives way somewhere (ribbonYieldsTo): { drop: Float32Array(n) = metres each point is
+ * drawn lower (so that the ribbon is YIELD_GAP under the other one where they touch), plain: Uint8Array(n - 1) =
+ * 1 for the segments whose centre line is covered (drawn without paint) }, else undefined. grid = buildRoadGrid of
+ * the same edges; skip(e) = edges that are not looked at (tubes; not drawn here). Exact per segment pair: the five
+ * lines "left edge, quarter, centre, quarter, right edge" of the yielding segment are clipped against the strip of
+ * the other segment, heights are compared at both ends of each piece.
+ */
+function ribbonYields(edges, grid, skip, notDrawn) {
+  const out = new Array(edges.length);
+  if (!grid.segCount) return out;
+  const { x0, z0, nx, nz, cell, cellStart, items, segEdge, segPt } = grid;
+  const stamp = new Uint32Array(grid.segCount);
+  const cums = new Array(edges.length);
+  const rec = []; // contacts of segment i of e with segment j of f: [ei, i, fi, j, dMin, dMax, centre covered]
+  const pairs = new Map();
+  let token = 0;
+  for (let ei = 0; ei < edges.length; ei++) {
+    const e = edges[ei];
+    if (skip(e) || notDrawn(e)) continue;
+    const p = e.pts, n = p.length / 3;
+    if (n < 2) continue;
+    const he = e.width / 2;
+    let ce = null;
+    for (let i = 0; i < n - 1; i++) {
+      const ax = p[i * 3], ay = p[i * 3 + 1], az = p[i * 3 + 2];
+      const ex = p[i * 3 + 3] - ax, ey = p[i * 3 + 4] - ay, ez = p[i * 3 + 5] - az;
+      const le = Math.hypot(ex, ez);
+      if (le < 1e-3) continue;
+      const ux = ex / le, uz = ez / le;
+      // the quad of a segment reaches a little beyond its two points at a mitred interior joint
+      const tMin = i > 0 ? -YIELD_JOINT_PAD / le : 0, tMax = i < n - 2 ? 1 + YIELD_JOINT_PAD / le : 1;
+      const bx0 = Math.min(ax, ax + ex) - he, bx1 = Math.max(ax, ax + ex) + he;
+      const bz0 = Math.min(az, az + ez) - he, bz1 = Math.max(az, az + ez) + he;
+      const c0 = Math.max(0, Math.floor((bx0 - x0) / cell)), c1 = Math.min(nx - 1, Math.floor((bx1 - x0) / cell));
+      const r0 = Math.max(0, Math.floor((bz0 - z0) / cell)), r1 = Math.min(nz - 1, Math.floor((bz1 - z0) / cell));
+      token++;
+      let pe = -1; // is this segment of e painted? (-1 = not worked out yet)
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          for (let k = cellStart[r * nx + c], ke = cellStart[r * nx + c + 1]; k < ke; k++) {
+            const sg = items[k];
+            if (stamp[sg] === token) continue;
+            stamp[sg] = token;
+            const fi = segEdge[sg];
+            if (fi === ei) continue;
+            const f = edges[fi];
+            const j = segPt[sg], q = f.pts, j3 = j * 3;
+            const px = q[j3], pz = q[j3 + 2], fx0 = q[j3 + 3] - px, fz0 = q[j3 + 5] - pz;
+            const hf = f.width / 2;
+            if (bx0 > Math.max(px, px + fx0) + hf || bx1 < Math.min(px, px + fx0) - hf) continue;
+            if (bz0 > Math.max(pz, pz + fz0) + hf || bz1 < Math.min(pz, pz + fz0) - hf) continue;
+            if (skip(f)) continue;
+            const lf = Math.hypot(fx0, fz0);
+            if (lf < 1e-3) continue;
+            // one of the two must show something of its own here (paint, wear, surface variant: outside its trims)
+            if (pe < 0) {
+              ce = ce || cums[ei] || (cums[ei] = cumLen(p));
+              pe = ce[i + 1] > e.trimA + 0.01 && ce[i] < ce[n - 1] - e.trimB - 0.01 ? 1 : 0;
+            }
+            const m = q.length / 3;
+            if (!pe) {
+              const cf = cums[fi] || (cums[fi] = cumLen(q));
+              if (!(cf[j + 1] > f.trimA + 0.01 && cf[j] < cf[m - 1] - f.trimB - 0.01)) continue;
+            }
+            const dx = fx0 / lf, dz = fz0 / lf;
+            const py = q[j3 + 1], fy0 = q[j3 + 4] - py;
+            const padA = j > 0 ? YIELD_JOINT_PAD : 0, padB = j < m - 2 ? YIELD_JOINT_PAD : 0;
+            // heights where they touch, seen from both sides (the same samples whichever of the two is `e`):
+            // d = e above f, dMin .. dMax its range over the contact.
+            let covered = false, dMin = Infinity, dMax = -Infinity;
+            for (let o = -2; o <= 2; o++) {
+              const off = o * 0.5 * Math.max(0.05, he - 0.05);
+              if (!stripRange(ax, az, ex, ez, ux, uz, off, px, pz, dx, dz, lf, hf, padA, padB, tMin, tMax)) continue;
+              const t0 = CLIP_T[0], t1 = CLIP_T[1];
+              if ((t1 - t0) * le < YIELD_MIN_LEN) continue;
+              const sx = ax - uz * off - px, sz = az + ux * off - pz;
+              let hit = false;
+              for (let w = 0; w < 2; w++) {
+                const t = w ? t1 : t0;
+                const al = Math.max(0, Math.min(lf, (sx + ex * t) * dx + (sz + ez * t) * dz));
+                const d = ay + ey * Math.max(0, Math.min(1, t)) - (py + (fy0 * al) / lf);
+                if (d < dMin) dMin = d;
+                if (d > dMax) dMax = d;
+                if (d > -YIELD_BAND - YIELD_STACK && d < YIELD_BAND) hit = true;
+              }
+              if (hit && o === 0 && (t1 - t0) * le > YIELD_PLAIN_LEN) covered = true;
+            }
+            const fMin = j > 0 ? -YIELD_JOINT_PAD / lf : 0, fMax = j < m - 2 ? 1 + YIELD_JOINT_PAD / lf : 1;
+            const ePadA = i > 0 ? YIELD_JOINT_PAD : 0, ePadB = i < n - 2 ? YIELD_JOINT_PAD : 0;
+            for (let o = -2; o <= 2; o++) {
+              const off = o * 0.5 * Math.max(0.05, hf - 0.05);
+              if (!stripRange(px, pz, fx0, fz0, dx, dz, off, ax, az, ux, uz, le, he, ePadA, ePadB, fMin, fMax)) continue;
+              const t0 = CLIP_T[0], t1 = CLIP_T[1];
+              if ((t1 - t0) * lf < YIELD_MIN_LEN) continue;
+              const sx = px - dz * off - ax, sz = pz + dx * off - az;
+              for (let w = 0; w < 2; w++) {
+                const t = w ? t1 : t0;
+                const al = Math.max(0, Math.min(le, (sx + fx0 * t) * ux + (sz + fz0 * t) * uz));
+                const d = ay + (ey * al) / le - (py + fy0 * Math.max(0, Math.min(1, t)));
+                if (d < dMin) dMin = d;
+                if (d > dMax) dMax = d;
+              }
+            }
+            // in one plane somewhere, or e so little under f that it would be once f has given way itself
+            if (!(dMin < YIELD_BAND && dMax > -YIELD_BAND - YIELD_STACK)) continue;
+            rec.push(ei, i, fi, j, dMin, dMax, covered ? 1 : 0);
+            // range of d over every contact of the two edges, kept as "lower index above higher index"
+            const key = ei < fi ? ei * edges.length + fi : fi * edges.length + ei;
+            const pr = pairs.get(key);
+            const a = ei < fi ? dMin : -dMax, b = ei < fi ? dMax : -dMin;
+            if (!pr) pairs.set(key, [a, b]);
+            else { if (a < pr[0]) pr[0] = a; if (b > pr[1]) pr[1] = b; }
+          }
+        }
+      }
+    }
+  }
+  // e goes YIELD_GAP under f where they are in one plane; f may have given way to a third ribbon itself, so the
+  // drops are worked out to a fixed point (stacks: 1 x, 2 x, ... YIELD_GAP in junction clusters of short edges)
+  // Who gives way, once per pair of edges (the same along their whole contact): a file's own edges under the
+  // far-visible ones (bridges.bin cannot see them); else the one that dips under the other where they part in
+  // height; else (one plane throughout, or the heights cross) the narrower one, then the higher id.
+  for (let r = 0; r < rec.length; r += 7) {
+    const ei = rec[r], fi = rec[r + 2], e = edges[ei], f = edges[fi];
+    const pr = pairs.get(ei < fi ? ei * edges.length + fi : fi * edges.length + ei);
+    const lo = ei < fi ? pr[0] : -pr[1], hi = ei < fi ? pr[1] : -pr[0];
+    const ge = e.flags & F_GLOBAL, gf = f.flags & F_GLOBAL;
+    const under = lo < -YIELD_BAND && hi <= YIELD_BAND, over = hi > YIELD_BAND && lo >= -YIELD_BAND;
+    if (!(ge !== gf ? !ge : under ? true : over ? false : ribbonYieldsTo(e, f))) rec[r] = -1;
+  }
+  for (let round = 0; round < 8; round++) {
+    let changed = false;
+    for (let r = 0; r < rec.length; r += 7) {
+      const ei = rec[r], i = rec[r + 1], j = rec[r + 3];
+      if (ei < 0) continue;
+      const yf = out[rec[r + 2]];
+      const dF = yf ? Math.max(yf.drop[j], yf.drop[j + 1]) : 0;
+      // (drops only grow: e stays under f when f gives way to a third ribbon later)
+      if (rec[r + 5] + dF <= -YIELD_BAND) continue;
+      // under f along the whole contact, also where e starts a little above it (up to YIELD_OVER)
+      const need = Math.min(YIELD_MAX, Math.min(rec[r + 5], YIELD_OVER) + dF + YIELD_GAP);
+      const yl = out[ei] || (out[ei] = { drop: new Float32Array(edges[ei].pts.length / 3), plain: new Uint8Array(edges[ei].pts.length / 3 - 1) });
+      if (yl.drop[i] < need - 1e-4) { yl.drop[i] = need; changed = true; }
+      if (yl.drop[i + 1] < need - 1e-4) { yl.drop[i + 1] = need; changed = true; }
+      if (rec[r + 6]) yl.plain[i] = 1;
+    }
+    if (!changed) break;
+  }
+  return out;
+}
+
+/**
+ * Height for a cap vertex of edge `self` at (x, z) whose own plane puts it at y: never above CAP_UNDER under any
+ * foreign ribbon that covers the place (or passes within CAP_PAD of it) at this level, so a cap is never coplanar
+ * with the painted ribbon of another edge, whatever the two slopes. Uses the state CAPQ set by buildRoadMeshes.
+ */
+const CAPQ = { edges: null, grid: null, yields: null, skip: null };
+/** Metres the ribbon of the edge that is being emitted is drawn lower at station s (its per-point drops YD). */
+let YD = null;
+function yieldAt(s) {
+  if (!YD) return 0;
+  const n = YD.length;
+  let i = 0;
+  while (i < n - 2 && cum[i + 1] < s) i++;
+  const l = cum[i + 1] - cum[i];
+  const t = l > 1e-6 ? Math.max(0, Math.min(1, (s - cum[i]) / l)) : 0;
+  return YD[i] + (YD[i + 1] - YD[i]) * t;
+}
+function capFloor(x, z, y, self) {
+  const g = CAPQ.grid;
+  if (!g || !g.segCount) return y;
+  const cx = Math.floor((x - g.x0) / g.cell), cz = Math.floor((z - g.z0) / g.cell);
+  if (cx < 0 || cz < 0 || cx >= g.nx || cz >= g.nz) return y;
+  const edges = CAPQ.edges, ci = cz * g.nx + cx, y0 = y;
+  for (let k = g.cellStart[ci], ke = g.cellStart[ci + 1]; k < ke; k++) {
+    const sg = g.items[k], fi = g.segEdge[sg], f = edges[fi];
+    if (f === self) continue;
+    const j = g.segPt[sg], q = f.pts, j3 = j * 3;
+    const ax = q[j3], az = q[j3 + 2], dx = q[j3 + 3] - ax, dz = q[j3 + 5] - az;
+    const l = Math.hypot(dx, dz);
+    if (l < 1e-3) continue;
+    const al = ((x - ax) * dx + (z - az) * dz) / l;
+    if (al < -CAP_PAD || al > l + CAP_PAD) continue;
+    const lat = ((z - az) * dx - (x - ax) * dz) / l;
+    const hf = f.width / 2 + CAP_PAD;
+    if (lat > hf || lat < -hf || CAPQ.skip(f)) continue;
+    const s = q[j3 + 1] + ((q[j3 + 4] - q[j3 + 1]) * Math.max(0, Math.min(l, al))) / l;
+    if (s < y0 - CAP_LEVEL) continue;
+    const yl = CAPQ.yields[fi];
+    const t = s - CAP_UNDER - (yl ? Math.max(yl.drop[j], yl.drop[j + 1]) : 0);
+    if (t < y) y = t;
+  }
+  return y;
 }
 
 /** True when every point strictly between i0 and i1 lies within tol (plan) / tolY of the chord i0-i1. */
@@ -498,7 +786,7 @@ function chordOk(p, i0, i1, tol, tolY) {
 }
 
 /** Round cap beyond an edge end (end 0 = A, 1 = B), 2 cm low, continuing the end slope. */
-function emitCap(ck, e, n, hw, end, withSkirt, segs) {
+function emitCap(ck, e, n, hw, end, withSkirt, segs, lower) {
   const p = e.pts;
   const i = end ? n - 1 : 0;
   const d = end ? n - 2 : 0;
@@ -506,17 +794,17 @@ function emitCap(ck, e, n, hw, end, withSkirt, segs) {
   const ox = fx[d] * sg, oz = fz[d] * sg;
   const slope = gr[d] * sg; // rise per metre going outward
   const qx = -oz, qz = ox; // right of the outward direction
-  const x = p[i * 3], y = p[i * 3 + 1] - CAP_DROP, z = p[i * 3 + 2];
+  const x = p[i * 3], y = p[i * 3 + 1] - CAP_DROP - (lower || 0), z = p[i * 3 + 2];
   const il = 1 / Math.hypot(slope, 1);
   const nx = -slope * ox * il, nz = -slope * oz * il;
-  const c = ck.v(x, y, z, nx, il, nz, 0, 0, 0, KIND.CAP, 127);
+  const c = ck.v(x, lower === undefined ? y : capFloor(x, z, y, e), z, nx, il, nz, 0, 0, 0, KIND.CAP, 127);
   const a0 = -Math.PI / 2 - CAP_OVERLAP, a1 = Math.PI / 2 + CAP_OVERLAP;
   let prev = -1, prevS = -1;
   for (let k = 0; k <= segs; k++) {
     const a = a0 + ((a1 - a0) * k) / segs;
     const ca = Math.cos(a), sa = Math.sin(a);
     const dx = ox * ca + qx * sa, dz = oz * ca + qz * sa;
-    const yy = y + slope * hw * ca;
+    const yy = lower === undefined ? y + slope * hw * ca : capFloor(x + dx * hw, z + dz * hw, y + slope * hw * ca, e);
     const v = ck.v(x + dx * hw, yy, z + dz * hw, nx, il, nz, 0, 0, 0, KIND.CAP, 127);
     if (k > 0) ck.tri(DETAIL, c, prev, v);
     prev = v;
@@ -539,7 +827,7 @@ function emitSkirt(ck, e, n, hw, sgn, s0, s1) {
     const ux = cRx[k] * sgn, uz = cRz[k] * sgn;
     const ul = Math.hypot(ux, uz) || 1;
     const nx = (ux / ul) * 0.55, nz = (uz / ul) * 0.55;
-    const t = ck.v(cX[k] + ux * hw, cY[k], cZ[k] + uz * hw, nx, 0.83, nz, 0, cS[k], 0, KIND.SHOULDER, 127);
+    const t = ck.v(cX[k] + ux * hw, cY[k] - yieldAt(cS[k]), cZ[k] + uz * hw, nx, 0.83, nz, 0, cS[k], 0, KIND.SHOULDER, 127);
     ck.v(cX[k] + ux * (hw + out), cY[k] - drop, cZ[k] + uz * (hw + out), nx, 0.83, nz, 1, cS[k], 0, KIND.SHOULDER, 100);
     if (k > 0) ck.quad(NEAR, pt, pt + 1, t + 1, t);
     pt = t;
@@ -576,7 +864,7 @@ function emitMedian(ck, e, n, hw, cands, tapA, tapB, portalA, portalB) {
       const sk = cum[i] + l * t;
       const atPortal = (portalA && sk < MED_STEP) || (portalB && sk > L - MED_STEP);
       const endTol = atPortal ? MED_END_PORTAL : MED_END;
-      let best = null;
+      let best = null, bo = null;
       for (const c of cands) {
         const o = c.e, ow = o.width / 2, R = MED_MAX + ow + 1;
         if (px < c.x0 - R || px > c.x1 + R || pz < c.z0 - R || pz > c.z1 + R) continue;
@@ -598,9 +886,11 @@ function emitMedian(ck, e, n, hw, cands, tapA, tapB, portalA, portalB) {
           if (Math.abs((qx - px) * fx[i] + (qz - pz) * fz[i]) > (atPortal ? MED_END_PORTAL : 1) + 0.3 * g) continue;
           const qy = q[j * 3 + 1] + (q[j * 3 + 4] - q[j * 3 + 1]) * tt;
           if (Math.abs(qy - py) > Math.max(1, 0.3 * g)) continue;
-          best = [0, 0, 0, 0, 0, 0, qx, qy, qz, g, own, 0];
+          best = [0, 0, 0, 0, 0, 0, qx, qy, qz, g, fx[i] - dx > 0 || (fx[i] === dx && fz[i] - dz > 0) ? 1 : 0, 0];
+          bo = o;
         }
       }
+      if (best && ribbonAlong((px + best[6]) / 2, (pz + best[8]) / 2, (py + best[7]) / 2, e, bo, fx[i], fz[i])) best = null;
       if (!best) { S.push(null); continue; }
       best[0] = cum[i] + l * t; best[1] = px; best[2] = py; best[3] = pz; best[4] = lx; best[5] = lz; best[11] = k === 0 ? 1 : 0;
       S.push(best);
@@ -689,11 +979,99 @@ function emitPave(ck, S, k0, k1) {
   let pv = -1;
   for (let k = k0; k <= k1; k++) {
     const m = S[k];
-    const a = ck.v(m[1], m[2] - MED_PAVE_DROP, m[3], 0, 1, 0, 0, m[0], 0, KIND.SHOULDER, 118);
-    ck.v(m[6], m[7] - MED_PAVE_DROP, m[8], 0, 1, 0, 0, m[0], 0, KIND.SHOULDER, 118);
+    const a = ck.v(m[1], capFloor(m[1], m[3], m[2] - MED_PAVE_DROP, null), m[3], 0, 1, 0, 0, m[0], 0, KIND.SHOULDER, 118);
+    ck.v(m[6], capFloor(m[6], m[8], m[7] - MED_PAVE_DROP, null), m[8], 0, 1, 0, 0, m[0], 0, KIND.SHOULDER, 118);
     if (pv >= 0) ck.quad(DETAIL, pv, pv + 1, a + 1, a);
     pv = a;
   }
+}
+
+/** Is (x, z) at about height y on the ribbon of an edge other than a and b that runs along the direction (ux, uz)? */
+function ribbonAlong(x, z, y, a, b, ux, uz) {
+  const g = CAPQ.grid;
+  if (!g || !g.segCount) return false;
+  const cx = Math.floor((x - g.x0) / g.cell), cz = Math.floor((z - g.z0) / g.cell);
+  if (cx < 0 || cz < 0 || cx >= g.nx || cz >= g.nz) return false;
+  const edges = CAPQ.edges, ci = cz * g.nx + cx;
+  for (let k = g.cellStart[ci], ke = g.cellStart[ci + 1]; k < ke; k++) {
+    const sg = g.items[k], f = edges[g.segEdge[sg]];
+    if (f === a || f === b) continue;
+    const j3 = g.segPt[sg] * 3, q = f.pts;
+    const ax = q[j3], az = q[j3 + 2], dx = q[j3 + 3] - ax, dz = q[j3 + 5] - az;
+    const l = Math.hypot(dx, dz);
+    if (l < 1e-3) continue;
+    const al = ((x - ax) * dx + (z - az) * dz) / l;
+    if (al < 0 || al > l) continue;
+    const lat = ((z - az) * dx - (x - ax) * dz) / l, hf = f.width / 2;
+    if (lat > hf || lat < -hf || Math.abs((dx * ux + dz * uz) / l) < 0.7 || CAPQ.skip(f)) continue;
+    if (Math.abs(q[j3 + 1] + ((q[j3 + 4] - q[j3 + 1]) * al) / l - y) < 1.0) return true;
+  }
+  return false;
+}
+
+/**
+ * Stretches [g0, g1, ...] of [s0, s1] along the prepared ground edge e where its sidewalk on side sgn would lie in
+ * the plane of another edge's carriageway (that road is a kerb height above this one there): asphalt against
+ * concrete in one plane. The sidewalk is left out there; the carriageway is the surface (the physics agree to 3 cm).
+ */
+function sidewalkGaps(e, n, hw, sgn, s0, s1) {
+  const g = CAPQ.grid, out = [];
+  if (!g || !g.segCount) return out;
+  const edges = CAPQ.edges, p = e.pts;
+  for (let i = 0; i < n - 1; i++) {
+    if (cum[i + 1] <= s0 || cum[i] >= s1) continue;
+    const le = cum[i + 1] - cum[i];
+    if (le < 1e-3) continue;
+    const ax = p[i * 3], ay = p[i * 3 + 1], az = p[i * 3 + 2];
+    const ex = p[i * 3 + 3] - ax, ey = p[i * 3 + 4] - ay, ez = p[i * 3 + 5] - az;
+    const r = hw + SW_WIDTH;
+    const c0 = Math.max(0, Math.floor((Math.min(ax, ax + ex) - r - g.x0) / g.cell)), c1 = Math.min(g.nx - 1, Math.floor((Math.max(ax, ax + ex) + r - g.x0) / g.cell));
+    const r0 = Math.max(0, Math.floor((Math.min(az, az + ez) - r - g.z0) / g.cell)), r1 = Math.min(g.nz - 1, Math.floor((Math.max(az, az + ez) + r - g.z0) / g.cell));
+    for (let rr = r0; rr <= r1; rr++) {
+      for (let c = c0; c <= c1; c++) {
+        for (let k = g.cellStart[rr * g.nx + c], ke = g.cellStart[rr * g.nx + c + 1]; k < ke; k++) {
+          const sg = g.items[k], f = edges[g.segEdge[sg]];
+          if (f === e) continue;
+          const j3 = g.segPt[sg] * 3, q = f.pts;
+          const px = q[j3], pz = q[j3 + 2], fx0 = q[j3 + 3] - px, fz0 = q[j3 + 5] - pz;
+          const lf = Math.hypot(fx0, fz0);
+          if (lf < 1e-3) continue;
+          const py = q[j3 + 1], gf = (q[j3 + 4] - py) / lf, dx = fx0 / lf, dz = fz0 / lf;
+          // quick height test at the nearer end before the clipping
+          if (Math.min(py, q[j3 + 4]) > Math.max(ay, ay + ey) + SW_HEIGHT + SW_CLIP_LEVEL || Math.max(py, q[j3 + 4]) < Math.min(ay, ay + ey) + SW_HEIGHT - SW_CLIP_LEVEL) continue;
+          for (let o = 0; o < 3; o++) {
+            const off = sgn * (hw + 0.15 + o * 0.85);
+            if (!stripRange(ax, az, ex, ez, fx[i], fz[i], off, px, pz, dx, dz, lf, f.width / 2, 0, 0, 0, 1)) continue;
+            const t0 = CLIP_T[0], t1 = CLIP_T[1];
+            const sx = ax - fz[i] * off - px, sz = az + fx[i] * off - pz;
+            let hit = false;
+            for (let w = 0; w < 2 && !hit; w++) {
+              const t = w ? t1 : t0;
+              const al = Math.max(0, Math.min(lf, (sx + ex * t) * dx + (sz + ez * t) * dz));
+              hit = Math.abs(py + gf * al - (ay + ey * t + SW_HEIGHT)) < SW_CLIP_LEVEL;
+            }
+            if (hit && !CAPQ.skip(f)) out.push(cum[i] + t0 * le, cum[i] + t1 * le);
+          }
+        }
+      }
+    }
+  }
+  if (!out.length) return out;
+  // sort, merge, clamp to [s0, s1]; drop short gaps, then short pieces of sidewalk between gaps
+  const iv = [];
+  for (let k = 0; k < out.length; k += 2) iv.push([Math.max(s0, out[k]), Math.min(s1, out[k + 1])]);
+  iv.sort((a, b) => a[0] - b[0]);
+  out.length = 0;
+  for (const [a, b] of iv) {
+    if (b <= a) continue;
+    if (out.length && a - out[out.length - 1] < SW_CLIP_MIN_FREE) { if (b > out[out.length - 1]) out[out.length - 1] = b; } else out.push(a, b);
+  }
+  let w = 0;
+  for (let k = 0; k < out.length; k += 2) if (out[k + 1] - out[k] >= SW_CLIP_MIN) { out[w++] = out[k]; out[w++] = out[k + 1]; }
+  out.length = w;
+  if (out.length && out[0] - s0 < SW_CLIP_MIN_FREE) out[0] = s0;
+  if (out.length && s1 - out[out.length - 1] < SW_CLIP_MIN_FREE) out[out.length - 1] = s1;
+  return out;
 }
 
 /** Drop cut points that lie within tol of the chord between their kept neighbours (in place). */
@@ -1375,6 +1753,35 @@ export function buildRoadMeshes(data, opts = {}) {
     return deckNear;
   };
 
+  // Ribbons lying on one another outside the trims: who gives way and where (ribbonYields); caps go under all
+  const notDrawn = (e) => skipGlobal && (e.flags & F_GLOBAL) !== 0;
+  const segGrid = buildRoadGrid(edges, YIELD_GRID);
+  const yields = ribbonYields(edges, segGrid, isTube, notDrawn);
+  for (let ei = 0, ne = edges.length; ei < ne; ei++) {
+    const yl = yields[ei];
+    if (!yl) continue;
+    const e = edges[ei], np = e.pts.length / 3;
+    for (let end = 0; end < 2; end++) {
+      const d = yl.drop[end ? np - 1 : 0];
+      if (!(d > 0) || !mitreDir(ei, end, join[0])) continue;
+      // mitred joint: the neighbour starts at the same height (it gets there over its first segment)
+      const l = ends.get(end ? e.b : e.a);
+      const k = l[0] === ei && l[1] === end ? 2 : 0;
+      const g = edges[l[k]], ng = g.pts.length / 3;
+      const yg = yields[l[k]] || (yields[l[k]] = { drop: new Float32Array(ng), plain: new Uint8Array(ng - 1) });
+      const gi = l[k + 1] ? ng - 1 : 0;
+      if (yg.drop[gi] < d) yg.drop[gi] = d;
+    }
+  }
+  CAPQ.edges = edges; CAPQ.grid = segGrid; CAPQ.yields = yields; CAPQ.skip = isTube;
+  /** True when another edge with a different surface variant ends at the node at `end` of edge ei. */
+  const surfMixed = (ei, end) => {
+    const e = edges[ei];
+    const l = ends.get(end ? e.b : e.a);
+    for (let k = 0; k < l.length; k += 2) if (((edges[l[k]].extra ^ e.extra) & 3) !== 0) return true;
+    return false;
+  };
+
   // Median candidates: one-way / divided ground carriageways, grouped by road (name, or class when unnamed)
   const medKey = (e) => {
     if (e.flags & (F_BRIDGE | F_WATER) || e.pts.length < 6) return null;
@@ -1400,6 +1807,7 @@ export function buildRoadMeshes(data, opts = {}) {
     else medGroups.set(key, [c]);
   }
   const medCands = [];
+  const endDrop = [0, 0]; // metres the ribbon ends of the current edge are drawn lower
 
   for (let ei = 0; ei < edges.length; ei++) {
     const e = edges[ei];
@@ -1420,6 +1828,9 @@ export function buildRoadMeshes(data, opts = {}) {
     ck.b3 = xb;
     const causeway = (e.flags & F_WATER) !== 0 && !tube;
     const deck = (e.flags & F_BRIDGE) !== 0 || tube || causeway;
+    const yl = tube ? undefined : yields[ei];
+    endDrop[0] = endDrop[1] = 0;
+    YD = yl ? yl.drop : null;
 
     if (tube) {
       if (n > tubeL.length) {
@@ -1430,7 +1841,14 @@ export function buildRoadMeshes(data, opts = {}) {
       emitRibbon(ck, e, n, hw, tubeL, tubeR);
     } else {
       const beside = deck && deckBoxes.length > 1 ? decksBeside(e) : null;
-      emitRibbon(ck, e, n, hw, null, null, beside && beside.length ? ribbonDrop(e, n, hw, beside) : null);
+      const dk = beside && beside.length ? ribbonDrop(e, n, hw, beside) : null;
+      let drop = yl ? yl.drop : null;
+      if (dk) {
+        if (!drop) drop = new Float32Array(n);
+        for (let i = 0; i < n; i++) if (dk[i] && drop[i] < RIBBON_DROP) drop[i] = RIBBON_DROP;
+      }
+      if (drop) endDrop[0] = drop[0], endDrop[1] = drop[n - 1];
+      emitRibbon(ck, e, n, hw, null, null, drop, yl ? yl.plain : null);
     }
     // caps are plain asphalt at junctions; elsewhere they continue the edge's surface variant
     // The skirt ring around a cap is only worth its triangles where the rim is exposed: dead ends
@@ -1440,8 +1858,9 @@ export function buildRoadMeshes(data, opts = {}) {
       if (end ? jB : jA) continue;
       const junction = (e.flags & (end ? F_JB : F_JA)) !== 0;
       const dead = (e.flags & (end ? F_DB : F_DA)) !== 0;
-      ck.b3 = junction ? xb & ~3 : xb;
-      emitCap(ck, e, n, hw, end, !deck && (dead || !anySw), junction ? (hw > 5.5 ? 6 : 5) : hw > 5.5 ? 8 : 6);
+      ck.b3 = junction || surfMixed(ei, end) ? xb & ~3 : xb;
+      emitCap(ck, e, n, hw, end, !deck && (dead || !anySw), junction ? (hw > 5.5 ? 6 : 5) : hw > 5.5 ? 8 : 6,
+        tube ? undefined : endDrop[end] + (!dead && ends.get(end ? e.b : e.a).length === 2 ? CAP_SEAM : 0));
     }
     ck.b3 = xb;
 
@@ -1486,7 +1905,15 @@ export function buildRoadMeshes(data, opts = {}) {
           const s1 = Math.max(L - (side ? e.swBR : e.swBL), 0);
           // the gaps [0, s0] and [s1, L] are junction corners: the neighbouring ribbons and
           // sidewalks cover them, so no skirt is spent there
-          if (s1 - s0 > 0.5) emitSidewalk(ck, e, n, hw, sgn, s0, s1, true, false);
+          if (s1 - s0 > 0.5) {
+            const gp = sidewalkGaps(e, n, hw, sgn, s0, s1);
+            let s = s0;
+            for (let k = 0; k <= gp.length; k += 2) {
+              const sEnd = k < gp.length ? gp[k] : s1;
+              if (sEnd - s > 0.5) emitSidewalk(ck, e, n, hw, sgn, s, sEnd, true, false);
+              if (k < gp.length) s = gp[k + 1];
+            }
+          }
         } else if (sgn < 0 && medGroups.has(medKey(e))) {
           // median side: island against the partner carriageway where there is one, the skirt elsewhere
           medCands.length = 0;
@@ -1516,6 +1943,8 @@ export function buildRoadMeshes(data, opts = {}) {
     }
   }
 
+  CAPQ.edges = CAPQ.grid = CAPQ.yields = null;
+  YD = null;
   const skip = opts.skipPierKeys;
   for (const pr of data.piers) {
     const k = pierKey(pr.x, pr.z);

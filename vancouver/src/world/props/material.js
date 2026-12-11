@@ -1,5 +1,5 @@
 // Materials of the props system.
-//   createPropMaterial(atlasTexture, textTexture) -> ShaderMaterial for the vertex layout of propMesh.js
+//   createPropMaterial(atlasTexture, textTexture, signTexture) -> ShaderMaterial for the vertex layout of propMesh.js
 //       (works for THREE.BatchedMesh and plain meshes). Per-frame uniforms: uSigClock (signal clock modulo
 //       the cycle, seconds), uPixelAngle (radians per rendered pixel).
 //   createDecalMaterial() -> premultiplied-alpha decal material: blob shadows (darken), light pools and lamp
@@ -10,12 +10,13 @@ import { ATLAS, ATLAS_SIZE } from '../mesh/propMesh.js';
 
 const tileRect = (name) => new THREE.Vector4(ATLAS[name][0] / ATLAS_SIZE, ATLAS[name][1] / ATLAS_SIZE, ATLAS[name][2] / ATLAS_SIZE, ATLAS[name][3] / ATLAS_SIZE);
 
-export function createPropMaterial(atlas, text) {
+export function createPropMaterial(atlas, text, sign = null) {
   return new THREE.ShaderMaterial({
     uniforms: {
       ...sharedUniforms,
       uAtlas: { value: atlas },
       uText: { value: text },
+      uSign: { value: sign || atlas },
       uSigClock: { value: 0 },
       uPixelAngle: { value: 0.0015 },
       uTiles: { value: [tileRect('chain'), tileRect('plank'), tileRect('hedge'), tileRect('lattice')] },
@@ -32,7 +33,7 @@ uniform float uPixelAngle;
 varying vec3 vBase;
 varying vec3 vLight;
 varying vec2 vUv;
-varying vec2 vSel;     // x: 1 = text atlas, y: tile id + 1 (0 = plain atlas uv)
+varying vec2 vSel;     // x: 1 = text atlas, 2 = sign atlas, 3 = sign atlas outline only; y: tile id + 1 (0 = plain atlas uv)
 varying vec3 vWorldPos;
 varying float vFade;   // 1 = solid; below 1 the fragment is dithered away (hair lines far from the camera)
 void main() {
@@ -51,7 +52,8 @@ void main() {
   float shade = aNrm.w;
   vec3 light = vsLight(n) * shade;
   vUv = uv;
-  vSel = vec2(aCol.a > 0.5 ? 1.0 : 0.0, 0.0);
+  // aCol.a: 255 text atlas, 128 sign atlas (whole face), 64 sign atlas alpha as an outline, 0 prop atlas
+  vSel = vec2(aCol.a > 0.75 ? 1.0 : (aCol.a > 0.375 ? 2.0 : (aCol.a > 0.125 ? 3.0 : 0.0)), 0.0);
   if (kind == 1.0) {
     light += vec3(uNight * p.x / 64.0);
   } else if (kind == 2.0) {
@@ -110,6 +112,7 @@ ${GLSL.uniforms}
 ${GLSL.fog}
 uniform sampler2D uAtlas;
 uniform sampler2D uText;
+uniform sampler2D uSign;
 uniform vec4 uTiles[4];
 varying vec3 vBase;
 varying vec3 vLight;
@@ -130,8 +133,12 @@ void main() {
     tx = texture2D(uAtlas, vUv);
   }
   float ink = texture2D(uText, vUv).a;
+  vec4 sg = texture2D(uSign, vUv, -0.6); // sharper lettering at a distance (the faces carry mip levels)
   vec3 c;
-  if (vSel.x > 0.5) {
+  if (vSel.x > 1.5) {
+    if (sg.a < 0.5) discard;
+    c = (vSel.x > 2.5 ? vBase : sg.rgb * vBase) * vLight;
+  } else if (vSel.x > 0.5) {
     c = mix(vBase, vec3(0.94), ink) * vLight;
   } else {
     if (tx.a < 0.5) discard;

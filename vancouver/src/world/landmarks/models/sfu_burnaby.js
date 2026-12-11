@@ -1,12 +1,15 @@
 // Simon Fraser University, Burnaby Mountain: Arthur Erickson's Academic Quadrangle (1965), a square
 // ring of raw grey concrete oversailing a glazed ground floor on a column line, around a lawn
-// with a long reflecting pond. Building model in world axes (no `yaw`), about 1,500 triangles,
-// far LOD about 200.
+// with a long reflecting pond. Building model in world axes (no `yaw`), about 2,850 triangles,
+// far LOD about 180. Upper floors of the outer faces carry vertical concrete fins; the court has grass
+// mounds, a few trees and two lines of stepping stones across the pond; a 12 m flight of broad stairs
+// climbs from Convocation Mall to the west face (between the street trees on that slope).
 //
 // Measured from work/landmark_ref/sfu_burnaby.{png,json} (local metres, +x east, +z south):
 // OUTER / COURT are the Overture "Academic Quadrangle" outline and its hole (the ring is turned
 // 13.4 deg from the compass), LiDAR p50 12.9 m / p90 15.9 m => roof 15.5 m, cornice to 16.6 m.
-// The library, Convocation Mall and science buildings around it are generic buildings.
+// Convocation Mall and the library are the sfu_convocation_mall landmark; the science buildings
+// around it are generic buildings.
 import { Builder, polyCollider } from '../kit.js';
 
 export const id = 'sfu_burnaby';
@@ -148,9 +151,11 @@ function construct(ctx, far) {
   b.prism(grow(OUTER, GROW + 0.7), RY, RY + CORNICE, CONCRETE_DARK, { top: ROOF, holes: [grow(COURT, -GROW - 0.7)] });
   if (!far) {
     // glazed ground floor and deep horizontal window bands on both faces of the ring
-    b.windowRing(court, 0.3, BY - 1, GLASS, { style: 'curtain', bay: 4.5, rows: 1, lit: 0.65, minLen: 20, seed: 8 });
+    // (court windows face into the court: windowRing would put them on the far side of the hole walls)
+    courtWindows(b, ctx, court, (gm) => (BY - 1 - gm - 0.3 >= 1.5 ? [gm + 0.3, BY - 1] : null), GLASS,
+      { style: 'curtain', bay: 4.5, rows: 1, lit: 0.65, seed: 8 });
     b.windowRing(out, BY + 1.4, RY - 1.2, CONCRETE, { style: 'ribbon', bay: 4.5, rows: 2, lit: 0.5, minLen: 20 });
-    b.windowRing(court, BY + 1.4, RY - 1.2, CONCRETE, { style: 'ribbon', bay: 4.5, rows: 2, lit: 0.5, minLen: 20, seed: 11 });
+    courtWindows(b, null, court, () => [BY + 1.4, RY - 1.2], CONCRETE, { style: 'ribbon', bay: 4.5, rows: 2, lit: 0.5, seed: 11 });
     // columns under the overhang on both faces
     for (const [poly, d] of [[OUTER, LEDGE - 0.7], [COURT, -(LEDGE - 0.7)]]) {
       for (const [x, z] of columns(grow(poly, d))) {
@@ -161,6 +166,11 @@ function construct(ctx, far) {
     // roof plant boxes on the north and south wings
     b.prism(rect(C[0] - V[0] * 62, C[1] - V[1] * 62, 10, 4), RY + CORNICE, RY + CORNICE + 2.2, CONCRETE_DARK);
     b.prism(rect(C[0] + V[0] * 62, C[1] + V[1] * 62, 14, 4), RY + CORNICE, RY + CORNICE + 2.2, CONCRETE_DARK);
+    // vertical concrete fins on the two upper floors of the outer faces: they stand 5 cm into the
+    // first-floor ledge and run 5 cm up into the cornice (no shared planes)
+    fins(b, out, BY - 0.05, RY + 0.05);
+    westStairs(b, ctx);
+    courtGarden(b, ctx);
   }
   b.bakeAO({ ground: 0, height: 6, base: 0.7 });
 
@@ -179,10 +189,154 @@ function construct(ctx, far) {
   b.ao = false;
   b.prism(kerb, pl - 1, pg + 0.45, CONCRETE, { top: false });
   b.prism(POND, pl - 1, pg + 0.3, WATER, { top: WATER });
+  // two lines of stepping stones across the pond (tops 12 cm over the water, 3 cm under the kerb)
+  if (!far) {
+    for (const u of [-8, 14]) {
+      for (let k = 0; k < 5; k++) {
+        const [x, z] = UV(C[0] * U[0] + C[1] * U[1] + u, -C[0] * U[1] + C[1] * U[0] + 23.4 + k * 1.8);
+        b.box(x, pl - 0.8, z, 1.1, pg + 0.42 - (pl - 0.8), 1.1, CONCRETE, { rotY: ROT_U });
+      }
+    }
+  }
   // night: lamps along the courtyard side of the ring
   if (!far) for (const [x, z] of columns(grow(COURT, 3)).filter((_, i) => i % 3 === 0)) b.light(x, BY - 0.6, z, LAMP, 3);
   else for (const [x, z] of grow(OUTER, 2)) b.light(x, RY, z, LAMP, 8);
   return b.toObject(far ? id + ':far' : id);
+}
+
+/**
+ * Window bands on the courtyard (hole) walls, facing into the court. Walls >= 20 m; with ctx, each wall is cut
+ * into pieces over which the ground varies by <= ~1.5 m and span(highest ground on the piece) -> [y0, y1] | null.
+ */
+function courtWindows(b, ctx, poly, span, color, o) {
+  const n = poly.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
+  const ccw = area < 0;
+  for (let i = 0; i < n; i++) {
+    const p = ccw ? poly[(i + 1) % n] : poly[i]; // reversed: the panels face the inside of the polygon
+    const q = ccw ? poly[i] : poly[(i + 1) % n];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (len < 20) continue;
+    let k = 1;
+    const g = [];
+    if (ctx) {
+      const ns = Math.max(2, Math.ceil(len / 2));
+      for (let j = 0; j <= ns; j++) g.push(ctx.heightAt(p[0] + ((q[0] - p[0]) * j) / ns, p[1] + ((q[1] - p[1]) * j) / ns));
+      k = Math.min(8, Math.max(1, Math.ceil((Math.max(...g) - Math.min(...g)) / 1.5)));
+    }
+    for (let m = 0; m < k; m++) {
+      const gs = ctx ? g.slice(Math.floor((g.length - 1) * m / k), Math.ceil((g.length - 1) * (m + 1) / k) + 1) : [0];
+      const r = span(Math.max(...gs));
+      if (!r) continue;
+      const a = [p[0] + ((q[0] - p[0]) * m) / k, p[1] + ((q[1] - p[1]) * m) / k];
+      const c = [p[0] + ((q[0] - p[0]) * (m + 1)) / k, p[1] + ((q[1] - p[1]) * (m + 1)) / k];
+      b.windowWall(a, c, r[0], r[1], color, { ...o, cols: Math.max(1, Math.round(len / k / o.bay)), seed: (o.seed ?? 0) + i * 7 + m });
+    }
+  }
+}
+
+const FIN_STEP = 4.5; // same bay as the ribbon windows
+const FIN_OUT = 0.45; // projection beyond the wall (the cornice oversails >= 0.5 m)
+const STEP = 0xc2beb5;
+const RISER = 0x938f87;
+const GRASS = 0x5f8f47;
+const TRUNK = 0x5a4a3a;
+const LEAF = [0x4e7d3c, 0x5b8a43, 0x467536];
+
+/** fins along every outer wall at least 20 m long (poly: the grown outline the walls are built on) */
+function fins(b, poly, y0, y1) {
+  const n = poly.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) area += poly[i][0] * poly[(i + 1) % n][1] - poly[(i + 1) % n][0] * poly[i][1];
+  const sgn = area < 0 ? 1 : -1;
+  for (let i = 0; i < n; i++) {
+    const a = poly[i];
+    const c = poly[(i + 1) % n];
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (len < 20) continue;
+    const nx = (sgn * -(c[1] - a[1])) / len;
+    const nz = (sgn * (c[0] - a[0])) / len;
+    const k = Math.floor(len / FIN_STEP);
+    const rot = Math.atan2(nx, nz);
+    const mid = (FIN_OUT - 0.1) / 2; // fin runs from 0.1 m inside the wall to FIN_OUT outside
+    for (let j = 1; j < k; j++) {
+      const t = j / k;
+      const x = a[0] + (c[0] - a[0]) * t + nx * mid;
+      const z = a[1] + (c[1] - a[1]) * t + nz * mid;
+      b.box(x, y0, z, 0.4, y1 - y0, FIN_OUT + 0.1, CONCRETE, { top: false, rotY: rot });
+    }
+  }
+}
+
+/** ring frame (u along U, v along V, from the landmark origin) -> model offsets */
+const UV = (u, v) => [u * U[0] + v * V[0], u * U[1] + v * V[1]];
+const ROT_U = -Math.atan2(U[1], U[0]); // box rotY that turns box +x onto U (and +z onto V)
+
+/**
+ * The broad stairs from Convocation Mall up to the ring's west face, on the mall axis. 12 m wide, between
+ * the street trees that stand on the slope (v -30 and -11, data/trees): every tread sits at least 12 cm over
+ * the terrain under it, the rises are even where the slope allows; alternate steps are 12 cm narrower so no
+ * two side faces share a plane, and each step overlaps the one below by 5 cm.
+ */
+function westStairs(b, ctx) {
+  const U0 = -32;
+  const U1 = -9.4;
+  const V0 = -26.6;
+  const V1 = -14.6;
+  const vs = [V0, (V0 + V1) / 2, V1];
+  const tAt = (u) => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const v of vs) {
+      const [x, z] = UV(u, v);
+      const g = ctx.heightAt(x, z);
+      lo = Math.min(lo, g);
+      hi = Math.max(hi, g);
+    }
+    return [lo, hi];
+  };
+  const yBot = tAt(U0)[1] + 0.15;
+  const yTop = Math.max(yBot + 0.6, tAt(U1)[1] + 0.15);
+  const N = Math.min(40, Math.max(4, Math.round((yTop - yBot) / 0.16)));
+  const run = (U1 - U0) / N;
+  let prev = -Infinity;
+  const ao = b.ao;
+  b.ao = false; // the flight stands below the origin: bakeAO would turn it black
+  for (let i = 0; i < N; i++) {
+    const ua = U0 + i * run - (i > 0 ? 0.05 : 0);
+    const ub = U0 + (i + 1) * run;
+    const [la, ha] = tAt(ua);
+    const [lb, hb] = tAt(ub);
+    const tread = Math.max(yBot + ((i + 1) * (yTop - yBot)) / N, Math.max(ha, hb) + 0.12, prev + 0.03);
+    prev = tread;
+    const base = Math.min(la, lb) - 0.6;
+    const [x, z] = UV((ua + ub) / 2, (V0 + V1) / 2);
+    const w = V1 - V0 - (i % 2 ? 0.12 : 0);
+    b.box(x, base, z, ub - ua, tread - base, w, RISER, { top: STEP, rotY: ROT_U });
+  }
+  b.ao = ao;
+}
+
+/** the garden court: grass mounds, a few trees, stepping stones across the reflecting pond */
+function courtGarden(b, ctx) {
+  for (const [u, v, r, h] of [[-30, -14, 9, 1.6], [8, -26, 11, 2.0], [34, -6, 8, 1.4], [-6, 4, 6, 1.0]]) {
+    const [x, z] = UV(C[0] * U[0] + C[1] * U[1] + u, -C[0] * U[1] + C[1] * U[0] + v);
+    let g = ctx.heightAt(x, z);
+    for (let k = 0; k < 6; k++) g = Math.min(g, ctx.heightAt(x + Math.cos(k) * r, z + Math.sin(k) * r));
+    const top = ctx.heightAt(x, z) + h;
+    b.dome(x, g - 0.25, z, r, top - g + 0.25, GRASS, { n: 8, rings: 3 });
+  }
+  for (const [u, v, s] of [[-38, 2, 1], [-20, -32, 1.15], [22, -10, 0.9], [40, -30, 1.1], [-2, -18, 0.85]]) {
+    const [x, z] = UV(C[0] * U[0] + C[1] * U[1] + u, -C[0] * U[1] + C[1] * U[0] + v);
+    const g = ctx.heightAt(x, z);
+    b.cylinder(x, g - 0.4, z, 0.22 * s, 0.16 * s, 3.4 * s, TRUNK, { n: 5, top: false });
+    b.icosphere(x, g + 4.4 * s, z, 2.3 * s, 1, LEAF[Math.round(u + v) & 1 ? 1 : 0]);
+    // second crown turned 35 deg so none of its faces lies in a plane of the first
+    b.save().translate(x + 0.9 * s, g + 5.6 * s, z - 0.5 * s).rotateY(0.61);
+    b.icosphere(0, 0, 0, 1.5 * s, 1, LEAF[2]);
+    b.restore();
+  }
 }
 
 /** grow a convex quad about its own centre */
